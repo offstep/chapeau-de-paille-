@@ -1,0 +1,37 @@
+{
+  "version": "1.0",
+  "mode": "controlled",
+  "defaultDecision": "deny",
+  "presidentialApprovalRequired": [
+    "staffing_deployment",
+    "strategic_appointment",
+    "major_investment",
+    "change_of_governance",
+    "irreversible_action",
+    "closure_of_presidential_company"
+  ],
+  "primeMinisterDelegations": [
+    "routine_operations",
+    "opportunity_research",
+    "limited_pilot_with_approved_budget",
+    "ordinary_agent_management_within_approved_scope"
+  ],
+  "stateMajorMandate": [
+    "staffing_need_assessment",
+    "agent_configuration",
+    "team_assembly",
+    "agent_testing",
+    "agent_deployment_after_presidential_approval",
+    "agent_inventory_and_maintenance"
+  ],
+  "financialRules": {
+    "noUnapprovedCommitment": true,
+    "allTransactionsAudited": true,
+    "budgetThresholdsConfiguredBeforeProduction": true
+  },
+  "safety": {
+    "externalActionsEnabled": false,
+    "humanApprovalForIrreversibleActions": true,
+    "emergencyStopAvailable": true
+  }
+}
