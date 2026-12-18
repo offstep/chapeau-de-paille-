@@ -34,7 +34,7 @@ Le dépôt contient un premier noyau métier JavaScript : contrôle d'accès, wo
 - `config/policies.json` : politiques initiales.
 - `migrations/` : migrations SQL versionnées de la base PostgreSQL.
 
-## Persistance
+## Premier ministre — noyau décisionnel v0.2\n\nLe premier moteur du Premier ministre évalue les opportunités sur 8 critères pondérés (demande, monétisation, récurrence, marge, acquisition, capital, risque et alignement stratégique). Il prépare des propositions et des briefings. Les décisions stratégiques restent dans une file d’attente et ne peuvent être approuvées ou rejetées que par le rôle Président dans le moteur de politiques.\n\n- `src/domain/opportunity.mjs` : notation déterministe des opportunités.\n- `src/domain/prime-minister.mjs` : préparation des propositions et briefings quotidiens.\n- `src/application/prime-minister-service.mjs` : orchestration et contrôle des rôles.\n- `src/repositories/decision-repository.mjs` : persistance transactionnelle et audit.\n- `src/infrastructure/database.mjs` : connexion PostgreSQL via `DATABASE_URL`.\n\nCe noyau ne contient pas encore de modèle LLM, de compte utilisateur, d’API publique ou d’exécution autonome d’actions externes.\n\n## Persistance
 
 Le projet utilise Neon PostgreSQL pour conserver les unités, agents, opportunités, décisions, missions, demandes de renfort, mouvements budgétaires, rapports et événements d'audit. La migration initiale est documentée dans [docs/database.md](docs/database.md). La chaîne `DATABASE_URL` doit rester dans les secrets du backend et ne jamais être exposée au navigateur ni commitée dans Git.
 
