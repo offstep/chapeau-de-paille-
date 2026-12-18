@@ -20,6 +20,11 @@ const validRequest = {
   evaluationPeriodDays: 30
 };
 
+test("seul le Président peut trancher une proposition stratégique", () => {
+  assert.equal(authorize({ role: ROLE.PRIME_MINISTER, action: ACTION.DECIDE_PROPOSAL }).allowed, false);
+  assert.equal(authorize({ role: ROLE.PRESIDENT, action: ACTION.DECIDE_PROPOSAL }).allowed, true);
+});
+
 test("refuse une dépense du Premier ministre sans preuve de budget délégué", () => {
   assert.equal(authorize({
     role: ROLE.PRIME_MINISTER,
