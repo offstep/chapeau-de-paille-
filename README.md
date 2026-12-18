@@ -21,6 +21,16 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 - [État-major et recrutement IA](docs/etat-major.md)
 - [Ministères et missions](docs/ministeres.md)
 - [Feuille de route de réalisation](docs/roadmap.md)
+- [Conception technique du noyau](docs/technical-design.md)
+- [Registre des décisions techniques](docs/decision-log.md)
+
+## Noyau logiciel v0.1
+
+Le dépôt contient un premier noyau métier JavaScript : contrôle d'accès, workflow de renfort de l'État-major et journal d'audit. Il est conçu pour être testé avec Node.js (`npm test`). Le mode initial est contrôlé : aucune action externe n'est activée.
+
+- `src/domain/` : règles métier déterministes.
+- `test/` : tests des permissions et du circuit de validation.
+- `config/policies.json` : politiques initiales.
 
 ## Statut
 
