@@ -35,6 +35,8 @@ Ces seuils sont des paramètres de départ, pas des vérités économiques. Le P
 Le Premier ministre ne peut pas approuver sa propre proposition. L'action `decide_proposal` est accordée uniquement au rôle `president`.
 
 ## Briefing quotidien
+Le service lit désormais les opportunités, missions, incidents d'audit et agrégats financiers depuis Neon, puis enregistre le rapport produit dans `reports`. Les montants restent séparés par devise afin de ne pas additionner des monnaies différentes.
+
 Le briefing agrège :
 - décisions en attente ;
 - missions actives ;
