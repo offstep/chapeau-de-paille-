@@ -5,21 +5,23 @@
 ```text
                          PRÉSIDENT
                              |
-             +---------------+----------------+
-             |                                |
-         ÉTAT-MAJOR                    PREMIER MINISTRE
-   (capacités et effectifs)                    |
-             |                       +---------+---------+
-             |                       |         |         |
-             +---- agents déployés --+      MINISTÈRES   |
-                                     |         |         |
-                                  Gouverneurs / directions
-                                     |
-                                   Maires
-                                     |
-                              Chefs de quartier
-                                     |
-                                  Agents IA
+                        ÉTAT-MAJOR
+                 (constitution des forces)
+                             |
+                    PREMIER MINISTRE
+                             |
+                       MINISTÈRES
+                             |
+                 Gouverneurs / directions
+                             |
+                           Maires
+                             |
+                    Chefs de quartier
+                             |
+                         Agents IA
+
+   L'État-major déploie les agents et équipes auprès de tous
+   les niveaux opérationnels après validation présidentielle.
 ```
 
 L'État-major est rattaché à la Présidence et se situe au-dessus du Premier ministre dans la hiérarchie institutionnelle. Sa relation avec les ministères est transversale : il constitue les capacités humaines artificielles nécessaires et les met à disposition après validation.
