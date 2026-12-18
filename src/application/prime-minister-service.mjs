@@ -16,7 +16,10 @@ export async function resolveDecision({ actorRole, presidentId, decisionId, outc
   return decideProposal({ decisionId, outcome, presidentId, rationale });
 }
 
-export async function buildPresidentBriefing({ actorRole, date, authorAgentId } = {}) {\n  const permission = authorize({ role: actorRole, action: ACTION.GENERATE_DAILY_BRIEFING });\n  if (!permission.allowed) throw new Error(permission.reason);
+export async function buildPresidentBriefing({ actorRole, date, authorAgentId } = {}) {
+  const permission = authorize({ role: actorRole, action: ACTION.GENERATE_DAILY_BRIEFING });
+  if (!permission.allowed) throw new Error(permission.reason);
+
   const [pendingDecisions, snapshot] = await Promise.all([
     listPendingDecisions(),
     getPrimeMinisterSnapshot()
