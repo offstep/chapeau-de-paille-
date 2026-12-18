@@ -1,0 +1,14 @@
+{
+  "name": "chapeau-de-paille",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Noyau de gouvernance contrôlée de Chapeau de Paille",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/domain/policy.mjs && node --check src/domain/staffing.mjs && node --check src/domain/audit.mjs"
+  }
+}
