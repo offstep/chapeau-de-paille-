@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateOpportunity } from "../src/domain/opportunity.mjs";
 import { prepareOpportunityProposal, createDailyBriefing } from "../src/domain/prime-minister.mjs";
+import { ACTION, ROLE, authorize } from "../src/domain/policy.mjs";
 
 const strongRatings = {
   marketDemand: 5,
@@ -65,4 +66,9 @@ test("le briefing quotidien met les meilleures opportunités en tête", () => {
 
   assert.equal(report.priorities[0].title, "B");
   assert.equal(report.pendingDecisions.length, 1);
+});
+
+test("la décision présidentielle reste réservée au Président", () => {
+  assert.equal(authorize({ role: ROLE.PRIME_MINISTER, action: ACTION.DECIDE_PROPOSAL }).allowed, false);
+  assert.equal(authorize({ role: ROLE.PRESIDENT, action: ACTION.DECIDE_PROPOSAL }).allowed, true);
 });
