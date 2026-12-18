@@ -35,9 +35,13 @@ async function readJsonBody(request) {
   }
 
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Un objet JSON est requis.");
+    }
+    return parsed;
   } catch {
-    throw Object.assign(new Error("JSON invalide."), { statusCode: 400 });
+    throw Object.assign(new Error("Objet JSON invalide."), { statusCode: 400 });
   }
 }
 
@@ -73,10 +77,11 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       }
 
       if (request.method === "POST" && url.pathname === "/api/opportunities") {
+        requirePermission(actor, ACTION.SUBMIT_DECISION_PROPOSAL);
         const body = await readJsonBody(request);
         const proposal = await submitOpportunity({
           actorRole: actor.role,
-          actorId: actor.actorId,
+          actorId: actor.role === "president" ? null : actor.actorId,
           opportunity: body
         });
         return sendJson(response, 201, { proposal });
@@ -93,6 +98,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       const decisionMatch = url.pathname.match(/^\/api\/decisions\/([0-9a-f-]+)\/(approve|reject)$/i);
       if (request.method === "POST" && decisionMatch) {
+        requirePermission(actor, ACTION.DECIDE_PROPOSAL);
         const result = await resolveDecision({
           actorRole: actor.role,
           presidentId: actor.actorId,
