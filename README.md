@@ -23,6 +23,7 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 - [Feuille de route de réalisation](docs/roadmap.md)
 - [Conception technique du noyau](docs/technical-design.md)
 - [Registre des décisions techniques](docs/decision-log.md)
+- [Architecture de la base Neon](docs/database.md)
 
 ## Noyau logiciel v0.1
 
@@ -31,10 +32,15 @@ Le dépôt contient un premier noyau métier JavaScript : contrôle d'accès, wo
 - `src/domain/` : règles métier déterministes.
 - `test/` : tests des permissions et du circuit de validation.
 - `config/policies.json` : politiques initiales.
+- `migrations/` : migrations SQL versionnées de la base PostgreSQL.
+
+## Persistance
+
+Le projet utilise Neon PostgreSQL pour conserver les unités, agents, opportunités, décisions, missions, demandes de renfort, mouvements budgétaires, rapports et événements d'audit. La migration initiale est documentée dans [docs/database.md](docs/database.md). La chaîne `DATABASE_URL` doit rester dans les secrets du backend et ne jamais être exposée au navigateur ni commitée dans Git.
 
 ## Statut
 
-Fondations documentaires — version 1.0. Les règles sont initiales et évolutives. Toute modification des pouvoirs du Président, du Premier ministre ou de l'État-major doit être soumise au Président.
+Fondations documentaires et techniques — version 1.1. Les règles sont initiales et évolutives. Toute modification des pouvoirs du Président, du Premier ministre ou de l'État-major doit être soumise au Président.
 
 ## Règle de sécurité
 
