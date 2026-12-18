@@ -3,24 +3,40 @@
  * Les règles sont volontairement restrictives : en cas de doute, l'accès est refusé.
  */
 export const ROLE = Object.freeze({
-  PRESIDENT: "president", STATE_MAJOR: "etat_major", PRIME_MINISTER: "premier_ministre",
-  MINISTER: "ministre", GOVERNOR: "gouverneur", MAYOR: "maire",
-  NEIGHBORHOOD_CHIEF: "chef_quartier", AGENT: "agent"
+  PRESIDENT: "president",
+  STATE_MAJOR: "etat_major",
+  PRIME_MINISTER: "premier_ministre",
+  MINISTER: "ministre",
+  GOVERNOR: "gouverneur",
+  MAYOR: "maire",
+  NEIGHBORHOOD_CHIEF: "chef_quartier",
+  AGENT: "agent"
 });
+
 export const ACTION = Object.freeze({
-  VIEW_REPORTS: "view_reports", PROPOSE_STRATEGY: "propose_strategy",
-  SUBMIT_DECISION_PROPOSAL: "submit_decision_proposal", DECIDE_PROPOSAL: "decide_proposal",\n  GENERATE_DAILY_BRIEFING: "generate_daily_briefing",
-  RUN_ROUTINE_OPERATION: "run_routine_operation", SUBMIT_STAFFING_REQUEST: "submit_staffing_request",
-  EVALUATE_STAFFING_REQUEST: "evaluate_staffing_request", APPROVE_STAFFING_REQUEST: "approve_staffing_request",
-  DEPLOY_AGENT: "deploy_agent", APPROVE_MAJOR_INVESTMENT: "approve_major_investment",
-  EXECUTE_DELEGATED_EXPENSE: "execute_delegated_expense", CREATE_PILOT: "create_pilot",
-  STOP_OPERATION: "stop_operation", APPOINT_STRATEGIC_ROLE: "appoint_strategic_role"
+  VIEW_REPORTS: "view_reports",
+  PROPOSE_STRATEGY: "propose_strategy",
+  SUBMIT_DECISION_PROPOSAL: "submit_decision_proposal",
+  DECIDE_PROPOSAL: "decide_proposal",
+  GENERATE_DAILY_BRIEFING: "generate_daily_briefing",
+  RUN_ROUTINE_OPERATION: "run_routine_operation",
+  SUBMIT_STAFFING_REQUEST: "submit_staffing_request",
+  EVALUATE_STAFFING_REQUEST: "evaluate_staffing_request",
+  APPROVE_STAFFING_REQUEST: "approve_staffing_request",
+  DEPLOY_AGENT: "deploy_agent",
+  APPROVE_MAJOR_INVESTMENT: "approve_major_investment",
+  EXECUTE_DELEGATED_EXPENSE: "execute_delegated_expense",
+  CREATE_PILOT: "create_pilot",
+  STOP_OPERATION: "stop_operation",
+  APPOINT_STRATEGIC_ROLE: "appoint_strategic_role"
 });
+
 const grants = Object.freeze({
   [ACTION.VIEW_REPORTS]: Object.freeze(Object.values(ROLE)),
   [ACTION.PROPOSE_STRATEGY]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER]),
   [ACTION.SUBMIT_DECISION_PROPOSAL]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER]),
-  [ACTION.DECIDE_PROPOSAL]: Object.freeze([ROLE.PRESIDENT]),\n  [ACTION.GENERATE_DAILY_BRIEFING]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER]),
+  [ACTION.DECIDE_PROPOSAL]: Object.freeze([ROLE.PRESIDENT]),
+  [ACTION.GENERATE_DAILY_BRIEFING]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER]),
   [ACTION.RUN_ROUTINE_OPERATION]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER, ROLE.GOVERNOR, ROLE.MAYOR, ROLE.NEIGHBORHOOD_CHIEF]),
   [ACTION.SUBMIT_STAFFING_REQUEST]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER, ROLE.GOVERNOR, ROLE.MAYOR, ROLE.NEIGHBORHOOD_CHIEF]),
   [ACTION.EVALUATE_STAFFING_REQUEST]: Object.freeze([ROLE.STATE_MAJOR]),
@@ -32,10 +48,12 @@ const grants = Object.freeze({
   [ACTION.STOP_OPERATION]: Object.freeze([ROLE.PRESIDENT]),
   [ACTION.APPOINT_STRATEGIC_ROLE]: Object.freeze([ROLE.PRESIDENT])
 });
+
 export function authorize({ role, action, context = {} }) {
   const allowedRoles = grants[action];
   if (!allowedRoles) return { allowed: false, reason: "Action inconnue : refus par défaut." };
   if (!allowedRoles.includes(role)) return { allowed: false, reason: "Ce rôle ne possède pas cette délégation." };
+
   if (action === ACTION.EXECUTE_DELEGATED_EXPENSE && role !== ROLE.PRESIDENT && context.withinDelegatedBudget !== true) {
     return { allowed: false, reason: "La dépense dépasse ou ne prouve pas l'enveloppe déléguée." };
   }
@@ -45,5 +63,6 @@ export function authorize({ role, action, context = {} }) {
   if (action === ACTION.DEPLOY_AGENT && context.staffingStatus !== "approved") {
     return { allowed: false, reason: "Déploiement interdit sans validation présidentielle." };
   }
+
   return { allowed: true, reason: "Action autorisée dans le périmètre défini." };
 }
