@@ -29,13 +29,15 @@ export async function getPrimeMinisterSnapshot() {
     LIMIT 20
   `;
 
-  const [financial] = await sql`
+  const financialByCurrency = await sql`
     SELECT
+      currency,
       COALESCE(SUM(amount) FILTER (WHERE entry_type = 'revenue' AND status = 'recorded'), 0) AS recorded_revenue,
       COALESCE(SUM(amount) FILTER (WHERE entry_type = 'expense' AND status = 'recorded'), 0) AS recorded_expenses,
-      COALESCE(SUM(amount) FILTER (WHERE entry_type = 'allocation' AND status = 'recorded'), 0) AS allocated_budget,
-      MIN(currency) AS currency
+      COALESCE(SUM(amount) FILTER (WHERE entry_type = 'allocation' AND status = 'recorded'), 0) AS allocated_budget
     FROM budget_ledger
+    GROUP BY currency
+    ORDER BY currency
   `;
 
   return {
@@ -43,10 +45,12 @@ export async function getPrimeMinisterSnapshot() {
     activeMissions,
     incidents,
     financialSummary: {
-      recordedRevenue: Number(financial.recorded_revenue),
-      recordedExpenses: Number(financial.recorded_expenses),
-      allocatedBudget: Number(financial.allocated_budget),
-      currency: financial.currency ?? "EUR"
+      byCurrency: financialByCurrency.map(row => ({
+        currency: row.currency,
+        recordedRevenue: Number(row.recorded_revenue),
+        recordedExpenses: Number(row.recorded_expenses),
+        allocatedBudget: Number(row.allocated_budget)
+      }))
     }
   };
 }
