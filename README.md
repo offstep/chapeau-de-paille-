@@ -24,23 +24,34 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 - [Conception technique du noyau](docs/technical-design.md)
 - [Registre des décisions techniques](docs/decision-log.md)
 - [Architecture de la base Neon](docs/database.md)
+- [Moteur du Premier ministre](docs/prime-minister-engine.md)
 
-## Noyau logiciel v0.1
+## Noyau logiciel
 
-Le dépôt contient un premier noyau métier JavaScript : contrôle d'accès, workflow de renfort de l'État-major et journal d'audit. Il est conçu pour être testé avec Node.js (`npm test`). Le mode initial est contrôlé : aucune action externe n'est activée.
+Le dépôt contient un premier noyau métier JavaScript : contrôle d'accès, workflow de renfort de l'État-major, journal d'audit, évaluation d'opportunités et préparation de briefings. Le mode initial reste contrôlé : aucune action externe n'est activée.
 
 - `src/domain/` : règles métier déterministes.
-- `test/` : tests des permissions et du circuit de validation.
-- `config/policies.json` : politiques initiales.
-- `migrations/` : migrations SQL versionnées de la base PostgreSQL.
+- `src/application/` : orchestration des cas d'usage.
+- `src/infrastructure/` : connexion PostgreSQL côté serveur.
+- `src/repositories/` : persistance et lecture des données.
+- `test/` : tests des permissions, du staffing et du moteur décisionnel.
+- `migrations/` : migrations SQL versionnées.
 
-## Premier ministre — noyau décisionnel v0.2\n\nLe premier moteur du Premier ministre évalue les opportunités sur 8 critères pondérés (demande, monétisation, récurrence, marge, acquisition, capital, risque et alignement stratégique). Il prépare des propositions et des briefings. Les décisions stratégiques restent dans une file d’attente et ne peuvent être approuvées ou rejetées que par le rôle Président dans le moteur de politiques.\n\n- `src/domain/opportunity.mjs` : notation déterministe des opportunités.\n- `src/domain/prime-minister.mjs` : préparation des propositions et briefings quotidiens.\n- `src/application/prime-minister-service.mjs` : orchestration et contrôle des rôles.\n- `src/repositories/decision-repository.mjs` : persistance transactionnelle et audit.\n- `src/repositories/operations-repository.mjs` : lecture des indicateurs, missions et incidents.\n- `src/repositories/report-repository.mjs` : archivage des briefings dans Neon.\n- `src/infrastructure/database.mjs` : connexion PostgreSQL via `DATABASE_URL`.\n\nCe noyau ne contient pas encore de modèle LLM, de compte utilisateur, d’API publique ou d’exécution autonome d’actions externes.\n\n## Persistance
+## Premier ministre — noyau décisionnel v0.2
+
+Le premier moteur du Premier ministre évalue les opportunités sur 8 critères pondérés : demande, monétisation, récurrence, marge, acquisition, capital, risque et alignement stratégique. Il prépare des propositions et des briefings. Les décisions stratégiques restent dans une file d'attente et ne peuvent être approuvées ou rejetées que par le rôle Président dans le moteur de politiques.
+
+Les briefings sont construits à partir des données Neon : opportunités, missions, incidents et mouvements financiers. Ils sont archivés dans la table `reports`.
+
+Ce noyau ne contient pas encore de modèle LLM, de compte utilisateur, d'API publique ou d'exécution autonome d'actions externes.
+
+## Persistance
 
 Le projet utilise Neon PostgreSQL pour conserver les unités, agents, opportunités, décisions, missions, demandes de renfort, mouvements budgétaires, rapports et événements d'audit. La migration initiale est documentée dans [docs/database.md](docs/database.md). La chaîne `DATABASE_URL` doit rester dans les secrets du backend et ne jamais être exposée au navigateur ni commitée dans Git.
 
 ## Statut
 
-Fondations documentaires et techniques — version 1.1. Les règles sont initiales et évolutives. Toute modification des pouvoirs du Président, du Premier ministre ou de l'État-major doit être soumise au Président.
+Fondations documentaires et techniques — version 1.2. Les règles sont initiales et évolutives. Toute modification des pouvoirs du Président, du Premier ministre ou de l'État-major doit être soumise au Président.
 
 ## Règle de sécurité
 
