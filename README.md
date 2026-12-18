@@ -37,7 +37,7 @@ Le dépôt contient un premier noyau métier JavaScript : contrôle d'accès, wo
 - `test/` : tests des permissions, du staffing et du moteur décisionnel.
 - `migrations/` : migrations SQL versionnées.
 
-## Premier ministre — noyau décisionnel v0.2
+## API serveur v0.3\n\nUne API HTTP Node.js expose les propositions d’opportunités, les décisions en attente et la génération de briefings. Elle utilise des jetons Bearer stockés dans `AUTH_TOKENS_JSON` côté serveur ; le rôle n’est jamais accepté depuis le corps d’une requête. Le Président est le seul rôle autorisé à approuver ou rejeter une décision. Voir [la documentation API](docs/api.md).\n\n## Premier ministre — noyau décisionnel v0.3
 
 Le premier moteur du Premier ministre évalue les opportunités sur 8 critères pondérés : demande, monétisation, récurrence, marge, acquisition, capital, risque et alignement stratégique. Il prépare des propositions et des briefings. Les décisions stratégiques restent dans une file d'attente et ne peuvent être approuvées ou rejetées que par le rôle Président dans le moteur de politiques.
 
