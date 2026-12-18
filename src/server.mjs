@@ -86,7 +86,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         requirePermission(actor, ACTION.GENERATE_DAILY_BRIEFING);
         const report = await buildPresidentBriefing({
           actorRole: actor.role,
-          authorAgentId: actor.actorId
+          authorAgentId: actor.role === "premier_ministre" ? actor.actorId : null
         });
         return sendJson(response, 201, { report });
       }
