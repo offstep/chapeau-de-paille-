@@ -61,3 +61,16 @@ CREATE INDEX IF NOT EXISTS idx_tool_invocations_mission_started
   ON tool_invocations(mission_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tool_invocations_connector_started
   ON tool_invocations(connector_id, started_at DESC);
+
+-- Notes are immutable once written; corrections are appended as new notes.
+CREATE OR REPLACE FUNCTION prevent_agent_work_note_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'agent_work_notes is append-only; create a corrective note instead';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_agent_work_notes_immutable ON agent_work_notes;
+CREATE TRIGGER trg_agent_work_notes_immutable
+  BEFORE UPDATE OR DELETE ON agent_work_notes
+  FOR EACH ROW EXECUTE FUNCTION prevent_agent_work_note_mutation();
