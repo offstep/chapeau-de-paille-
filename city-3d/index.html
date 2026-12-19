@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#09131b" />
+    <meta name="description" content="Le siège général interactif de Chapeau de paille." />
+    <title>Chapeau de paille — Cité centrale</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="scene" aria-label="Ville 3D interactive"></div>
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Chapeau de paille, accueil">
+          <span class="brand-mark">C</span>
+          <span><strong>CHAPEAU DE PAILLE</strong><small>SIÈGE GÉNÉRAL · CITÉ CENTRALE</small></span>
+        </a>
+        <div class="top-status"><i></i> SYSTÈME OPÉRATIONNEL <span>·</span> VILLE 3D / ALPHA</div>
+        <button id="help-button" class="icon-button" aria-label="Aide">?</button>
+      </header>
+      <aside class="left-rail">
+        <div class="rail-label">NAVIGATION</div>
+        <button class="rail-button active" data-view="city"><span>⌂</span><small>VILLE</small></button>
+        <button class="rail-button" data-view="president"><span>♜</span><small>PRÉSIDENCE</small></button>
+        <button class="rail-button" data-view="staff"><span>▦</span><small>ÉTAT-MAJOR</small></button>
+        <button class="rail-button" data-view="operations"><span>⌁</span><small>OPÉRATIONS</small></button>
+        <div class="rail-bottom"><span class="live-dot"></span><small>EN LIGNE</small></div>
+      </aside>
+      <main class="hud">
+        <section class="intro">
+          <div class="eyebrow">VOTRE TERRITOIRE · 001</div>
+          <h1>La cité<br /><em>centrale.</em></h1>
+          <p>Le centre de commandement de toute l'organisation. Explorez, sélectionnez un bâtiment et accédez à ses bureaux.</p>
+          <div class="quick-stats">
+            <div><strong>08</strong><span>INSTITUTIONS</span></div>
+            <div><strong>01</strong><span>SIÈGE CENTRAL</span></div>
+            <div><strong>24/7</strong><span>DISPONIBILITÉ</span></div>
+          </div>
+        </section>
+        <section class="building-card" id="building-card">
+          <div class="card-topline"><span class="eyebrow">BÂTIMENT SÉLECTIONNÉ</span><span class="status-pill">EXPLORATION</span></div>
+          <div class="building-icon" id="building-icon">⌂</div>
+          <h2 id="building-title">Vue générale</h2>
+          <p id="building-description">Sélectionnez un bâtiment dans la ville pour découvrir son rôle et ses bureaux.</p>
+          <div class="building-meta"><span id="building-category">CITÉ CENTRALE</span><span id="building-floor">—</span></div>
+          <button id="enter-button" class="primary-button" disabled>ENTRER DANS LES BUREAUX <span>↗</span></button>
+        </section>
+      </main>
+      <div class="bottom-hud">
+        <div class="coordinates"><span class="live-dot"></span> CITÉ CENTRALE <span class="muted">/</span> <span id="current-zone">ESPLANADE</span></div>
+        <div class="controls-hint"><kbd>DRAG</kbd> ORBITER <kbd>SCROLL</kbd> ZOOM <kbd>CLIC</kbd> SÉLECTIONNER</div>
+        <button id="reset-view" class="reset-button">RECADRER ↗</button>
+      </div>
+      <div id="office-overlay" class="office-overlay" aria-hidden="true">
+        <div class="office-window">
+          <button id="close-office" class="close-button" aria-label="Fermer">×</button>
+          <div class="eyebrow" id="office-kicker">INSTITUTION</div>
+          <h2 id="office-title">Bureaux</h2>
+          <p id="office-description"></p>
+          <div class="office-grid" id="office-grid"></div>
+          <div class="office-footnote">ESPACE DE PRÉSENTATION — LES MODULES MÉTIER SERONT CONNECTÉS AUX DONNÉES ET AUX DROITS D'ACCÈS DU NOYAU.</div>
+        </div>
+      </div>
+      <div id="toast" class="toast" role="status"></div>
+      <div id="help-overlay" class="help-overlay" aria-hidden="true">
+        <div class="help-window">
+          <button id="close-help" class="close-button" aria-label="Fermer">×</button>
+          <div class="eyebrow">GUIDE DE NAVIGATION</div><h2>Explorez votre cité.</h2>
+          <p>Sur ordinateur : glissez pour tourner autour de la ville, utilisez la molette pour zoomer et cliquez sur un bâtiment pour le sélectionner.</p>
+          <p>Sur mobile : faites glisser un doigt pour orbiter, pincez pour zoomer et touchez un bâtiment pour le sélectionner.</p>
+          <p>Utilisez les raccourcis à gauche pour rejoindre les quartiers principaux.</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
