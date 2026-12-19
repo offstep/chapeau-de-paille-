@@ -304,3 +304,30 @@ function animate(){
  renderer.render(scene,camera);
 }
 animate();
+
+
+// Financial command centre. Values are intentionally not fabricated: live
+// figures will appear only after the wallet, AI usage and revenue sources are wired.
+const dashboard = document.querySelector('#command-dashboard');
+const dashboardTitle = document.querySelector('#dashboard-title');
+const dashboardSubtitle = document.querySelector('#dashboard-subtitle');
+const dashboardKpis = document.querySelector('#dashboard-kpis');
+const dashboardContent = document.querySelector('#dashboard-content');
+const dashboardCopy = {
+ budget:{title:'Budget central',subtitle:'Trésorerie, enveloppes et dépenses autorisées.',kpis:[['Budget total','—','En attente des données'],['Disponible','—','Solde consolidé'],['Engagé','—','Dépenses approuvées'],['Dépensé','—','Transactions exécutées']],heading:'Répartition budgétaire',body:'Les budgets seront ventilés par institution, mission et devise. Chaque sortie sera reliée à une demande, une validation et une transaction traçable.',items:[['Trésorerie centrale','Soldes EUR · USD · XOF'],['Demandes de financement','Soumises, approuvées ou rejetées'],['Dépenses des équipes','Montants et justificatifs']]},
+ ai:{title:'Coût de l’intelligence artificielle',subtitle:'Mesure de la consommation IA par agent, modèle et mission.',kpis:[['Coût aujourd’hui','—','Consommation du jour'],['Coût ce mois','—','Cumul mensuel'],['Tokens utilisés','—','Entrées + sorties'],['Coût par mission','—','Moyenne calculée']],heading:'Contrôle de la consommation',body:'Chaque appel IA devra enregistrer le modèle, les tokens entrants et sortants, le coût estimé, l’agent et la mission. Des plafonds et alertes pourront ensuite limiter les dépenses.',items:[['Par agent','Identifier les agents les plus coûteux'],['Par modèle','Comparer les modèles utilisés'],['Par mission','Mesurer le coût réel de chaque opération']]},
+ profits:{title:'Revenus & profits générés',subtitle:'Vision des revenus encaissés et de la rentabilité réelle.',kpis:[['Revenus générés','—','Sommes effectivement encaissées'],['Dépenses','—','Coûts opérationnels + IA'],['Bénéfice net','—','Revenus moins dépenses'],['Marge nette','—','Calculée sur les revenus']],heading:'Performance économique',body:'Les revenus seront comptabilisés uniquement lorsqu’ils sont confirmés. Le bénéfice net déduira les coûts opérationnels, les coûts IA et les autres charges enregistrées.',items:[['Sources de revenus','Clients, produits et missions'],['Coûts opérationnels','Personnel, outils et services'],['Rentabilité par mission','Revenu, coût total et marge']]}
+};
+function renderDashboard(tab='budget'){
+ const d=dashboardCopy[tab]; if(!d)return;
+ dashboardTitle.textContent=d.title; dashboardSubtitle.textContent=d.subtitle;
+ dashboardKpis.innerHTML=d.kpis.map(([label,value,detail])=>'<article class="kpi-card"><span>'+label+'</span><strong>'+value+'</strong><small>'+detail+'</small></article>').join('');
+ dashboardContent.innerHTML='<section class="dashboard-panel"><div class="eyebrow">ANALYSE</div><h3>'+d.heading+'</h3><p>'+d.body+'</p><div class="dashboard-list">'+d.items.map(([name,detail],i)=>'<div class="dashboard-row"><span class="dashboard-index">0'+(i+1)+'</span><div><strong>'+name+'</strong><small>'+detail+'</small></div><span class="pending-tag">À CONNECTER</span></div>').join('')+'</div></section><section class="dashboard-panel dashboard-chart"><div class="eyebrow">ÉVOLUTION</div><h3>Historique des données</h3><div class="empty-chart"><div class="chart-grid"></div><span>Les premières données apparaîtront ici</span></div></section>';
+ document.querySelectorAll('.dashboard-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ document.querySelectorAll('.top-action').forEach(b=>b.classList.toggle('active',b.dataset.panel===tab));
+}
+function openDashboard(tab){city.visible=false;interiorGroup.visible=false;dashboard.classList.add('visible');dashboard.setAttribute('aria-hidden','false');document.body.classList.add('dashboard-mode');renderDashboard(tab);}
+function closeDashboard(){dashboard.classList.remove('visible');dashboard.setAttribute('aria-hidden','true');document.body.classList.remove('dashboard-mode');city.visible=true;interiorGroup.visible=false;}
+document.querySelectorAll('.top-action').forEach(b=>b.addEventListener('click',()=>b.dataset.panel==='city'?closeDashboard():openDashboard(b.dataset.panel)));
+document.querySelectorAll('.dashboard-tab').forEach(b=>b.addEventListener('click',()=>renderDashboard(b.dataset.tab)));
+document.querySelector('#dashboard-close').addEventListener('click',closeDashboard);
