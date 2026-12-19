@@ -403,8 +403,9 @@ let resetToken = new URLSearchParams(location.search).get('token');
 if (resetToken) {
   document.querySelector('#auth-title').innerHTML='Définir votre<br><em>mot de passe.</em>';
   document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte Président.';
-  authEmail.closest('label')?.remove();
-  authEmail.remove();
+  const emailLabel = authEmail.previousElementSibling;
+  if (emailLabel?.tagName === 'LABEL') emailLabel.hidden = true;
+  authEmail.hidden = true;
   authPassword.autocomplete='new-password';
   authPassword.placeholder='Nouveau mot de passe (8 caractères minimum)';
   document.querySelector('#forgot-password').hidden=true;
@@ -418,7 +419,8 @@ if (resetToken) {
       document.querySelector('#auth-title').innerHTML='Bienvenue,<br><em>Président.</em>';
       document.querySelector('#auth-description').textContent='Connectez-vous pour accéder au siège général.';
       authEmail.value='asbathismael@gmail.com';
-      authForm.insertBefore(authEmail,authPassword);
+      authEmail.hidden = false;
+      if (emailLabel) emailLabel.hidden = false;
       authPassword.autocomplete='current-password';
       authPassword.placeholder='';
       document.querySelector('#forgot-password').hidden=false;
