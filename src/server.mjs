@@ -112,9 +112,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
 
       if (request.method === "GET" && url.pathname === "/api/me") {
-        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const rows = await sql.unsafe("SELECT auth_user_id, email, role, status FROM app_user_roles WHERE auth_user_id=$1 LIMIT 1", [actor.actorId]);
-        return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: rows[0]?.role ?? actor.role, status: rows[0]?.status ?? "active" } });
+        return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
       }
 
       if (request.method === "GET" && url.pathname === "/api/users") {
