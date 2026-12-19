@@ -341,6 +341,8 @@ const authForm = document.querySelector('#auth-form');
 const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
+const authName = document.querySelector('#auth-name');
+let signupMode = false;
 const accountButton = document.querySelector('#account-button');
 const accountOverlay = document.querySelector('#account-overlay');
 const accountList = document.querySelector('#account-list');
@@ -387,12 +389,32 @@ authForm.addEventListener('submit', async event => {
   submit.disabled = true;
   showAuthMessage('Vérification sécurisée en cours…');
   try {
-    await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
-    await completeLogin();
+    if (signupMode) {
+      await neonAuth.signUp.email({ email:authEmail.value.trim(), name:authName.value.trim(), password:authPassword.value });
+      await neonAuth.signOut();
+      showAuthMessage('Compte créé. Il apparaît maintenant dans la liste présidentielle, mais aucun accès n’est accordé avant attribution d’un rôle.');
+    } else {
+      await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
+      await completeLogin();
+    }
   } catch (error) {
     showAuthMessage(error.message || 'Connexion impossible.', true);
   } finally { submit.disabled = false; }
 });
+document.querySelector('#signup-toggle').addEventListener('click',()=>{
+  signupMode=!signupMode;
+  document.querySelector('#auth-name-label').hidden=!signupMode;
+  authName.hidden=!signupMode;
+  authName.required=signupMode;
+  document.querySelector('#forgot-password').hidden=signupMode;
+  authPassword.autocomplete=signupMode?'new-password':'current-password';
+  authForm.querySelector('button[type="submit"]').innerHTML=signupMode?'CRÉER LE COMPTE <span>↗</span>':'SE CONNECTER <span>↗</span>';
+  document.querySelector('#auth-title').innerHTML=signupMode?'Créer un<br><em>compte.</em>':'Bienvenue,<br><em>Président.</em>';
+  document.querySelector('#auth-description').textContent=signupMode?'Les nouveaux comptes restent sans rôle jusqu’à validation du Président.':'Connectez-vous pour accéder au siège général de Chapeau de paille.';
+  document.querySelector('#signup-toggle').textContent=signupMode?'Retour à la connexion':'Créer un compte pour un membre';
+  showAuthMessage('');
+});
+
 document.querySelector('#forgot-password').addEventListener('click', async () => {
   try {
     await neonAuth.requestPasswordReset({ email:authEmail.value.trim(), redirectTo:location.origin+'/?reset=1' });
