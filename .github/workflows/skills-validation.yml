@@ -4,14 +4,20 @@ on:
   push:
     paths:
       - "skills/**"
+      - "src/skills/**"
+      - "test/**"
+      - "package.json"
       - ".github/workflows/skills-validation.yml"
   pull_request:
     paths:
       - "skills/**"
+      - "src/skills/**"
+      - "test/**"
+      - "package.json"
       - ".github/workflows/skills-validation.yml"
 
 jobs:
-  validate-catalog:
+  validate-catalog-and-runtime:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,3 +26,7 @@ jobs:
           node-version: 22
       - name: Validate skills catalog
         run: node skills/tests/validate-catalog.mjs
+      - name: Run application tests
+        run: npm test
+      - name: Check syntax
+        run: npm run check
