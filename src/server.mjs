@@ -86,9 +86,16 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (request.method === "POST" && url.pathname === "/api/wallet/requests") {
         requirePermission(actor, ACTION.SUBMIT_WALLET_REQUEST);
         const body = await readJsonBody(request);
+        let validatedRequest;
+        try {
+          validatedRequest = validateWalletRequest(body);
+        } catch (error) {
+          error.statusCode = 400;
+          throw error;
+        }
         const fundingRequest = await createWalletRequest({
           actorId: actor.actorId,
-          request: validateWalletRequest(body)
+          request: validatedRequest
         });
         return sendJson(response, 201, { request: fundingRequest });
       }
