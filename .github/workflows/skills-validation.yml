@@ -4,14 +4,14 @@ on:
   push:
     paths:
       - "skills/**"
-      - "src/skills/**"
+      - "src/**"
       - "test/**"
       - "package.json"
       - ".github/workflows/skills-validation.yml"
   pull_request:
     paths:
       - "skills/**"
-      - "src/skills/**"
+      - "src/**"
       - "test/**"
       - "package.json"
       - ".github/workflows/skills-validation.yml"
