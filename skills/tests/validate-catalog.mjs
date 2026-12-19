@@ -1,8 +1,14 @@
-import { readFile, access } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 
 const registry = JSON.parse(await readFile(new URL("../registry.json", import.meta.url), "utf8"));
 const scenarios = JSON.parse(await readFile(new URL("./scenarios.json", import.meta.url), "utf8"));
-const requiredSections = ["## Objectif", "## Procédure", "## Garde-fous", "## Sortie attendue", "## Tests d'acceptation"];
+const requiredGroups = [
+  ["## Objectif"],
+  ["## Procédure"],
+  ["## Garde-fous", "## Règles de refus", "## Limites d'autorité"],
+  ["## Sortie attendue", "## Format de sortie"],
+  ["## Tests d'acceptation"]
+];
 const ids = new Set();
 const errors = [];
 
@@ -19,7 +25,9 @@ for (const skill of registry.skills) {
   try {
     const body = await readFile(new URL("../../" + skill.path, import.meta.url), "utf8");
     if (!body.startsWith("---\n") || !body.includes("\nname:")) errors.push(`${skill.id}: missing SKILL.md frontmatter`);
-    for (const section of requiredSections) if (!body.includes(section)) errors.push(`${skill.id}: missing section ${section}`);
+    for (const alternatives of requiredGroups) {
+      if (!alternatives.some(section => body.includes(section))) errors.push(`${skill.id}: missing one of ${alternatives.join(" | ")}`);
+    }
     if (!body.includes("version: " + skill.version)) errors.push(`${skill.id}: version mismatch between registry and skill`);
   } catch {
     errors.push(`${skill.id}: file not found: ${skill.path}`);
