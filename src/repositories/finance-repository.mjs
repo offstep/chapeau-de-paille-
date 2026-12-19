@@ -28,11 +28,18 @@ export async function recordAiUsage({ actorId, usage }) {
 
 export async function createRevenueEntry({ actorId, revenue }) {
   const sql = getDatabase();
-  const rows = await sql.unsafe(
-    "INSERT INTO revenue_entries (source, customer, mission_id, description, amount, currency, recorded_by, metadata) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING *",
-    [revenue.source, revenue.customer ?? null, revenue.missionId ?? null, revenue.description, revenue.amount, revenue.currency, actorId, JSON.stringify(revenue.metadata ?? {})]
-  );
-  return rows[0];
+  return sql.begin(async tx => {
+    const rows = await tx.unsafe(
+      "INSERT INTO revenue_entries (source, customer, mission_id, description, amount, currency, recorded_by, metadata) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING *",
+      [revenue.source, revenue.customer ?? null, revenue.missionId ?? null, revenue.description, revenue.amount, revenue.currency, actorId, JSON.stringify(revenue.metadata ?? {})]
+    );
+    const entry = rows[0];
+    await tx.unsafe(
+      "INSERT INTO audit_events (actor_type, actor_id, action, entity_type, entity_id, after_state, metadata) VALUES ('agent',$1,'revenue.recorded','revenue_entry',$2,$3::jsonb,$4::jsonb)",
+      [actorId, entry.id, JSON.stringify({status:entry.status,amount:entry.amount,currency:entry.currency}), JSON.stringify({source:entry.source,missionId:entry.mission_id})]
+    );
+    return entry;
+  });
 }
 
 export async function confirmRevenueEntry({ entryId, presidentId, externalReference }) {
