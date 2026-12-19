@@ -10,7 +10,7 @@ function getNeonVerifier(env) {
     throw new Error("NEON_AUTH_BASE_URL et NEON_AUTH_JWKS_URL sont requis.");
   }
   remoteJwks ??= createRemoteJWKSet(new URL(env.NEON_AUTH_JWKS_URL));
-  return { jwks: remoteJwks, issuer: env.NEON_AUTH_BASE_URL.replace(/\\/$/, "") };
+  return { jwks: remoteJwks, issuer: env.NEON_AUTH_BASE_URL.endsWith("/") ? env.NEON_AUTH_BASE_URL.slice(0, -1) : env.NEON_AUTH_BASE_URL };
 }
 
 export async function authenticateBearer(authorization, env = process.env) {
