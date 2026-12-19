@@ -13,7 +13,7 @@ export async function getWalletOverview() {
 }
 
 export async function createWalletRequest({ actorId, request }) {
-  if (!actorId) throw new Error("L'identité de l'agent est obligatoire pour déposer une demande.");
+  if (!actorId) throw Object.assign(new Error("L'identité de l'agent est obligatoire pour déposer une demande."), { statusCode: 403 });
   const sql = getDatabase();
   return sql.begin(async tx => {
     const [created] = await tx`
@@ -36,14 +36,14 @@ export async function createWalletRequest({ actorId, request }) {
 }
 
 export async function reviewWalletRequest({ requestId, presidentId, outcome, note }) {
-  if (!presidentId) throw new Error("L'identité du Président n'est pas configurée.");
+  if (!presidentId) throw Object.assign(new Error("L'identité du Président n'est pas configurée."), { statusCode: 403 });
   if (!["approved", "rejected"].includes(outcome)) throw new Error("Décision de revue invalide.");
-  if (typeof note !== "string" || note.trim().length < 8) throw new Error("Une justification d'au moins 8 caractères est obligatoire.");
+  if (typeof note !== "string" || note.trim().length < 8) throw Object.assign(new Error("Une justification d'au moins 8 caractères est obligatoire."), { statusCode: 400 });
   const sql = getDatabase();
   return sql.begin(async tx => {
     const [current] = await tx`SELECT * FROM wallet_funding_requests WHERE id = ${requestId} FOR UPDATE`;
-    if (!current || current.status !== "pending") throw new Error("Demande introuvable ou déjà traitée.");
-    if (current.requested_by === presidentId) throw new Error("Le Président ne peut pas approuver sa propre demande.");
+    if (!current || current.status !== "pending") throw Object.assign(new Error("Demande introuvable ou déjà traitée."), { statusCode: 409 });
+    if (current.requested_by === presidentId) throw Object.assign(new Error("Le Président ne peut pas approuver sa propre demande."), { statusCode: 403 });
     const [updated] = await tx`
       UPDATE wallet_funding_requests
       SET status = ${outcome}, reviewed_by = ${presidentId}, review_note = ${note.trim()},
@@ -63,14 +63,14 @@ export async function reviewWalletRequest({ requestId, presidentId, outcome, not
 export async function executeWalletRequest({ requestId, presidentId, externalReference }) {
   if (!presidentId) throw new Error("L'identité du Président n'est pas configurée.");
   if (typeof externalReference !== "string" || externalReference.trim().length < 4 || externalReference.length > 200) {
-    throw new Error("La référence de l'opération réellement exécutée est obligatoire.");
+    throw Object.assign(new Error("La référence de l'opération réellement exécutée est obligatoire."), { statusCode: 400 });
   }
   const sql = getDatabase();
   return sql.begin(async tx => {
     const [request] = await tx`SELECT * FROM wallet_funding_requests WHERE id = ${requestId} FOR UPDATE`;
-    if (!request || request.status !== "approved") throw new Error("Seule une demande approuvée peut être exécutée.");
+    if (!request || request.status !== "approved") throw Object.assign(new Error("Seule une demande approuvée peut être exécutée."), { statusCode: 409 });
     const [account] = await tx`SELECT id, status FROM wallet_accounts WHERE currency = ${request.currency} FOR UPDATE`;
-    if (!account || account.status !== "active") throw new Error("Le portefeuille de cette devise est indisponible.");
+    if (!account || account.status !== "active") throw Object.assign(new Error("Le portefeuille de cette devise est indisponible."), { statusCode: 409 });
     const direction = walletDirection(request.request_type);
     if (direction === "debit") {
       const [balance] = await tx`
@@ -78,7 +78,7 @@ export async function executeWalletRequest({ requestId, presidentId, externalRef
           WHEN status='posted' AND direction='debit' THEN -amount ELSE 0 END), 0) >= ${request.amount}::numeric AS sufficient
         FROM wallet_transactions WHERE wallet_account_id = ${account.id}
       `;
-      if (!balance.sufficient) throw new Error("Solde insuffisant : mouvement débiteur refusé.");
+      if (!balance.sufficient) throw Object.assign(new Error("Solde insuffisant : mouvement débiteur refusé."), { statusCode: 409 });
     }
     const [transaction] = await tx`
       INSERT INTO wallet_transactions
