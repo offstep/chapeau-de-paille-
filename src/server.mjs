@@ -137,7 +137,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const rows = await sql.unsafe("INSERT INTO app_user_roles (auth_user_id,email,role,status,assigned_by) VALUES ($1,$2,$3,'active',$4) ON CONFLICT (auth_user_id) DO UPDATE SET email=EXCLUDED.email, role=EXCLUDED.role, status='active', assigned_by=EXCLUDED.assigned_by, updated_at=now() RETURNING auth_user_id,email,role,status", [target[0].id,target[0].email,body.role,actor.actorId]);
         return sendJson(response, 200, { user: rows[0] });
       }
-\n      if (request.method === "GET" && url.pathname === "/api/finance/overview") {
+
+      if (request.method === "GET" && url.pathname === "/api/finance/overview") {
         requirePermission(actor, ACTION.VIEW_WALLET);
         const overview = await getFinanceOverview();
         return sendJson(response, 200, { finance: overview });
