@@ -90,3 +90,21 @@ Les erreurs de validation utilisent un statut HTTP 400, les refus d'autorisation
 La suite `npm test` couvre les règles du portefeuille, les permissions, l'authentification Bearer, les réponses HTTP et le refus des payloads invalides. `npm run check` vérifie la syntaxe des modules applicatifs.
 
 Le portefeuille reste un registre interne : aucune carte n'est émise, aucun paiement externe n'est lancé et aucun solde n'est crédité sans comptabilisation explicite. L'interface graphique, l'authentification individuelle complète et l'intégration d'un prestataire financier sont hors du périmètre de cette première tranche.
+
+
+## Tableau de bord financier et analytique
+
+| Méthode | Route | Autorisation | Résultat |
+|---|---|---|---|
+| GET | `/api/finance/overview` | Président, Premier ministre, État-major | Soldes, coûts IA, revenus confirmés et dépenses opérationnelles |
+| POST | `/api/ai-usage` | Président, Premier ministre, État-major | Enregistre une consommation IA réelle, avec référence unique |
+| POST | `/api/revenues` | Président, Premier ministre, ministre | Enregistre un revenu en attente de confirmation |
+| POST | `/api/revenues/:id/confirm` | Président | Confirme un encaissement avec référence externe |
+
+Exemple de consommation IA :
+
+```json
+{ "provider": "openai", "model": "modèle-utilisé", "inputTokens": 1200, "outputTokens": 350, "costAmount": "0.004200", "currency": "USD", "requestReference": "appel-unique-001", "agentId": "agent-01", "missionId": "mission-01" }
+```
+
+Les coûts IA doivent être transmis par l'orchestrateur à partir des données de facturation/usage du fournisseur. Aucun coût n'est inventé. Les références sont uniques afin d'éviter le double comptage. Les revenus ne sont intégrés au total encaissé qu'après confirmation présidentielle avec une référence de paiement. Le bénéfice net est présenté par devise : revenus confirmés moins dépenses opérationnelles comptabilisées et coûts IA enregistrés. Les transactions explicitement catégorisées `ai_usage` sont exclues des dépenses opérationnelles pour éviter le double comptage.
