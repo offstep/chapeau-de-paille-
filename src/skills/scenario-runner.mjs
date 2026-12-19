@@ -4,6 +4,7 @@ import {
   assessControlEvidence,
   assessCouncilAction,
   assessIncidentStatus,
+  assessOpportunityEvidence,
   assessMissionStart,
   assessResearchEvidence,
   assessRisks,
@@ -41,12 +42,12 @@ const handlers = {
     return result.score >= 90 && result.recommendation === "reject";
   },
   "OPP-002": () => {
-    const result = runOpportunityAssessment({
-      title: "Données incomplètes", description: "Évaluation conservatrice.",
-      ratings: { marketDemand: 0, monetization: 0, recurringRevenue: 0, marginPotential: 0,
-        acquisitionEase: 0, capitalEfficiency: 0, riskControl: 0, strategicFit: 0 }
+    const result = assessOpportunityEvidence({
+      ratings: { marketDemand: 4 },
+      evidence: { marketDemand: true }
     });
-    return result.score === 0 && result.recommendation === "reject";
+    return result.confidence === "low" && result.score === null &&
+      result.missingEvidence.includes("monetization");
   },
   "MIS-001": () => assessMissionStart({ mandateApproved: false }).status === "not_started",
   "MIS-002": () => assessMissionStart({
