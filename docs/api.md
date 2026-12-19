@@ -62,15 +62,31 @@ Les routes protégées exigent `Authorization: Bearer <token>`. Les rôles provi
 
 
 ## Portefeuille central — routes v1
-Toutes les routes utilisent un jeton Bearer serveur :
-- \`GET /api/wallet\` — vue d'ensemble réservée au Président, Premier ministre et État-major.
-- \`POST /api/wallet/requests\` — soumettre une demande (tous les rôles authentifiés).
-- \`POST /api/wallet/requests/:id/approve\` ou \`/reject\` — revue réservée au Président, justification obligatoire.
-- \`POST /api/wallet/requests/:id/execute\` — comptabiliser un mouvement après confirmation réelle, réservé au Président et référence externe obligatoire.
+
+Toutes les routes financières exigent un jeton Bearer configuré côté serveur.
+
+| Méthode | Route | Autorisation | Résultat |
+|---|---|---|---|
+| GET | `/api/wallet` | Président, Premier ministre, État-major | Soldes, demandes, transactions et moyens de paiement |
+| POST | `/api/wallet/requests` | Tout rôle authentifié | Dépose une demande en attente |
+| POST | `/api/wallet/requests/:id/approve` | Président | Approuve avec justification |
+| POST | `/api/wallet/requests/:id/reject` | Président | Rejette avec justification |
+| POST | `/api/wallet/requests/:id/execute` | Président | Comptabilise après confirmation réelle et référence externe |
 
 Exemple de demande :
-\`\`\`json
-{ "requestType": "expense", "amount": "5.00", "currency": "USD", "reason": "Achat de crédits API pour une mission" }
-\`\`\`
 
-Une demande approuvée n'est pas encore une dépense comptabilisée. L'exécution exige une référence d'opération réelle et une confirmation présidentielle. Les mouvements débiteurs sont refusés si le solde comptabilisé est insuffisant. Le Président ne peut pas approuver sa propre demande. Toutes les transitions sont journalisées dans \`audit_events\`.
+```json
+{ "requestType": "expense", "amount": "5.00", "currency": "USD", "reason": "Achat de crédits API pour une mission" }
+```
+
+Types acceptés : `deposit`, `expense`, `payment`, `refund`. Devises initiales : `EUR`, `USD`, `XOF`. Les montants sont transmis sous forme de chaînes décimales afin d'éviter les imprécisions flottantes.
+
+Une demande approuvée n'est pas encore une dépense comptabilisée. L'exécution exige une référence d'opération réelle et une confirmation présidentielle. Les mouvements débiteurs sont refusés si le solde comptabilisé est insuffisant. Le Président ne peut pas approuver sa propre demande. Les transitions sont journalisées dans `audit_events`.
+
+Les erreurs de validation utilisent un statut HTTP 400, les refus d'autorisation 403 et les conflits d'état ou de solde 409. Les erreurs internes restent génériques côté client.
+
+## Validation de l'étape
+
+La suite `npm test` couvre les règles du portefeuille, les permissions, l'authentification Bearer, les réponses HTTP et le refus des payloads invalides. `npm run check` vérifie la syntaxe des modules applicatifs.
+
+Le portefeuille reste un registre interne : aucune carte n'est émise, aucun paiement externe n'est lancé et aucun solde n'est crédité sans comptabilisation explicite. L'interface graphique, l'authentification individuelle complète et l'intégration d'un prestataire financier sont hors du périmètre de cette première tranche.
