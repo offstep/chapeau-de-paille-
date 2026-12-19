@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "project": "chapeau-de-paille",
+  "updated_at": "2026-12-19",
+  "status_legend": {
+    "documented": "Procedure written; not yet structurally or behaviorally validated.",
+    "structurally_valid": "Required metadata and sections pass automated checks.",
+    "scenario_tested": "Declared scenarios have been executed and passed.",
+    "integrated": "An explicit runtime adapter exists and is covered by tests.",
+    "rejected": "Not approved for use."
+  },
+  "activation_policy": {
+    "default_status": "documented",
+    "requires_presidential_approval": true,
+    "requires_scenario_tests": true,
+    "requires_runtime_adapter_for_automation": true,
+    "grants_authority": false
+  },
+  "skills": [
+    {"id":"decision-governance","path":"skills/decision-governance/SKILL.md","version":"1.0.0","owner":"Presidency / governance","status":"documented","risk":"critical","automation":"human_review_required"},
+    {"id":"opportunity-assessment","path":"skills/opportunity-assessment/SKILL.md","version":"1.0.0","owner":"Economy & Commerce","status":"documented","risk":"high","automation":"recommendation_only"},
+    {"id":"mission-planning","path":"skills/mission-planning/SKILL.md","version":"1.0.0","owner":"CEO / Operations","status":"documented","risk":"high","automation":"plan_only"},
+    {"id":"daily-executive-briefing","path":"skills/daily-executive-briefing/SKILL.md","version":"1.0.0","owner":"CEO / Presidency","status":"documented","risk":"medium","automation":"read_only"},
+    {"id":"staffing-assessment","path":"skills/staffing-assessment/SKILL.md","version":"1.0.0","owner":"General Staff","status":"documented","risk":"high","automation":"recommendation_only"},
+    {"id":"audit-incident-response","path":"skills/audit-incident-response/SKILL.md","version":"1.0.0","owner":"Operations / Security","status":"documented","risk":"critical","automation":"containment_requires_policy"},
+    {"id":"risk-assessment","path":"skills/risk-assessment/SKILL.md","version":"1.0.0","owner":"CEO + responsible ministry","status":"documented","risk":"high","automation":"assessment_only"},
+    {"id":"resource-allocation","path":"skills/resource-allocation/SKILL.md","version":"1.0.0","owner":"General Staff","status":"documented","risk":"high","automation":"recommendation_only"},
+    {"id":"weekly-council","path":"skills/weekly-council/SKILL.md","version":"1.0.0","owner":"CEO / Presidency","status":"documented","risk":"medium","automation":"read_only"},
+    {"id":"research-verification","path":"skills/research-verification/SKILL.md","version":"1.0.0","owner":"Economy & Commerce / Technology","status":"documented","risk":"medium","automation":"read_only"}
+  ]
+}
