@@ -69,6 +69,25 @@ test("la capacité n'est jamais dépassée entre plusieurs missions", () => {
   assert.equal(result.execution, "NOT_EXECUTED");
 });
 
+test("les demandes répétées pour une même ressource sont agrégées avant validation", () => {
+  const result = proposeResourceAllocation({
+    missions: [{
+      id: "m-duplicate",
+      mandateApproved: true,
+      priority: 5,
+      demands: [
+        { resourceId: "dev", units: 2 },
+        { resourceId: "dev", units: 2 }
+      ],
+      cost: 0
+    }],
+    resources: [{ id: "dev", capacity: 3 }],
+    budgetCap: 10
+  });
+  assert.equal(result.allocations[0].status, "blocked_capacity");
+  assert.equal(result.remainingCapacity.dev, 3);
+});
+
 test("un dépassement budgétaire bloque la mission", () => {
   const result = proposeResourceAllocation({
     missions: [{ id: "m1", mandateApproved: true, priority: 5, demands: [], cost: 11 }],
