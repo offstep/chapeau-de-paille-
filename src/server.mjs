@@ -119,13 +119,14 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 201, { revenue: entry });
       }
 
-      const revenueConfirmMatch = url.pathname.match(/^\/api\/revenues\/([0-9a-f-]+)\/confirm$/i);
-      if (request.method === "POST" && revenueConfirmMatch) {
+      const revenuePath = url.pathname.split("/");
+      const revenueConfirmId = revenuePath.length === 5 && revenuePath[1] === "api" && revenuePath[2] === "revenues" && /^[0-9a-f-]+$/i.test(revenuePath[3]) && revenuePath[4] === "confirm" ? revenuePath[3] : null;
+      if (request.method === "POST" && revenueConfirmId) {
         requirePermission(actor, ACTION.CONFIRM_REVENUE);
         if (!actor.actorId) throw Object.assign(new Error("Identité du Président non configurée."), { statusCode: 403 });
         const body = await readJsonBody(request);
         if (typeof body.externalReference !== "string" || body.externalReference.trim().length < 4 || body.externalReference.length > 200) throw Object.assign(new Error("La référence du paiement réellement reçu est obligatoire."), { statusCode: 400 });
-        const entry = await confirmRevenueEntry({ entryId: revenueConfirmMatch[1], presidentId: actor.actorId, externalReference: body.externalReference.trim() });
+        const entry = await confirmRevenueEntry({ entryId: revenueConfirmId, presidentId: actor.actorId, externalReference: body.externalReference.trim() });
         return sendJson(response, 200, { revenue: entry });
       }
 
