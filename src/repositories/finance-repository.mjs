@@ -2,24 +2,25 @@ import { getDatabase } from "../infrastructure/database.mjs";
 
 export async function getFinanceOverview() {
   const sql = getDatabase();
-  const [wallet, aiTotals, aiByAgent, aiByModel, revenues, operatingExpenses, recentRevenue, recentAiUsage] = await Promise.all([
+  const [wallet, aiTotals, aiByAgent, aiByModel, revenues, operatingExpenses, netProfit, recentRevenue, recentAiUsage] = await Promise.all([
     sql.unsafe("SELECT wallet_account_id, currency, label, status, balance FROM wallet_balances ORDER BY currency"),
     sql.unsafe("SELECT currency, COALESCE(SUM(cost_amount),0)::numeric(18,6) AS total_cost, COALESCE(SUM(cost_amount) FILTER (WHERE occurred_at >= date_trunc('day', now())),0)::numeric(18,6) AS today_cost, COALESCE(SUM(cost_amount) FILTER (WHERE occurred_at >= date_trunc('month', now())),0)::numeric(18,6) AS month_cost, COALESCE(SUM(input_tokens),0)::bigint AS input_tokens, COALESCE(SUM(output_tokens),0)::bigint AS output_tokens FROM ai_usage_events GROUP BY currency ORDER BY currency"),
     sql.unsafe("SELECT COALESCE(agent_id,'Non attribué') AS agent_id, currency, SUM(cost_amount)::numeric(18,6) AS cost, SUM(input_tokens + output_tokens)::bigint AS tokens FROM ai_usage_events WHERE occurred_at >= date_trunc('month', now()) GROUP BY agent_id, currency ORDER BY cost DESC LIMIT 20"),
     sql.unsafe("SELECT provider, model, currency, SUM(cost_amount)::numeric(18,6) AS cost, SUM(input_tokens + output_tokens)::bigint AS tokens FROM ai_usage_events WHERE occurred_at >= date_trunc('month', now()) GROUP BY provider, model, currency ORDER BY cost DESC LIMIT 20"),
     sql.unsafe("SELECT currency, COALESCE(SUM(amount),0)::numeric(18,2) AS received FROM revenue_entries WHERE status='received' GROUP BY currency ORDER BY currency"),
     sql.unsafe("SELECT a.currency, COALESCE(SUM(t.amount),0)::numeric(18,2) AS expenses FROM wallet_transactions t JOIN wallet_accounts a ON a.id=t.wallet_account_id WHERE t.status='posted' AND t.direction='debit' AND t.category <> 'ai_usage' GROUP BY a.currency ORDER BY a.currency"),
+    sql.unsafe("WITH currencies AS (SELECT currency FROM wallet_accounts UNION SELECT currency FROM revenue_entries UNION SELECT currency FROM ai_usage_events), r AS (SELECT currency, SUM(amount) AS amount FROM revenue_entries WHERE status='received' GROUP BY currency), e AS (SELECT a.currency, SUM(t.amount) AS amount FROM wallet_transactions t JOIN wallet_accounts a ON a.id=t.wallet_account_id WHERE t.status='posted' AND t.direction='debit' AND t.category <> 'ai_usage' GROUP BY a.currency), ai AS (SELECT currency, SUM(cost_amount) AS amount FROM ai_usage_events GROUP BY currency) SELECT c.currency, COALESCE(r.amount,0)::numeric(18,6) AS revenue, COALESCE(e.amount,0)::numeric(18,6) AS operating_expenses, COALESCE(ai.amount,0)::numeric(18,6) AS ai_costs, (COALESCE(r.amount,0)-COALESCE(e.amount,0)-COALESCE(ai.amount,0))::numeric(18,6) AS net_profit FROM currencies c LEFT JOIN r USING(currency) LEFT JOIN e USING(currency) LEFT JOIN ai USING(currency) ORDER BY c.currency"),
     sql.unsafe("SELECT id, source, customer, mission_id, description, amount, currency, status, external_reference, received_at, created_at FROM revenue_entries ORDER BY created_at DESC LIMIT 50"),
     sql.unsafe("SELECT id, provider, model, agent_id, mission_id, input_tokens, output_tokens, cost_amount, currency, occurred_at FROM ai_usage_events ORDER BY occurred_at DESC LIMIT 50")
   ]);
-  return { wallet, ai: { totals: aiTotals, byAgent: aiByAgent, byModel: aiByModel, recent: recentAiUsage }, revenue: { totals: revenues, recent: recentRevenue }, operatingExpenses };
+  return { wallet, ai: { totals: aiTotals, byAgent: aiByAgent, byModel: aiByModel, recent: recentAiUsage }, revenue: { totals: revenues, recent: recentRevenue }, operatingExpenses, netProfit };
 }
 
 export async function recordAiUsage({ actorId, usage }) {
   const sql = getDatabase();
   const rows = await sql.unsafe(
     "INSERT INTO ai_usage_events (provider, model, agent_id, mission_id, input_tokens, output_tokens, cost_amount, currency, request_reference, metadata) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) ON CONFLICT (request_reference) DO NOTHING RETURNING *",
-    [usage.provider, usage.model, usage.agentId ?? actorId ?? null, usage.missionId ?? null, usage.inputTokens, usage.outputTokens, usage.costAmount, usage.currency, usage.requestReference, JSON.stringify(usage.metadata ?? {})]
+    [usage.provider, usage.model, actorId ?? null, usage.missionId ?? null, usage.inputTokens, usage.outputTokens, usage.costAmount, usage.currency, usage.requestReference, JSON.stringify(usage.metadata ?? {})]
   );
   if (!rows[0]) throw Object.assign(new Error("Cette référence de consommation IA existe déjà."), { statusCode: 409 });
   return rows[0];
