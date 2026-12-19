@@ -93,7 +93,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 201, { request: fundingRequest });
       }
 
-      const walletReviewMatch = url.pathname.match(/^\/api\/wallet\/requests\/([0-9a-f-]+)\\/(approve|reject)$/i);
+      const walletReviewMatch = url.pathname.match(/^\/api\/wallet\/requests\/([0-9a-f-]+)\/(approve|reject)$/i);
       if (request.method === "POST" && walletReviewMatch) {
         requirePermission(actor, ACTION.REVIEW_WALLET_REQUEST);
         const body = await readJsonBody(request);
@@ -106,7 +106,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { request: fundingRequest });
       }
 
-      const walletExecuteMatch = url.pathname.match(/^\/api\/wallet\/requests\/([0-9a-f-]+)\\/execute$/i);
+      const walletExecuteMatch = url.pathname.match(/^\/api\/wallet\/requests\/([0-9a-f-]+)\/execute$/i);
       if (request.method === "POST" && walletExecuteMatch) {
         requirePermission(actor, ACTION.EXECUTE_WALLET_REQUEST);
         const body = await readJsonBody(request);
