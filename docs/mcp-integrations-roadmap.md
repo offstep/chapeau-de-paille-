@@ -67,30 +67,39 @@ Les statuts ci-dessous décrivent la préparation du projet, pas une connexion d
 | GitHub | dépôts, issues, PR, commits | lecture ; écritures selon approbation | disponible via connecteur séparé, à intégrer au runtime |
 | Neon | données opérationnelles et journal | accès serveur limité par rôle | déjà prévu dans le noyau |
 | Vercel | déploiements, journaux et statut | lecture ; déploiement approuvé | à implémenter |
+| Slack | coordination, messages et notifications | lecture ; envoi soumis à approbation | à implémenter |
+| Discord | coordination via bot et notifications | lecture ; envoi soumis à approbation | à implémenter |
+| Notion | pages, bases et wiki de référence | lecture + brouillons | à implémenter |
+| Stripe | paiements, soldes et factures | lecture seule ; remboursements et captures approuvés | à implémenter |
+| HubSpot | contacts, entreprises, deals et pipeline | lecture seule au départ | à implémenter |
+| Meta Business | pages Facebook, Instagram Insights et statistiques publicitaires | lecture seule ; publication et dépenses approuvées | à implémenter |
+| TikTok for Business | campagnes, annonces et rapports | lecture seule ; campagnes et budgets approuvés | à implémenter |
+| Google Analytics 4 | rapports d'audience, acquisition et conversion | lecture seule | à implémenter |
+| Google Search Console | performances SEO, requêtes et sitemaps | lecture seule ; soumission approuvée | à implémenter |
+| Cloudinary | bibliothèque média, recherche et transformations | lecture ; upload et suppression approuvés | à implémenter |
+| n8n | workflows et exécutions inter-services | lecture ; création, activation et déclenchement approuvés | à implémenter |
+| Odoo | ERP, ventes, achats, factures et inventaire | lecture seule ; écritures métier approuvées | à implémenter |
+| WhatsApp Business | modèles, statuts et messages client | lecture ; envoi approuvé et conforme aux modèles/politiques | à implémenter |
 
 ## Connecteurs complémentaires recommandés
 
 ### Priorité haute
-1. **Slack ou Discord** : coordination, notifications et escalades. Choisir un seul canal au départ.
-2. **Notion** : documentation et wiki de référence, en complément du journal canonique Neon.
-3. **Google Forms** : collecte structurée de demandes et briefs.
-4. **Stripe** : lecture des paiements, factures et remboursements ; toute opération financière reste soumise à approbation.
-5. **Cloudinary ou stockage S3 compatible** : médias, documents et pièces jointes.
+1. **Slack ou Discord** : coordination et notifications. Les deux connecteurs sont prévus, mais un seul sera activé au premier déploiement.
+2. **Notion** : documentation et wiki, en complément du journal canonique Neon.
+3. **Stripe** : paiements, factures et remboursements ; toute opération financière est soumise à approbation.
+4. **HubSpot** : CRM, prospects, pipeline et historique client.
+5. **Cloudinary** : bibliothèque média et transformations contrôlées.
+6. **n8n** : automatisations inter-services ; aucun workflow ne peut être activé sans approbation.
 
 ### Priorité moyenne
-6. **Meta Business Suite / Instagram** : planification et analyse ; publication seulement après validation.
-7. **TikTok for Business** : campagnes et statistiques, avec budget publicitaire verrouillé.
-8. **HubSpot** : CRM, prospects, pipeline et historique client.
-9. **Airtable** : tables opérationnelles si un besoin dépasse les vues de Neon.
-10. **Google Analytics 4 / Search Console** : trafic, conversion et référencement.
-11. **Brevo ou Mailchimp** : campagnes et automatisations ; consentement et validation obligatoires.
-12. **Plausible / PostHog** : analytics produit et événements.
+7. **Meta Business** : Instagram, Facebook et statistiques ; publication et dépenses publicitaires soumises à validation.
+8. **TikTok for Business** : analyse et campagnes, avec budget verrouillé.
+9. **Google Analytics 4** : trafic, acquisition et conversion.
+10. **Google Search Console** : référencement, requêtes et sitemaps.
+11. **Odoo** : ERP, achats, ventes, facturation et stocks si plusieurs activités le justifient.
+12. **WhatsApp Business Platform** : relation client et notifications via l'API officielle, avec consentement et règles de modèles applicables.
 
-### Plus tard
-13. **Zapier / n8n** : automatisations inter-services ; préférer n8n auto-hébergé si le contrôle et le coût deviennent importants.
-14. **Odoo** : ERP, achats, facturation et stocks si plusieurs activités le justifient.
-15. **WhatsApp Business Platform** : relation client et notifications, uniquement via l'API officielle.
-16. **Services de signature électronique** : contrats et validations documentées.
+Google Forms, Airtable, Brevo/Mailchimp et les analytics produit restent des extensions possibles, non prioritaires.
 
 ## Règles de sécurité obligatoires
 
@@ -111,8 +120,11 @@ Les statuts ci-dessous décrivent la préparation du projet, pas une connexion d
 4. Navigateur isolé Playwright/Chrome avec domaines autorisés et captures de preuve.
 5. YouTube Data API et analytics autorisés.
 6. Shopify Admin API en lecture seule, puis actions d'écriture approuvées.
-7. Notifications (Slack ou Discord), CRM, paiements et analytics.
-8. Tests de sécurité, audit et activation progressive par décision présidentielle.
+7. Notifications Slack ou Discord, puis Notion.
+8. HubSpot, Stripe, Cloudinary et Google Analytics / Search Console.
+9. Meta, TikTok et WhatsApp Business avec autorisations et garde-fous spécifiques.
+10. n8n et Odoo après audit des workflows et opérations métier.
+11. Tests de sécurité, audit et activation progressive par décision présidentielle.
 
 ## Limites explicites
 
