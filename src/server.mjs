@@ -54,6 +54,7 @@ async function readJsonBody(request) {
 }
 
 function requirePermission(actor, action) {
+  if (actor.status && actor.status !== "active") throw Object.assign(new Error("Ce compte n'est pas actif."), { statusCode: 403 });
   const result = authorize({ role: actor.role, action });
   if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
 }
