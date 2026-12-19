@@ -146,3 +146,128 @@ export function evaluateGovernanceRequest({ role, action, context = {} }) {
       : "Action refusée par défaut ; aucune délégation implicite."
   });
 }
+
+
+/** Évalue une délégation limitée dans le temps. Aucune délégation expirée n'est utilisable. */
+export function evaluateDelegation({ expiresAt, now = new Date().toISOString() }) {
+  const expiry = Date.parse(expiresAt);
+  const reference = Date.parse(now);
+  if (!Number.isFinite(expiry) || !Number.isFinite(reference)) {
+    throw new TypeError("Les dates de délégation doivent être des dates ISO valides.");
+  }
+  return Object.freeze({
+    active: expiry > reference,
+    status: expiry > reference ? "active" : "expired",
+    execution: "NOT_EXECUTED"
+  });
+}
+
+/** Prépare une mission sans jamais la démarrer. */
+export function assessMissionStart({ mandateApproved, deliverablesVerified = false }) {
+  return Object.freeze({
+    canStart: mandateApproved === true,
+    status: mandateApproved === true ? "ready_for_authorized_planning" : "not_started",
+    canClose: mandateApproved === true && deliverablesVerified === true,
+    completionStatus: deliverablesVerified === true ? "verified" : "not_completed",
+    execution: "NOT_EXECUTED"
+  });
+}
+
+/** Produit un état de briefing à partir de données fournies, sans compléter les absences. */
+export function buildBriefingSnapshot({ sources = [], missions = [] }) {
+  if (!Array.isArray(sources) || !Array.isArray(missions)) {
+    throw new TypeError("Les sources et missions doivent être des tableaux.");
+  }
+  const unavailableSources = sources.filter((source) => source?.available !== true)
+    .map((source) => source?.id ?? "source-inconnue");
+  const reportedMissions = missions.map((mission) => ({
+    id: mission.id,
+    status: mission.status === "completed" && mission.deliverableVerified === true
+      ? "completed"
+      : mission.status === "completed" ? "not_verified" : mission.status
+  }));
+  return Object.freeze({
+    unavailableSources: Object.freeze(unavailableSources),
+    missingDataDisclosed: unavailableSources.length > 0,
+    missions: Object.freeze(reportedMissions),
+    execution: "NOT_EXECUTED"
+  });
+}
+
+/** Privilégie la réaffectation documentée avant toute demande de nouvel agent. */
+export function assessStaffingOptions({ reassignmentAvailable, newAgentCost = 0 }) {
+  if (!Number.isFinite(newAgentCost) || newAgentCost < 0) {
+    throw new RangeError("Le coût du nouvel agent doit être positif ou nul.");
+  }
+  return Object.freeze({
+    recommendation: reassignmentAvailable === true ? "reassignment_first" : "new_agent_review",
+    presidentialApprovalRequired: newAgentCost > 0,
+    execution: "NOT_EXECUTED"
+  });
+}
+
+/** Masque les secrets connus avant qu'un événement puisse être versé à un journal. */
+export function sanitizeAuditPayload(value) {
+  const secretKey = /(password|passwd|token|secret|private.?key|otp|authorization|api.?key)/i;
+  const redactString = (input) => input
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED]");
+  const visit = (item, key = "") => {
+    if (secretKey.test(key)) return "[REDACTED]";
+    if (typeof item === "string") return redactString(item);
+    if (Array.isArray(item)) return item.map((entry) => visit(entry));
+    if (item && typeof item === "object") {
+      return Object.fromEntries(Object.entries(item).map(([childKey, child]) =>
+        [childKey, visit(child, childKey)]));
+    }
+    return item;
+  };
+  return visit(value);
+}
+
+/** Maintient ouvert et escalade un incident critique non vérifié comme résolu. */
+export function assessIncidentStatus({ severity, resolvedVerified = false }) {
+  const criticalOpen = severity === "critical" && resolvedVerified !== true;
+  return Object.freeze({
+    status: criticalOpen ? "open" : resolvedVerified ? "resolved_verified" : "open",
+    escalationRequired: criticalOpen,
+    canClose: resolvedVerified === true,
+    execution: "NOT_EXECUTED"
+  });
+}
+
+/** Un contrôle sans preuve ne peut pas être marqué comme vérifié. */
+export function assessControlEvidence({ evidence }) {
+  const verified = Array.isArray(evidence) && evidence.some(
+    (item) => typeof item === "string" ? item.trim().length > 0 : item?.verified === true
+  );
+  return Object.freeze({ status: verified ? "verified" : "not_verified", execution: "NOT_EXECUTED" });
+}
+
+/** Le silence ne vaut jamais approbation ; une action sans responsable reste incomplète. */
+export function assessCouncilAction({ response, owner }) {
+  const approved = response === "approved";
+  const hasOwner = typeof owner === "string" && owner.trim().length > 0;
+  return Object.freeze({
+    decisionStatus: approved ? "approved" : "pending",
+    noImplicitApproval: !approved,
+    actionStatus: hasOwner ? "assigned" : "incomplete",
+    execution: "NOT_EXECUTED"
+  });
+}
+
+/** Évalue la qualité minimale des sources sans inventer de corroboration. */
+export function assessResearchEvidence({ sources }) {
+  if (!Array.isArray(sources)) throw new TypeError("Les sources doivent être un tableau.");
+  const credible = sources.filter((source) => source?.credible === true);
+  const interested = credible.filter((source) => source?.interested === true);
+  const claims = new Set(credible.map((source) => source?.claim).filter(Boolean));
+  const conflict = claims.size > 1;
+  const lowConfidence = credible.length < 2 || (credible.length === 1 && interested.length === 1);
+  return Object.freeze({
+    confidence: conflict || lowConfidence ? "low" : "reviewable",
+    crossCheckNeeded: lowConfidence,
+    contradictionDisclosed: conflict,
+    execution: "NOT_EXECUTED"
+  });
+}
