@@ -75,10 +75,10 @@ export async function executeWalletRequest({ requestId, presidentId, externalRef
     if (direction === "debit") {
       const [balance] = await tx`
         SELECT COALESCE(SUM(CASE WHEN status='posted' AND direction='credit' THEN amount
-          WHEN status='posted' AND direction='debit' THEN -amount ELSE 0 END), 0) AS amount
+          WHEN status='posted' AND direction='debit' THEN -amount ELSE 0 END), 0) >= ${request.amount}::numeric AS sufficient
         FROM wallet_transactions WHERE wallet_account_id = ${account.id}
       `;
-      if (Number(balance.amount) < Number(request.amount)) throw new Error("Solde insuffisant : mouvement débiteur refusé.");
+      if (!balance.sufficient) throw new Error("Solde insuffisant : mouvement débiteur refusé.");
     }
     const [transaction] = await tx`
       INSERT INTO wallet_transactions
