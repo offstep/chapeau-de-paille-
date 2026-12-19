@@ -83,6 +83,18 @@ function validateRevenue(body) {
 export function createAppServer({ env = process.env, logger = console } = {}) {
   return createServer(async (request, response) => {
     try {
+      const origin = request.headers.origin;
+      const allowedOrigins = new Set(["https://chapeau-de-paille-city.vercel.app", "https://chapeau-de-paille-city-977wmmbco-offstep-5231.vercel.app"]);
+      if (origin && allowedOrigins.has(origin)) {
+        response.setHeader("access-control-allow-origin", origin);
+        response.setHeader("vary", "Origin");
+        response.setHeader("access-control-allow-headers", "Authorization, Content-Type");
+        response.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+      }
+      if (request.method === "OPTIONS") {
+        response.writeHead(204);
+        return response.end();
+      }
       const url = new URL(request.url, "http://localhost");
 
       if (request.method === "GET" && url.pathname === "/health") {
