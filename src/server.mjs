@@ -72,7 +72,14 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
-      if (request.method === "GET" && url.pathname === "/api/skills") {\n        requirePermission(actor, ACTION.VIEW_REPORTS);\n        const rootDir = fileURLToPath(new URL("../", import.meta.url));\n        const catalog = await loadSkillCatalog({ rootDir });\n        return sendJson(response, 200, { skills: listSkills(catalog) });\n      }\n\n      if (request.method === "GET" && url.pathname === "/api/decisions") {
+      if (request.method === "GET" && url.pathname === "/api/skills") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const rootDir = fileURLToPath(new URL("../", import.meta.url));
+        const catalog = await loadSkillCatalog({ rootDir });
+        return sendJson(response, 200, { skills: listSkills(catalog) });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/decisions") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const decisions = await listPendingDecisions();
         return sendJson(response, 200, { decisions });
