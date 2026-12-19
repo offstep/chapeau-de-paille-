@@ -59,3 +59,18 @@ Les routes protégées exigent `Authorization: Bearer <token>`. Les rôles provi
 - Ajouter un rate limiter distribué, une journalisation structurée et des tests d'intégration.
 - Associer les rôles opérationnels à des identifiants d'agents existants dans Neon ; l'identité du Président est distincte de la table des agents.
 - La route `/health` confirme seulement que le processus répond ; elle ne garantit pas la disponibilité de Neon.
+
+
+## Portefeuille central — routes v1
+Toutes les routes utilisent un jeton Bearer serveur :
+- \`GET /api/wallet\` — vue d'ensemble réservée au Président, Premier ministre et État-major.
+- \`POST /api/wallet/requests\` — soumettre une demande (tous les rôles authentifiés).
+- \`POST /api/wallet/requests/:id/approve\` ou \`/reject\` — revue réservée au Président, justification obligatoire.
+- \`POST /api/wallet/requests/:id/execute\` — comptabiliser un mouvement après confirmation réelle, réservé au Président et référence externe obligatoire.
+
+Exemple de demande :
+\`\`\`json
+{ "requestType": "expense", "amount": "5.00", "currency": "USD", "reason": "Achat de crédits API pour une mission" }
+\`\`\`
+
+Une demande approuvée n'est pas encore une dépense comptabilisée. L'exécution exige une référence d'opération réelle et une confirmation présidentielle. Les mouvements débiteurs sont refusés si le solde comptabilisé est insuffisant. Le Président ne peut pas approuver sa propre demande. Toutes les transitions sont journalisées dans \`audit_events\`.
