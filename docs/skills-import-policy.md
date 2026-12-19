@@ -53,3 +53,10 @@ Le premier agent Commerce devra rester un seul rôle opérationnel léger, sans 
 `src/skills/importer.mjs` expose `prepareExternalSkillImport`. Cette fonction valide un instantané fourni par l'appelant (dépôt, commit SHA, chemin, statut, identifiant, version, Markdown et licence), calcule son empreinte SHA-256 et prépare un plan local. Elle n'effectue aucun accès réseau, aucune écriture, aucune activation et aucune exécution du Markdown.
 
 Le validateur n'affirme pas avoir vérifié lui-même le registre distant : l'appelant doit d'abord récupérer et contrôler le statut `accepted` au commit épinglé. La sortie est toujours `pending_presidential_approval`, avec `activation: NOT_ACTIVATED`. Les tests sont dans `test/skills-importer.test.mjs`.
+
+
+## Vérification locale initiale
+
+Les sept tests unitaires de `test/skills-importer.test.mjs` ont été exécutés dans un environnement Node.js isolé et passent (7/7). Ils couvrent l'import accepté, les statuts non acceptés, les chemins traversants, les doublons, les licences absentes/non prises en charge, les métadonnées divergentes et les commits non épinglés.
+
+Le workflow GitHub Actions complet du dépôt reste en échec sur la branche avant et après l'ajout de l'importeur. Les logs de job n'ont pas été récupérables pendant cette session ; le résultat ne permet donc pas d'attribuer cet échec au nouvel importeur. Le contrôle complet du dépôt doit être réparé et relancé avant de considérer l'intégration validée.
