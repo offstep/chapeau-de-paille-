@@ -412,7 +412,8 @@ if (resetToken) {
     event.preventDefault();
     try {
       await neonAuth.resetPassword({ newPassword:authPassword.value, token:resetToken });
-      history.replaceState({},'',location.pathname);\n      resetToken = null;
+      history.replaceState({},'',location.pathname);
+      resetToken = null;
       showAuthMessage('Mot de passe défini. Vous pouvez maintenant vous connecter.');
       document.querySelector('#auth-title').innerHTML='Bienvenue,<br><em>Président.</em>';
       document.querySelector('#auth-description').textContent='Connectez-vous pour accéder au siège général.';
