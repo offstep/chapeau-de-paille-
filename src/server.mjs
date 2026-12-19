@@ -7,6 +7,8 @@ import {
   submitOpportunity
 } from "./application/prime-minister-service.mjs";
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
+import { listSkills, loadSkillCatalog } from "./skills/registry.mjs";
+import { fileURLToPath } from "node:url";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -70,7 +72,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
-      if (request.method === "GET" && url.pathname === "/api/decisions") {
+      if (request.method === "GET" && url.pathname === "/api/skills") {\n        requirePermission(actor, ACTION.VIEW_REPORTS);\n        const rootDir = fileURLToPath(new URL("../", import.meta.url));\n        const catalog = await loadSkillCatalog({ rootDir });\n        return sendJson(response, 200, { skills: listSkills(catalog) });\n      }\n\n      if (request.method === "GET" && url.pathname === "/api/decisions") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const decisions = await listPendingDecisions();
         return sendJson(response, 200, { decisions });
