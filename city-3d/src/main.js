@@ -352,9 +352,13 @@ function showAuthMessage(message, error=false) {
   authMessage.style.color = error ? '#e69b8c' : '#d9bd8d';
 }
 async function getSessionToken() {
-  const result = await neonAuth.getSession();
-  const session = result?.data?.session;
-  accessToken = session?.access_token ?? null;
+  // Neon Auth Managed Better Auth exposes the API JWT through token(),
+  // not through session.access_token.
+  const result = await neonAuth.token();
+  if (result?.error) {
+    throw new Error(result.error.message || 'Impossible de récupérer le jeton sécurisé.');
+  }
+  accessToken = result?.data?.token ?? null;
   return accessToken;
 }
 async function apiRequest(path, options={}) {
@@ -387,7 +391,10 @@ authForm.addEventListener('submit', async event => {
   submit.disabled = true;
   showAuthMessage('Vérification sécurisée en cours…');
   try {
-    await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
+    const signInResult = await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
+    if (signInResult?.error) {
+      throw new Error(signInResult.error.message || 'Adresse e-mail ou mot de passe incorrect.');
+    }
     await completeLogin();
   } catch (error) {
     showAuthMessage(error.message || 'Connexion impossible.', true);
@@ -395,7 +402,13 @@ authForm.addEventListener('submit', async event => {
 });
 document.querySelector('#forgot-password').addEventListener('click', async () => {
   try {
-    await neonAuth.requestPasswordReset({ email:authEmail.value.trim(), redirectTo:location.origin+'/?reset=1' });
+    if (!authEmail.value.trim()) {
+      authEmail.focus();
+      showAuthMessage('Saisissez votre adresse e-mail pour recevoir le lien.', true);
+      return;
+    }
+    const resetResult = await neonAuth.requestPasswordReset({ email:authEmail.value.trim(), redirectTo:location.origin+'/?reset=1' });
+    if (resetResult?.error) throw new Error(resetResult.error.message || 'Envoi du lien impossible.');
     showAuthMessage('Si cette adresse est enregistrée, un e-mail de réinitialisation vient d’être envoyé. Vérifiez aussi vos courriers indésirables.');
   } catch (error) { showAuthMessage(error.message || 'Envoi impossible.', true); }
 });
