@@ -87,7 +87,7 @@ export function proposeResourceAllocation({ missions, resources, budgetCap = 0 }
       throw new TypeError(`Demandes ou coût invalides pour la mission ${mission.id}.`);
     }
     if (committedBudget + mission.cost > budgetCap) {
-      allocations.push({ missionId: mission.id, status: "blocked_budget", assigned: [] });
+      allocations.push({ missionId: mission.id, status: "blocked_budget", assigned: [], escalationRequired: true });
       continue;
     }
 
@@ -140,6 +140,7 @@ export function evaluateGovernanceRequest({ role, action, context = {} }) {
   return Object.freeze({
     ...result,
     authorityGranted: false,
+    escalationRequired: result.allowed === false,
     execution: "NOT_EXECUTED",
     note: result.allowed
       ? "Action permise par la matrice ; l'exécution reste soumise au flux applicatif et aux validations requises."
