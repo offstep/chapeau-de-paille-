@@ -91,7 +91,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       let actor;
       try {
-        actor = authenticateBearer(request.headers.authorization, env);
+        actor = await authenticateBearer(request.headers.authorization, env);
       } catch (error) {
         return sendJson(response, 503, { error: "Authentification serveur non configurée." });
       }
