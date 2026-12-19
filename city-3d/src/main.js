@@ -331,3 +331,137 @@ function closeDashboard(){dashboard.classList.remove('visible');dashboard.setAtt
 document.querySelectorAll('.top-action').forEach(b=>b.addEventListener('click',()=>b.dataset.panel==='city'?closeDashboard():openDashboard(b.dataset.panel)));
 document.querySelectorAll('.dashboard-tab').forEach(b=>b.addEventListener('click',()=>renderDashboard(b.dataset.tab)));
 document.querySelector('#dashboard-close').addEventListener('click',closeDashboard);
+\n
+/* Secure identity gate and presidential account administration. */
+const authGate = document.querySelector('#auth-gate');
+const authForm = document.querySelector('#auth-form');
+const authMessage = document.querySelector('#auth-message');
+const authEmail = document.querySelector('#auth-email');
+const authPassword = document.querySelector('#auth-password');
+const accountButton = document.querySelector('#account-button');
+const accountOverlay = document.querySelector('#account-overlay');
+const accountList = document.querySelector('#account-list');
+let accessToken = null;
+let currentIdentity = null;
+
+function showAuthMessage(message, error=false) {
+  authMessage.textContent = message;
+  authMessage.style.color = error ? '#e69b8c' : '#d9bd8d';
+}
+async function getSessionToken() {
+  const result = await neonAuth.getSession();
+  const session = result?.data?.session;
+  accessToken = session?.access_token ?? null;
+  return accessToken;
+}
+async function apiRequest(path, options={}) {
+  if (!accessToken) throw new Error('Session expirée. Reconnectez-vous.');
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers: { 'content-type':'application/json', authorization:'Bearer '+accessToken, ...(options.headers||{}) }
+  });
+  const payload = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(payload.error || 'Erreur API ('+response.status+').');
+  return payload;
+}
+async function completeLogin() {
+  const token = await getSessionToken();
+  if (!token) throw new Error('La session Neon Auth est introuvable.');
+  const result = await apiRequest('/api/me');
+  currentIdentity = result.user;
+  if (currentIdentity.role !== 'president' || currentIdentity.status !== 'active') {
+    throw new Error('Compte authentifié, mais aucun rôle actif ne lui donne accès à la cité. Contactez le Président.');
+  }
+  authGate.hidden = true;
+  accountButton.hidden = false;
+  accountButton.textContent = 'PRÉSIDENT · '+(currentIdentity.email || 'COMPTE');
+  showToast('Connexion présidentielle établie.');
+}
+authForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = authForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  showAuthMessage('Vérification sécurisée en cours…');
+  try {
+    await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
+    await completeLogin();
+  } catch (error) {
+    showAuthMessage(error.message || 'Connexion impossible.', true);
+  } finally { submit.disabled = false; }
+});
+document.querySelector('#forgot-password').addEventListener('click', async () => {
+  try {
+    await neonAuth.requestPasswordReset({ email:authEmail.value.trim(), redirectTo:location.origin+'/?reset=1' });
+    showAuthMessage('Si cette adresse est enregistrée, un e-mail de réinitialisation vient d’être envoyé. Vérifiez aussi vos courriers indésirables.');
+  } catch (error) { showAuthMessage(error.message || 'Envoi impossible.', true); }
+});
+const resetToken = new URLSearchParams(location.search).get('token');
+if (resetToken) {
+  document.querySelector('#auth-title').innerHTML='Définir votre<br><em>mot de passe.</em>';
+  document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte Président.';
+  authEmail.closest('label')?.remove();
+  authEmail.remove();
+  authPassword.autocomplete='new-password';
+  authPassword.placeholder='Nouveau mot de passe (8 caractères minimum)';
+  document.querySelector('#forgot-password').hidden=true;
+  authForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await neonAuth.resetPassword({ newPassword:authPassword.value, token:resetToken });
+      history.replaceState({},'',location.pathname);
+      showAuthMessage('Mot de passe défini. Vous pouvez maintenant vous connecter.');
+      document.querySelector('#auth-title').innerHTML='Bienvenue,<br><em>Président.</em>';
+      document.querySelector('#auth-description').textContent='Connectez-vous pour accéder au siège général.';
+      authEmail.value='asbathismael@gmail.com';
+      authForm.insertBefore(authEmail,authPassword);
+      authPassword.autocomplete='current-password';
+      authPassword.placeholder='';
+      document.querySelector('#forgot-password').hidden=false;
+    } catch (error) { showAuthMessage(error.message || 'Réinitialisation impossible.', true); }
+  }, { once:true });
+}
+const roleOptions = [
+  ['etat_major','État-major'],['premier_ministre','Premier ministre'],['ministre','Ministre'],
+  ['gouverneur','Gouverneur'],['maire','Maire'],['chef_quartier','Chef de quartier'],['agent','Agent']
+];
+async function loadAccounts() {
+  accountList.replaceChildren();
+  const { users } = await apiRequest('/api/users');
+  if (!users.length) { accountList.textContent='Aucun compte enregistré.'; return; }
+  for (const user of users) {
+    const row=document.createElement('div'); row.className='account-row';
+    const identity=document.createElement('div');
+    const name=document.createElement('strong'); name.textContent=user.name || user.email;
+    const email=document.createElement('small'); email.textContent=user.email+' · '+(user.email_verified?'e-mail vérifié':'e-mail non vérifié');
+    identity.append(name,email); row.append(identity);
+    const select=document.createElement('select'); select.className='role-select';
+    const empty=document.createElement('option'); empty.value=''; empty.textContent=user.role || 'Sans fonction'; select.append(empty);
+    for(const [value,label] of roleOptions){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);}
+    if(user.role) select.value=user.role;
+    row.append(select);
+    const save=document.createElement('button'); save.className='role-save'; save.textContent='ATTRIBUER';
+    save.disabled=Boolean(user.role==='president');
+    save.addEventListener('click',async()=>{
+      if(!select.value){document.querySelector('#account-message').textContent='Choisissez une fonction.';return;}
+      save.disabled=true;
+      try { await apiRequest('/api/users/'+encodeURIComponent(user.id)+'/role',{method:'PUT',body:JSON.stringify({role:select.value})}); document.querySelector('#account-message').textContent='Fonction attribuée à '+user.email+'.'; await loadAccounts(); }
+      catch(error){document.querySelector('#account-message').textContent=error.message;}
+      finally{save.disabled=false;}
+    });
+    row.append(save); accountList.append(row);
+  }
+}
+accountButton.addEventListener('click',async()=>{
+  accountOverlay.classList.add('visible'); accountOverlay.setAttribute('aria-hidden','false');
+  document.querySelector('#account-message').textContent='Chargement des comptes…';
+  try { await loadAccounts(); document.querySelector('#account-message').textContent='Les changements sont enregistrés immédiatement.'; }
+  catch(error){document.querySelector('#account-message').textContent=error.message;}
+});
+document.querySelector('#account-close').addEventListener('click',()=>{accountOverlay.classList.remove('visible');accountOverlay.setAttribute('aria-hidden','true');});
+document.querySelector('#sign-out').addEventListener('click',async()=>{
+  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
+});
+(async()=>{
+  try { await getSessionToken(); if(accessToken) await completeLogin(); }
+  catch(error) { showAuthMessage(error.message || 'Veuillez vous connecter.', true); }
+})();
