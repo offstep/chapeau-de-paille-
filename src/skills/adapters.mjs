@@ -72,7 +72,7 @@ export function proposeResourceAllocation({ missions, resources, budgetCap = 0 }
   }
 
   const ordered = missions.map((mission, index) => ({ mission, index }))
-    .sort((a, b) => (b.mission.priority ?? 0) - (a.mission.priority ?? 0) || a.index - b.index);
+    .sort((a, b) => (b.mission?.priority ?? 0) - (a.mission?.priority ?? 0) || a.index - b.index);
   const allocations = [];
   let committedBudget = 0;
 
