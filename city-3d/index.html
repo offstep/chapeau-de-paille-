@@ -17,7 +17,7 @@
         </a>
         <nav class="top-actions"><button class="top-action active" data-panel="city">CITÉ 3D</button><button class="top-action" data-panel="budget">BUDGET</button><button class="top-action" data-panel="ai">COÛTS IA</button><button class="top-action" data-panel="profits">PROFITS</button></nav>
         <div class="top-status"><i></i> SYSTÈME OPÉRATIONNEL <span>·</span> VILLE 3D / ALPHA</div>
-        <button id="help-button" class="icon-button" aria-label="Aide">?</button>
+        <button id="account-button" class="account-button" hidden>CONNEXION</button>\n        <button id="help-button" class="icon-button" aria-label="Aide">?</button>
       </header>
       <button id="exit-interior" class="exit-interior">← RETOUR À LA CITÉ</button>
       <section id="command-dashboard" class="command-dashboard" aria-hidden="true">
@@ -70,7 +70,37 @@
           <div class="office-footnote">ESPACE DE PRÉSENTATION — LES MODULES MÉTIER SERONT CONNECTÉS AUX DONNÉES ET AUX DROITS D'ACCÈS DU NOYAU.</div>
         </div>
       </div>
-      <div id="toast" class="toast" role="status"></div>
+
+      <section id="auth-gate" class="auth-gate">
+        <div class="auth-card">
+          <div class="auth-mark">C</div>
+          <div class="eyebrow">ACCÈS SÉCURISÉ · NEON AUTH</div>
+          <h1 id="auth-title">Bienvenue,<br><em>Président.</em></h1>
+          <p id="auth-description">Connectez-vous pour accéder au siège général de Chapeau de paille.</p>
+          <form id="auth-form">
+            <label for="auth-email">Adresse e-mail</label>
+            <input id="auth-email" type="email" value="asbathismael@gmail.com" autocomplete="username" required>
+            <label for="auth-password">Mot de passe</label>
+            <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required>
+            <button class="primary-button auth-submit" type="submit">SE CONNECTER <span>↗</span></button>
+          </form>
+          <button id="forgot-password" class="text-button">Je dois définir ou réinitialiser mon mot de passe</button>
+          <p id="auth-message" class="auth-message" role="status"></p>
+          <small class="auth-foot">Votre rôle est vérifié côté serveur. Aucun rôle administratif n'est accordé par simple inscription.</small>
+        </div>
+      </section>
+      <section id="account-overlay" class="account-overlay" aria-hidden="true">
+        <div class="account-window">
+          <button id="account-close" class="close-button" aria-label="Fermer">×</button>
+          <div class="eyebrow">ADMINISTRATION · PRÉSIDENCE</div>
+          <h2>Gestion des comptes</h2>
+          <p>Attribuez les fonctions aux comptes enregistrés. Seul le Président peut effectuer cette opération.</p>
+          <div id="account-list" class="account-list"></div>
+          <div id="account-message" class="auth-message" role="status"></div>
+          <button id="sign-out" class="text-button">Se déconnecter</button>
+        </div>
+      </section>
+\n      <div id="toast" class="toast" role="status"></div>
       <div id="help-overlay" class="help-overlay" aria-hidden="true">
         <div class="help-window">
           <button id="close-help" class="close-button" aria-label="Fermer">×</button>
