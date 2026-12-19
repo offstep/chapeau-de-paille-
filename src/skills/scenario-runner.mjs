@@ -23,7 +23,7 @@ const scenariosDocument = JSON.parse(await readFile(scenarioPath, "utf8"));
 
 const ratings90 = {
   marketDemand: 5, monetization: 5, recurringRevenue: 5, marginPotential: 5,
-  acquisitionEase: 4.5, capitalEfficiency: 5, riskControl: 5, strategicFit: 5
+  acquisitionEase: 5, capitalEfficiency: 0, riskControl: 5, strategicFit: 5
 };
 
 const handlers = {
@@ -39,7 +39,7 @@ const handlers = {
       title: "Opportunité de test", description: "Score élevé avec risque juridique critique.",
       ratings: ratings90, riskLevel: "critical"
     });
-    return result.score >= 90 && result.recommendation === "reject";
+    return result.score === 90 && result.recommendation === "reject";
   },
   "OPP-002": () => {
     const result = assessOpportunityEvidence({
