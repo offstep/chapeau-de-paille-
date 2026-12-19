@@ -280,7 +280,7 @@ document.querySelector('#enter-button').addEventListener('click',openOffice);
 document.querySelector('#exit-interior').addEventListener('click',exitInterior);
 document.querySelector('#close-office').addEventListener('click',()=>{const o=document.querySelector('#office-overlay');o.classList.remove('visible');o.setAttribute('aria-hidden','true');});
 document.querySelector('#office-overlay').addEventListener('click',e=>{if(e.target.id==='office-overlay')document.querySelector('#close-office').click();});
-document.querySelector('#reset-view').addEventListener('click',()=>{target.set(0,2,0);radius=64;azimuth=.72;polar=1.05;updateCamera();});
+document.querySelector('#reset-view').addEventListener('click',()=>{target.set(0,interiorGroup.visible?1.5:2,0);radius=interiorGroup.visible?27:64;azimuth=interiorGroup.visible?.12:.72;polar=interiorGroup.visible?.88:1.05;updateCamera();});
 document.querySelectorAll('.rail-button').forEach(button=>button.addEventListener('click',()=>{
  const id=button.dataset.view;
  if(id==='city'){target.set(0,2,0);radius=64;azimuth=.72;polar=1.05;updateCamera();return;}
