@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+
+const sceneHost = document.querySelector('#scene');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#09131b');
+scene.fog = new THREE.FogExp2('#09131b', 0.012);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+sceneHost.appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight('#d8e8ed', '#26313a', 2.0);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff0d4', 3.2);
+sun.position.set(-24, 38, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
+scene.add(sun);
+const fill = new THREE.PointLight('#d18b45', 38, 65, 2);
+fill.position.set(8, 15, -12); scene.add(fill);
+
+const mats = {
+  ground: new THREE.MeshStandardMaterial({ color: '#182a30', roughness: 0.96 }),
+  road: new THREE.MeshStandardMaterial({ color: '#26363b', roughness: 0.9 }),
+  pavement: new THREE.MeshStandardMaterial({ color: '#65716e', roughness: 0.9 }),
+  gold: new THREE.MeshStandardMaterial({ color: '#d5a65d', metalness: 0.48, roughness: 0.34 }),
+  glass: new THREE.MeshStandardMaterial({ color: '#8bb4bb', metalness: 0.25, roughness: 0.2, emissive: '#24414a', emissiveIntensity: 0.35 }),
+  dark: new THREE.MeshStandardMaterial({ color: '#14252d', roughness: 0.72 }),
+  green: new THREE.MeshStandardMaterial({ color: '#365c4d', roughness: 1 }),
+  trunk: new THREE.MeshStandardMaterial({ color: '#72513a' }),
+  white: new THREE.MeshStandardMaterial({ color: '#e7e2d6', roughness: 0.8 })
+};
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), mats.ground);
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.13; floor.receiveShadow = true; scene.add(floor);
+
+function box(parent, w, h, d, material, x, y, z, opts={}) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  mesh.position.set(x,y,z); mesh.castShadow = opts.castShadow !== false; mesh.receiveShadow = true;
+  parent.add(mesh); return mesh;
+}
+function cylinder(parent, r1, r2, h, material, x,y,z, segments=12) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments), material);
+  mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+}
+function labelSprite(text, color='#e8c98d') {
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='rgba(8,18,24,.88)'; ctx.roundRect(5,5,502,118,18); ctx.fill();
+  ctx.strokeStyle='rgba(213,166,93,.75)'; ctx.lineWidth=3; ctx.stroke();
+  ctx.font='600 34px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=color;
+  ctx.fillText(text.toUpperCase(),256,66,470);
+  const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+  sprite.scale.set(6.2,1.55,1); return sprite;
+}
+
+const institutions = [
+ {id:'president',name:'Palais présidentiel',short:'PRÉSIDENCE',type:'GOUVERNANCE',icon:'♜',desc:'Le sommet de l’autorité. Le Président fixe la vision, arbitre les décisions réservées et supervise l’ensemble de l’organisation.',position:[0,0,-13],size:[9,9,8],color:'#b58a50',floors:'3 NIVEAUX',offices:[['Salle du Conseil','Décisions stratégiques et arbitrages'],['Bureau du Président','Vision, validations et directives'],['Secrétariat général','Dossiers réservés et correspondance']]},
+ {id:'staff',name:'Quartier de l’État-major',short:'ÉTAT-MAJOR',type:'COMMANDement',icon:'✣',desc:'Le centre de constitution des forces. Il prépare les agents, forme les équipes et les déploie après validation.',position:[-14,0,0],size:[8,7,7],color:'#668b83',floors:'2 NIVEAUX',offices:[['Commandement','Coordination des responsables'],['Recrutement des forces','Demandes, profils et affectations'],['Préparation des équipes','Capacités, disponibilité et équipement']]},
+ {id:'prime',name:'Premier ministère',short:'PRIMATURE',type:'COORDINATION',icon:'▥',desc:'Le Premier ministre coordonne l’exécution quotidienne et transforme les orientations validées en plans d’action.',position:[14,0,0],size:[8,7,7],color:'#66849a',floors:'2 NIVEAUX',offices:[['Cabinet du Premier ministre','Priorités et coordination'],['Planification','Feuilles de route et arbitrages opérationnels'],['Suivi des responsables','Avancement et comptes rendus']]},
+ {id:'recruit',name:'Centre de recrutement',short:'RECRUTEMENT',type:'RESSOURCES HUMAINES',icon:'✥',desc:'Le point d’entrée des nouveaux renforts : besoins, sélection, préparation et affectation des agents.',position:[-22,0,14],size:[7,6,7],color:'#7d9275',floors:'2 NIVEAUX',offices:[['Bureau des besoins','Demandes de renfort'],['Sélection','Évaluation des profils'],['Affectations','Constitution des équipes']]},
+ {id:'finance',name:'Centre financier',short:'FINANCES',type:'GESTION FINANCIÈRE',icon:'◈',desc:'Le centre de contrôle des ressources, des budgets et du portefeuille central. Les dépenses restent soumises aux autorisations.',position:[22,0,14],size:[7,7,7],color:'#b18a55',floors:'2 NIVEAUX',offices:[['Trésorerie centrale','Soldes et mouvements'],['Demandes de fonds','Soumissions et validations'],['Contrôle financier','Budgets, justificatifs et audit']]},
+ {id:'tech',name:'Cité technologique',short:'TECHNOLOGIE',type:'INNOVATION & SYSTÈMES',icon:'⌘',desc:'Le pôle numérique : développement, infrastructure, intelligence artificielle, automatisation et sécurité.',position:[-22,0,-17],size:[8,10,8],color:'#5b8d9a',floors:'4 NIVEAUX',offices:[['Laboratoire IA','Agents et capacités intelligentes'],['Développement','Applications et plateformes'],['Infrastructure & sécurité','Systèmes, accès et supervision']]},
+ {id:'ops',name:'Centre des opérations',short:'OPÉRATIONS',type:'EXÉCUTION',icon:'⌁',desc:'Le poste de pilotage des missions, des équipes en activité, des incidents et des résultats.',position:[22,0,-17],size:[8,8,8],color:'#a16e5e',floors:'3 NIVEAUX',offices:[['Salle de contrôle','Vue d’ensemble des missions'],['Coordination des missions','Attribution et suivi des tâches'],['Incidents & qualité','Alertes, contrôles et rapports']]},
+ {id:'archive',name:'Archives centrales',short:'ARCHIVES',type:'MÉMOIRE INSTITUTIONNELLE',icon:'▤',desc:'La mémoire de l’organisation : documents, rapports, décisions, procédures et historique des événements.',position:[0,0,22],size:[9,6,7],color:'#8b7e9a',floors:'2 NIVEAUX',offices:[['Registre des décisions','Décisions et validations'],['Bibliothèque','Documents et procédures'],['Rapports','Historique et comptes rendus']]}
+];
+
+const city = new THREE.Group(); scene.add(city);
+const selectable=[];
+function createBuilding(data) {
+ const g=new THREE.Group(); g.position.set(...data.position); g.userData.institution=data;
+ const [w,h,d]=data.size;
+ const baseMat=new THREE.MeshStandardMaterial({color:data.color,roughness:.62,metalness:.16});
+ box(g,w+.8,.45,d+.8,mats.pavement,0,.22,0);
+ box(g,w,h,d,baseMat,0,h/2+.42,0);
+ // architectural side fins and central glass facade
+ for(let x=-w/2+.55;x<w/2-.2;x+=1.05) {
+   box(g,.075,h-.8,.08,mats.gold,x,h/2+.42,d/2+.045,{castShadow:false});
+ }
+ box(g,w*.62,h*.42,.07,mats.glass,0,h*.64+.42,d/2+.06,{castShadow:false});
+ box(g,w+.45,.3,d+.45,mats.dark,0,h+.58,0);
+ box(g,w*.7,.22,d*.7,mats.gold,0,h+.83,0);
+ // entrance canopy and stairs
+ box(g,w*.42,.18,1.6,mats.gold,0,1.55,d/2+.85);
+ for(let i=0;i<3;i++) box(g,w*.46,.18,.42,mats.pavement,0,.32+i*.2,d/2+1.1+i*.38);
+ // windows on the two long facades
+ for(const side of [-1,1]) for(let y=1.5;y<h-.1;y+=1.35) {
+   box(g,w*.72,.55,.045,mats.glass,0,y+.42,side*(d/2+.04),{castShadow:false});
+ }
+ // tower / roof marker
+ if(data.id==='president') {
+   box(g,2.4,2.3,2.4,mats.white,0,h+1.8,0);
+   cylinder(g,.12,.12,2,mats.gold,0,h+4,0,10);
+   const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.75),new THREE.MeshStandardMaterial({color:'#d5a65d',side:THREE.DoubleSide}));
+   flag.position.set(.7,h+4.25,0); g.add(flag);
+ } else if(data.id==='tech') {
+   box(g,2.5,1.4,2.5,mats.dark,0,h+1.2,0);
+   const glow=new THREE.PointLight('#69b6c2',8,12); glow.position.set(0,h+2.4,0); g.add(glow);
+ } else {
+   const antenna=cylinder(g,.045,.07,1.3,mats.gold,0,h+1.35,0,8);
+   antenna.material=mats.gold;
+ }
+ const sign=labelSprite(data.short); sign.position.set(0,h+2.4,0); g.add(sign);
+ g.traverse(o=>{if(o.isMesh){o.userData.institution=data; if(o.material===mats.glass)o.material=o.material.clone();}});
+ city.add(g); selectable.push(g);
+ return g;
+}
+institutions.forEach(createBuilding);
+
+// Roads, sidewalks and plaza.
+function road(x,z,w,d) { box(city,w,.08,d,mats.road,x,-.02,z,{castShadow:false}); }
+road(0,0,7,100); road(0,0,100,7);
+road(-18,0,4,82); road(18,0,4,82); road(0,-16,82,4); road(0,17,82,4);
+const plaza=new THREE.Mesh(new THREE.CylinderGeometry(8.2,8.2,.18,64),mats.pavement);
+plaza.position.set(0,.02,0); plaza.receiveShadow=true; city.add(plaza);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(6.3,.12,8,80),mats.gold); ring.rotation.x=Math.PI/2; ring.position.y=.16; city.add(ring);
+const monument=new THREE.Group(); monument.position.set(0,.18,0); city.add(monument);
+cylinder(monument,1.6,2.1,.5,mats.dark,0,.25,0,32);
+cylinder(monument,.9,1.2,1.7,mats.gold,0,1.2,0,12);
+const orb=new THREE.Mesh(new THREE.SphereGeometry(.62,24,24),new THREE.MeshStandardMaterial({color:'#e0bc78',metalness:.7,roughness:.22,emissive:'#69451c',emissiveIntensity:.35}));
+orb.position.y=2.45; monument.add(orb);
+
+// Roads markings and pedestrian paths
+const lineMat=new THREE.MeshBasicMaterial({color:'#c6a46d',transparent:true,opacity:.55});
+for(let n=-40;n<=40;n+=4){const dash=new THREE.Mesh(new THREE.BoxGeometry(.12,.015,1.6),lineMat);dash.position.set(0,.04,n);city.add(dash); const dash2=dash.clone();dash2.position.set(n,.04,0);dash2.rotation.y=Math.PI/2;city.add(dash2);}
+
+// Green spaces and trees, generated in fixed landscaped plots.
+function tree(x,z,s=1) {
+ const t=new THREE.Group(); t.position.set(x,0,z); t.scale.setScalar(s);
+ cylinder(t,.18,.28,1.4,mats.trunk,0,.7,0,8);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,1),mats.green); crown.position.y=1.75; crown.castShadow=true; t.add(crown);
+ const crown2=new THREE.Mesh(new THREE.IcosahedronGeometry(.56,1),new THREE.MeshStandardMaterial({color:'#52735c',roughness:1})); crown2.position.set(.25,2.15,.05);t.add(crown2);
+ city.add(t);
+}
+for(const [x,z] of [[-9,-9],[-11,-11],[9,-9],[11,-11],[-9,9],[-11,11],[9,9],[11,11],[-31,0],[31,0],[0,-31],[0,31],[-30,27],[30,27],[-30,-28],[30,-28],[-7,30],[7,30]]) tree(x,z,.8+((Math.abs(x+z)%3)*.1));
+
+// Small street lamps.
+for(const [x,z] of [[-6,-6],[6,-6],[-6,6],[6,6],[-18,9],[18,9],[-18,-9],[18,-9]]) {
+ cylinder(city,.07,.1,2.5,mats.dark,x,1.25,z,8);
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,12,12),new THREE.MeshBasicMaterial({color:'#f3d7a0'}));lamp.position.set(x,2.55,z);city.add(lamp);
+ const light=new THREE.PointLight('#e7c58e',2.4,5);light.position.copy(lamp.position);city.add(light);
+}
+
+let target=new THREE.Vector3(0,2,0), radius=64, azimuth=.72, polar=1.05;
+const minRadius=22,maxRadius=92;
+function updateCamera(){
+ polar=Math.max(.28,Math.min(1.38,polar));
+ const x=target.x+radius*Math.sin(polar)*Math.sin(azimuth);
+ const y=target.y+radius*Math.cos(polar);
+ const z=target.z+radius*Math.sin(polar)*Math.cos(azimuth);
+ camera.position.set(x,y,z); camera.lookAt(target);
+}
+updateCamera();
+
+let dragging=false, moved=false, lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;moved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!dragging)return;
+ const dx=e.clientX-lastX,dy=e.clientY-lastY;
+ if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
+ azimuth-=dx*.006;polar+=dy*.004;lastX=e.clientX;lastY=e.clientY;updateCamera();
+});
+renderer.domElement.addEventListener('pointerup',e=>{dragging=false;if(!moved)pick(e);});
+renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(minRadius,Math.min(maxRadius,radius+e.deltaY*.055));updateCamera();},{passive:true});
+
+const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+let selected=null, hovered=null;
+const highlightMat=new THREE.MeshBasicMaterial({color:'#e8c27d',wireframe:true,transparent:true,opacity:.55});
+let outline=null;
+function selectInstitution(data){
+ selected=data;
+ document.querySelector('#building-icon').textContent=data.icon;
+ document.querySelector('#building-title').textContent=data.name;
+ document.querySelector('#building-description').textContent=data.desc;
+ document.querySelector('#building-category').textContent=data.type.toUpperCase();
+ document.querySelector('#building-floor').textContent=data.floors;
+ document.querySelector('#enter-button').disabled=false;
+ document.querySelector('#current-zone').textContent=data.short;
+ document.querySelectorAll('.rail-button').forEach(b=>b.classList.toggle('active',b.dataset.view===data.id || (b.dataset.view==='city'&&!data)));
+ if(outline){scene.remove(outline);outline.geometry.dispose();outline=null;}
+ const obj=selectable.find(g=>g.userData.institution.id===data.id);
+ if(obj){const [w,h,d]=data.size;outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w+.35,h+.35,d+.35)),new THREE.LineBasicMaterial({color:'#e5bb72',transparent:true,opacity:.85}));outline.position.copy(obj.position);outline.position.y+=h/2+.42;scene.add(outline);}
+}
+function pick(e){
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
+ pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(selectable,true);
+ if(hits.length){let obj=hits[0].object;while(obj&&!obj.userData.institution)obj=obj.parent;if(obj?.userData.institution)selectInstitution(obj.userData.institution);}
+}
+function openOffice(){
+ if(!selected)return;
+ document.querySelector('#office-kicker').textContent=selected.type.toUpperCase();
+ document.querySelector('#office-title').textContent=selected.name;
+ document.querySelector('#office-description').textContent=selected.desc;
+ const grid=document.querySelector('#office-grid');grid.innerHTML='';
+ selected.offices.forEach(([title,description],i)=>{
+   const card=document.createElement('article');card.className='office-tile';
+   const number=document.createElement('span');number.className='tile-number';number.textContent=String(i+1).padStart(2,'0');
+   const h=document.createElement('h3');h.textContent=title;
+   const p=document.createElement('p');p.textContent=description;
+   const tag=document.createElement('span');tag.className='tile-link';tag.textContent='OUVRIR L’ESPACE  ↗';
+   card.append(number,h,p,tag);grid.append(card);
+ });
+ const overlay=document.querySelector('#office-overlay');overlay.classList.add('visible');overlay.setAttribute('aria-hidden','false');
+}
+document.querySelector('#enter-button').addEventListener('click',openOffice);
+document.querySelector('#close-office').addEventListener('click',()=>{const o=document.querySelector('#office-overlay');o.classList.remove('visible');o.setAttribute('aria-hidden','true');});
+document.querySelector('#office-overlay').addEventListener('click',e=>{if(e.target.id==='office-overlay')document.querySelector('#close-office').click();});
+document.querySelector('#reset-view').addEventListener('click',()=>{target.set(0,2,0);radius=64;azimuth=.72;polar=1.05;updateCamera();});
+document.querySelectorAll('.rail-button').forEach(button=>button.addEventListener('click',()=>{
+ const id=button.dataset.view;
+ if(id==='city'){target.set(0,2,0);radius=64;azimuth=.72;polar=1.05;updateCamera();return;}
+ const data=institutions.find(i=>i.id===id);if(!data)return;
+ selectInstitution(data);target.set(data.position[0],3,data.position[2]);radius=25;polar=.95;updateCamera();
+}));
+document.querySelector('#help-button').addEventListener('click',()=>document.querySelector('#help-overlay').classList.add('visible'));
+document.querySelector('#close-help').addEventListener('click',()=>document.querySelector('#help-overlay').classList.remove('visible'));
+document.querySelector('#help-overlay').addEventListener('click',e=>{if(e.target.id==='help-overlay')e.currentTarget.classList.remove('visible');});
+let toastTimer;
+function showToast(message){const el=document.querySelector('#toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2600);}
+document.querySelectorAll('.office-tile').forEach(()=>{});
+window.addEventListener('resize',resize);
+function resize(){const w=sceneHost.clientWidth,h=sceneHost.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
+resize();
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime();
+ orb.position.y=2.45+Math.sin(t*.7)*.08;
+ renderer.render(scene,camera);
+}
+animate();
