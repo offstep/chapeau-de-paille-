@@ -91,24 +91,37 @@ export function proposeResourceAllocation({ missions, resources, budgetCap = 0 }
       continue;
     }
 
-    const feasible = mission.demands.every((demand) =>
-      demand && capacity.has(demand.resourceId) &&
-      Number.isFinite(demand.units) && demand.units > 0 &&
-      capacity.get(demand.resourceId) >= demand.units
+    // Regrouper les demandes par ressource avant de vérifier la capacité :
+    // deux lignes pour la même ressource ne doivent jamais contourner le contrôle.
+    const aggregatedDemands = new Map();
+    let demandsValid = true;
+    for (const demand of mission.demands) {
+      if (!demand || !capacity.has(demand.resourceId) ||
+          !Number.isFinite(demand.units) || demand.units <= 0) {
+        demandsValid = false;
+        break;
+      }
+      aggregatedDemands.set(
+        demand.resourceId,
+        (aggregatedDemands.get(demand.resourceId) ?? 0) + demand.units
+      );
+    }
+    const feasible = demandsValid && [...aggregatedDemands].every(
+      ([resourceId, units]) => capacity.get(resourceId) >= units
     );
     if (!feasible) {
       allocations.push({ missionId: mission.id, status: "blocked_capacity", assigned: [] });
       continue;
     }
 
-    for (const demand of mission.demands) {
-      capacity.set(demand.resourceId, capacity.get(demand.resourceId) - demand.units);
+    for (const [resourceId, units] of aggregatedDemands) {
+      capacity.set(resourceId, capacity.get(resourceId) - units);
     }
     committedBudget += mission.cost;
     allocations.push({
       missionId: mission.id,
       status: "proposed",
-      assigned: mission.demands.map((demand) => ({ ...demand }))
+      assigned: [...aggregatedDemands].map(([resourceId, units]) => ({ resourceId, units }))
     });
   }
 
