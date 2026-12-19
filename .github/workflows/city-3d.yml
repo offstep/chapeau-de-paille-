@@ -1,0 +1,26 @@
+name: 3D City Build
+on:
+  push:
+    branches: [main, feat/3d-headquarters-city]
+    paths:
+      - "city-3d/**"
+      - ".github/workflows/city-3d.yml"
+  pull_request:
+    paths:
+      - "city-3d/**"
+      - ".github/workflows/city-3d.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: city-3d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: city-3d/package.json
+      - run: npm install
+      - run: npm run build
