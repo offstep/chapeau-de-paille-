@@ -32,7 +32,10 @@ export const ACTION = Object.freeze({
   VIEW_WALLET: "view_wallet",
   SUBMIT_WALLET_REQUEST: "submit_wallet_request",
   REVIEW_WALLET_REQUEST: "review_wallet_request",
-  EXECUTE_WALLET_REQUEST: "execute_wallet_request"
+  EXECUTE_WALLET_REQUEST: "execute_wallet_request",
+  RECORD_AI_USAGE: "record_ai_usage",
+  RECORD_REVENUE: "record_revenue",
+  CONFIRM_REVENUE: "confirm_revenue"
 });
 
 const grants = Object.freeze({
@@ -54,7 +57,10 @@ const grants = Object.freeze({
   [ACTION.VIEW_WALLET]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.STATE_MAJOR]),
   [ACTION.SUBMIT_WALLET_REQUEST]: Object.freeze(Object.values(ROLE)),
   [ACTION.REVIEW_WALLET_REQUEST]: Object.freeze([ROLE.PRESIDENT]),
-  [ACTION.EXECUTE_WALLET_REQUEST]: Object.freeze([ROLE.PRESIDENT])
+  [ACTION.EXECUTE_WALLET_REQUEST]: Object.freeze([ROLE.PRESIDENT]),
+  [ACTION.RECORD_AI_USAGE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.STATE_MAJOR]),
+  [ACTION.RECORD_REVENUE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER]),
+  [ACTION.CONFIRM_REVENUE]: Object.freeze([ROLE.PRESIDENT])
 });
 
 export function authorize({ role, action, context = {} }) {
