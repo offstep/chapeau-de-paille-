@@ -272,3 +272,26 @@ export function assessResearchEvidence({ sources }) {
     execution: "NOT_EXECUTED"
   });
 }
+
+
+/** Distingue les critères documentés des critères sans preuve, sans inventer de note. */
+export function assessOpportunityEvidence({ ratings = {}, evidence = {} }) {
+  if (!ratings || typeof ratings !== "object" || Array.isArray(ratings) ||
+      !evidence || typeof evidence !== "object" || Array.isArray(evidence)) {
+    throw new TypeError("Les notes et preuves doivent être des objets.");
+  }
+  const criteria = [
+    "marketDemand", "monetization", "recurringRevenue", "marginPotential",
+    "acquisitionEase", "capitalEfficiency", "riskControl", "strategicFit"
+  ];
+  const missing = criteria.filter((key) =>
+    !Number.isFinite(ratings[key]) || evidence[key] !== true
+  );
+  return Object.freeze({
+    confidence: missing.length > 0 ? "low" : "reviewable",
+    missingEvidence: Object.freeze(missing),
+    score: null,
+    recommendation: "investigate",
+    execution: "NOT_EXECUTED"
+  });
+}
