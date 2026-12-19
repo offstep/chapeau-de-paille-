@@ -1,4 +1,6 @@
-import './style.css';\nimport { createClient } from '@neon/neon-js';\nconst neon = createClient({ auth: { url: import.meta.env.VITE_NEON_AUTH_URL || 'https://ep-lucky-cloud-bjhk6ir0.neonauth.c-3.eu-west-2.aws.neon.tech/chapeau_de_paille/auth' } });\nconst API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://chapeau-de-paille.vercel.app';\n
+import './style.css';
+import { neonAuth, API_BASE } from './auth.js';
+
 import * as THREE from 'three';
 
 const sceneHost = document.querySelector('#scene');
@@ -331,7 +333,8 @@ function closeDashboard(){dashboard.classList.remove('visible');dashboard.setAtt
 document.querySelectorAll('.top-action').forEach(b=>b.addEventListener('click',()=>b.dataset.panel==='city'?closeDashboard():openDashboard(b.dataset.panel)));
 document.querySelectorAll('.dashboard-tab').forEach(b=>b.addEventListener('click',()=>renderDashboard(b.dataset.tab)));
 document.querySelector('#dashboard-close').addEventListener('click',closeDashboard);
-\n
+
+
 /* Secure identity gate and presidential account administration. */
 const authGate = document.querySelector('#auth-gate');
 const authForm = document.querySelector('#auth-form');
@@ -379,6 +382,7 @@ async function completeLogin() {
 }
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (resetToken) return;
   const submit = authForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   showAuthMessage('Vérification sécurisée en cours…');
