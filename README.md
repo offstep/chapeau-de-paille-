@@ -25,6 +25,7 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 - [Registre des décisions techniques](docs/decision-log.md)
 - [Architecture de la base Neon](docs/database.md)
 - [Moteur du Premier ministre](docs/prime-minister-engine.md)
+- [Politique d'import des compétences externes](docs/skills-import-policy.md)
 
 ## Noyau logiciel
 
