@@ -399,7 +399,7 @@ document.querySelector('#forgot-password').addEventListener('click', async () =>
     showAuthMessage('Si cette adresse est enregistrée, un e-mail de réinitialisation vient d’être envoyé. Vérifiez aussi vos courriers indésirables.');
   } catch (error) { showAuthMessage(error.message || 'Envoi impossible.', true); }
 });
-const resetToken = new URLSearchParams(location.search).get('token');
+let resetToken = new URLSearchParams(location.search).get('token');
 if (resetToken) {
   document.querySelector('#auth-title').innerHTML='Définir votre<br><em>mot de passe.</em>';
   document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte Président.';
@@ -412,7 +412,7 @@ if (resetToken) {
     event.preventDefault();
     try {
       await neonAuth.resetPassword({ newPassword:authPassword.value, token:resetToken });
-      history.replaceState({},'',location.pathname);
+      history.replaceState({},'',location.pathname);\n      resetToken = null;
       showAuthMessage('Mot de passe défini. Vous pouvez maintenant vous connecter.');
       document.querySelector('#auth-title').innerHTML='Bienvenue,<br><em>Président.</em>';
       document.querySelector('#auth-description').textContent='Connectez-vous pour accéder au siège général.';
