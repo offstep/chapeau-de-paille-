@@ -120,6 +120,11 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
   });
 }
 
+// Vercel Node.js Function entrypoint: adapt the existing Node request handler.
+export default function vercelHandler(request, response) {
+  return createAppServer().emit("request", request, response);
+}
+
 if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "0.0.0.0";
