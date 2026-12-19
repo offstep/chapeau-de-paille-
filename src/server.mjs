@@ -7,6 +7,13 @@ import {
   submitOpportunity
 } from "./application/prime-minister-service.mjs";
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
+import { validateWalletRequest } from "./domain/wallet.mjs";
+import {
+  createWalletRequest,
+  executeWalletRequest,
+  getWalletOverview,
+  reviewWalletRequest
+} from "./repositories/wallet-repository.mjs";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -69,6 +76,47 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+      if (request.method === "GET" && url.pathname === "/api/wallet") {
+        requirePermission(actor, ACTION.VIEW_WALLET);
+        const overview = await getWalletOverview();
+        return sendJson(response, 200, { wallet: overview });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/wallet/requests") {
+        requirePermission(actor, ACTION.SUBMIT_WALLET_REQUEST);
+        const body = await readJsonBody(request);
+        const fundingRequest = await createWalletRequest({
+          actorId: actor.actorId,
+          request: validateWalletRequest(body)
+        });
+        return sendJson(response, 201, { request: fundingRequest });
+      }
+
+      const walletReviewMatch = url.pathname.match(/^\\/api\\/wallet\\/requests\\/([0-9a-f-]+)\\/(approve|reject)$/i);
+      if (request.method === "POST" && walletReviewMatch) {
+        requirePermission(actor, ACTION.REVIEW_WALLET_REQUEST);
+        const body = await readJsonBody(request);
+        const fundingRequest = await reviewWalletRequest({
+          requestId: walletReviewMatch[1],
+          presidentId: actor.actorId,
+          outcome: walletReviewMatch[2] === "approve" ? "approved" : "rejected",
+          note: body.note
+        });
+        return sendJson(response, 200, { request: fundingRequest });
+      }
+
+      const walletExecuteMatch = url.pathname.match(/^\\/api\\/wallet\\/requests\\/([0-9a-f-]+)\\/execute$/i);
+      if (request.method === "POST" && walletExecuteMatch) {
+        requirePermission(actor, ACTION.EXECUTE_WALLET_REQUEST);
+        const body = await readJsonBody(request);
+        const result = await executeWalletRequest({
+          requestId: walletExecuteMatch[1],
+          presidentId: actor.actorId,
+          externalReference: body.externalReference
+        });
+        return sendJson(response, 200, result);
+      }
 
       if (request.method === "GET" && url.pathname === "/api/decisions") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
