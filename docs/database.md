@@ -24,7 +24,7 @@ Neon conserve l'état opérationnel durable : unités, agents, opportunités, d�
 | `budget_ledger` | Allocations, dépenses et revenus |
 | `reports` | Bilans quotidiens, hebdomadaires et stratégiques |
 | `audit_events` | Traçabilité des actions |
-| `system_settings` | Paramètres de gouvernance |
+| `system_settings` | Paramètres de gouvernance |\n| `agent_work_notes` | Carnet de travail append-only des agents, par mission |\n| `integration_connections` | Métadonnées de connexions MCP, sans secrets |\n| `tool_invocations` | Journal des appels outils, autorisations et résultats |
 
 ## Configuration applicative
 Créer une variable d'environnement `DATABASE_URL` avec la chaîne de connexion Neon (mode pooled recommandé pour l'application). Ne jamais committer cette valeur, ni la placer dans le frontend ou dans un fichier versionné.
@@ -32,7 +32,7 @@ Créer une variable d'environnement `DATABASE_URL` avec la chaîne de connexion 
 Fichier d'exemple : `.env.example`.
 
 ## Migration
-La migration initiale est `migrations/001_initial_schema.sql`. Elle a été exécutée sur la base Neon lors de la création du projet. Elle est réexécutable grâce à `IF NOT EXISTS` et `ON CONFLICT DO NOTHING`.
+Les migrations sont `migrations/001_initial_schema.sql` puis `migrations/002_agent_journal_and_integrations.sql`. La seconde ajoute le carnet de travail append-only des agents, le registre de métadonnées des connecteurs et le journal des appels outils. Elle ne crée aucune connexion externe et ne stocke aucun jeton OAuth. Vérifier l'état de la base avant d'appliquer une migration sur un environnement partagé.
 
 ## Sécurité et règles de gouvernance
 - Le backend seul accède à Neon ; aucune connexion directe depuis le navigateur.
