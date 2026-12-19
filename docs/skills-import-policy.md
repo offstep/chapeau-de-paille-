@@ -46,3 +46,10 @@ Le premier agent Commerce devra rester un seul rôle opérationnel léger, sans 
 - Leur statut est explicitement promu à `accepted` dans la bibliothèque centrale par une décision humaine.
 - Un importeur local, sans téléchargement réseau implicite, est couvert par des tests de sécurité et d'intégrité.
 - Le registre Chapeau et les adaptateurs sont testés ; aucune activation automatique n'est ajoutée.
+
+
+## Implémentation initiale
+
+`src/skills/importer.mjs` expose `prepareExternalSkillImport`. Cette fonction valide un instantané fourni par l'appelant (dépôt, commit SHA, chemin, statut, identifiant, version, Markdown et licence), calcule son empreinte SHA-256 et prépare un plan local. Elle n'effectue aucun accès réseau, aucune écriture, aucune activation et aucune exécution du Markdown.
+
+Le validateur n'affirme pas avoir vérifié lui-même le registre distant : l'appelant doit d'abord récupérer et contrôler le statut `accepted` au commit épinglé. La sortie est toujours `pending_presidential_approval`, avec `activation: NOT_ACTIVATED`. Les tests sont dans `test/skills-importer.test.mjs`.
