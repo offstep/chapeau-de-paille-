@@ -114,7 +114,68 @@ function createBuilding(data) {
  city.add(g); selectable.push(g);
  return g;
 }
+
 institutions.forEach(createBuilding);
+
+// A real 3D interior prototype: entering an institution switches from the city
+// to a furnished headquarters floor with one physical office room per department.
+const interiorGroup = new THREE.Group();
+interiorGroup.visible = false;
+scene.add(interiorGroup);
+function buildInterior(data) {
+  interiorGroup.clear();
+  const floorMat = new THREE.MeshStandardMaterial({color:'#263b40',roughness:.88});
+  const wallMat = new THREE.MeshStandardMaterial({color:'#d5d0c2',roughness:.92});
+  const trimMat = new THREE.MeshStandardMaterial({color:'#b58b55',metalness:.25,roughness:.45});
+  const woodMat = new THREE.MeshStandardMaterial({color:'#654a35',roughness:.68});
+  const screenMat = new THREE.MeshStandardMaterial({color:'#19333b',emissive:'#173d46',emissiveIntensity:.65,roughness:.25});
+  box(interiorGroup,32,.35,24,floorMat,0,-.2,0);
+  // Perimeter walls, kept low enough to make the interior readable from above.
+  box(interiorGroup,32,5,.35,wallMat,0,2.3,-12);
+  box(interiorGroup,32,5,.35,wallMat,0,2.3,12);
+  box(interiorGroup,.35,5,24,wallMat,-16,2.3,0);
+  box(interiorGroup,.35,5,24,wallMat,16,2.3,0);
+  box(interiorGroup,32,.22,.28,trimMat,0,4.85,-11.78);
+  // Reception and a central corridor.
+  box(interiorGroup,5,1.05,1.4,woodMat,0,.55,8.5);
+  box(interiorGroup,4.2,.08,1.1,trimMat,0,1.12,8.5);
+  const receptionLabel=labelSprite('ACCUEIL'); receptionLabel.scale.set(3.4,.85,1); receptionLabel.position.set(0,3.2,8.3); interiorGroup.add(receptionLabel);
+  const count=Math.min(data.offices.length,4);
+  const roomWidth=28/count;
+  data.offices.forEach(([name,description],i)=>{
+    const x=-14+roomWidth*(i+.5);
+    const z=-5.2;
+    const w=roomWidth-0.55;
+    // Three-sided office enclosure, with a visible opening toward the corridor.
+    box(interiorGroup,.16,3.25,8.1,wallMat,x-w/2,1.55,z);
+    box(interiorGroup,.16,3.25,8.1,wallMat,x+w/2,1.55,z);
+    box(interiorGroup,w,3.25,.16,wallMat,x,1.55,z-4);
+    box(interiorGroup,w,.12,.12,trimMat,x,3.2,z-4);
+    // Desk, work surface, monitor and visitor seating.
+    box(interiorGroup,2.8,.18,1.35,woodMat,x,1.05,z-1.15);
+    box(interiorGroup,.12,.9,.12,trimMat,x-1.18,.55,z-1.15);
+    box(interiorGroup,.12,.9,.12,trimMat,x+1.18,.55,z-1.15);
+    box(interiorGroup,1.05,.72,.09,screenMat,x,1.52,z-1.58);
+    box(interiorGroup,1.5,.14,1.35,woodMat,x,1.0,z+1.5);
+    for(const dx of [-.85,.85]){
+      cylinder(interiorGroup,.24,.24,.12,mats.dark,x+dx,.5,z+1.5,12);
+      box(interiorGroup,.08,.9,.08,trimMat,x+dx,.48,z+1.5);
+    }
+    const roomSign=labelSprite(name,'#f0d29a');
+    roomSign.scale.set(Math.min(5.6,w-.3),1.05,1);
+    roomSign.position.set(x,3.45,z-3.72);
+    interiorGroup.add(roomSign);
+    const ceilingLight=new THREE.PointLight('#f2d7a7',5,9,2);
+    ceilingLight.position.set(x,3.9,z); interiorGroup.add(ceilingLight);
+  });
+  // Large command table in the center of the floor.
+  box(interiorGroup,5.8,.22,2.2,woodMat,0,.95,3.1);
+  for(const x of [-2.2,2.2]) for(const z of [2.5,3.7]){
+    cylinder(interiorGroup,.22,.22,.12,mats.dark,x,.48,z,12);
+    box(interiorGroup,.08,.8,.08,trimMat,x,.45,z);
+  }
+  const meetingLabel=labelSprite('SALLE DE COORDINATION'); meetingLabel.scale.set(6.2,1.2,1); meetingLabel.position.set(0,3.8,3.1); interiorGroup.add(meetingLabel);
+}
 
 // Roads, sidewalks and plaza.
 function road(x,z,w,d) { box(city,w,.08,d,mats.road,x,-.02,z,{castShadow:false}); }
@@ -201,21 +262,22 @@ function pick(e){
 }
 function openOffice(){
  if(!selected)return;
- document.querySelector('#office-kicker').textContent=selected.type.toUpperCase();
- document.querySelector('#office-title').textContent=selected.name;
- document.querySelector('#office-description').textContent=selected.desc;
- const grid=document.querySelector('#office-grid');grid.innerHTML='';
- selected.offices.forEach(([title,description],i)=>{
-   const card=document.createElement('article');card.className='office-tile';
-   const number=document.createElement('span');number.className='tile-number';number.textContent=String(i+1).padStart(2,'0');
-   const h=document.createElement('h3');h.textContent=title;
-   const p=document.createElement('p');p.textContent=description;
-   const tag=document.createElement('span');tag.className='tile-link';tag.textContent='OUVRIR L’ESPACE  ↗';
-   card.append(number,h,p,tag);grid.append(card);
- });
- const overlay=document.querySelector('#office-overlay');overlay.classList.add('visible');overlay.setAttribute('aria-hidden','false');
+ buildInterior(selected);
+ city.visible=false;
+ interiorGroup.visible=true;
+ document.body.classList.add('interior-mode');
+ document.querySelector('#current-zone').textContent='INTÉRIEUR · '+selected.short;
+ target.set(0,1.5,0);radius=27;azimuth=.12;polar=.88;updateCamera();
+}
+function exitInterior(){
+ interiorGroup.visible=false;
+ city.visible=true;
+ document.body.classList.remove('interior-mode');
+ document.querySelector('#current-zone').textContent=selected?.short || 'ESPLANADE';
+ target.set(0,2,0);radius=64;azimuth=.72;polar=1.05;updateCamera();
 }
 document.querySelector('#enter-button').addEventListener('click',openOffice);
+document.querySelector('#exit-interior').addEventListener('click',exitInterior);
 document.querySelector('#close-office').addEventListener('click',()=>{const o=document.querySelector('#office-overlay');o.classList.remove('visible');o.setAttribute('aria-hidden','true');});
 document.querySelector('#office-overlay').addEventListener('click',e=>{if(e.target.id==='office-overlay')document.querySelector('#close-office').click();});
 document.querySelector('#reset-view').addEventListener('click',()=>{target.set(0,2,0);radius=64;azimuth=.72;polar=1.05;updateCamera();});
