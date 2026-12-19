@@ -63,4 +63,4 @@ Aucun agent ne doit prétendre avoir exécuté une action externe sans confirmat
 
 
 ## Étape 1 — Portefeuille central
-Le registre financier partagé est défini dans [docs/central-wallet.md](docs/central-wallet.md) et la migration \`migrations/002_central_wallet.sql\`. Les soldes sont calculés depuis un ledger auditable. Les paiements externes et l'émission de cartes restent désactivés jusqu'à l'intégration d'un prestataire et à une validation distincte.
+Le registre financier partagé est défini dans [docs/central-wallet.md](docs/central-wallet.md) et la migration `migrations/002_central_wallet.sql`. Les soldes sont calculés depuis un ledger auditable. Les routes API de consultation, de demande, d'approbation et de comptabilisation sont décrites dans `docs/api.md`. Les paiements externes et l'émission de cartes restent désactivés jusqu'à l'intégration d'un prestataire et à une validation distincte.
