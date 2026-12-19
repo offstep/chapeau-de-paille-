@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateToolRequest, createToolGateway } from "../src/integrations/gateway.mjs";
+const actor={id:"agent-commerce-01",toolGrants:[{connectorId:"stripe",operation:"payments.read"}]};
+test("refuse connecteurs inconnus et planifiés",()=>{assert.equal(evaluateToolRequest({actor,connectorId:"unknown",operation:"x"}).allowed,false);const r=evaluateToolRequest({actor,connectorId:"stripe",operation:"payments.read"});assert.equal(r.allowed,false);assert.match(r.reason,/non activé/);});
+test("refuse les opérations hors liste blanche",()=>assert.equal(evaluateToolRequest({actor,connectorId:"stripe",operation:"system.shell"}).allowed,false));
+test("exige une délégation explicite",()=>{const r=evaluateToolRequest({actor:{id:"agent-2",toolGrants:[]},connectorId:"stripe",operation:"payments.read"});assert.equal(r.allowed,false);assert.match(r.reason,/Aucune délégation/);});
+test("bloque une action sensible tant que le connecteur est planifié",()=>{const writer={id:"agent-commerce-01",toolGrants:[{connectorId:"stripe",operation:"refunds.create"}]};const r=evaluateToolRequest({actor:writer,connectorId:"stripe",operation:"refunds.create"});assert.equal(r.allowed,false);assert.match(r.reason,/non activé/);});
+test("rejette secrets et valeurs non JSON",()=>{assert.equal(evaluateToolRequest({actor,connectorId:"stripe",operation:"payments.read",arguments:{apiKey:"secret"}}).allowed,false);assert.equal(evaluateToolRequest({actor,connectorId:"stripe",operation:"payments.read",arguments:{value:()=>0}}).allowed,false);});
+test("aucun dispatch si le connecteur est planifié",async()=>{let calls=0;const g=createToolGateway({dispatch:async()=>{calls++;return{ok:true};}});const r=await g.request({actor,connectorId:"stripe",operation:"payments.read"});assert.equal(r.allowed,false);assert.equal(r.execution,"NOT_EXECUTED");assert.equal(calls,0);});
+test("sans adaptateur, aucun effet externe",async()=>{const r=await createToolGateway().request({actor,connectorId:"stripe",operation:"payments.read"});assert.equal(r.allowed,false);assert.equal(r.execution,"NOT_EXECUTED");});
