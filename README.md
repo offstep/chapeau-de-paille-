@@ -60,3 +60,7 @@ Fondations documentaires et techniques — version 1.2. Les règles sont initial
 ## Règle de sécurité
 
 Aucun agent ne doit prétendre avoir exécuté une action externe sans confirmation technique. Les opérations financières, suppressions, engagements contractuels et changements irréversibles sont soumis aux autorisations définies dans la gouvernance.
+
+
+## Étape 1 — Portefeuille central
+Le registre financier partagé est défini dans [docs/central-wallet.md](docs/central-wallet.md) et la migration \`migrations/002_central_wallet.sql\`. Les soldes sont calculés depuis un ledger auditable. Les paiements externes et l'émission de cartes restent désactivés jusqu'à l'intégration d'un prestataire et à une validation distincte.
