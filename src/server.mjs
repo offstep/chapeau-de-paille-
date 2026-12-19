@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { ACTION, authorize } from "./domain/policy.mjs";
+import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import {
   buildPresidentBriefing,
@@ -98,7 +98,34 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
-      if (request.method === "GET" && url.pathname === "/api/finance/overview") {
+
+      if (request.method === "GET" && url.pathname === "/api/me") {
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.unsafe("SELECT auth_user_id, email, role, status FROM app_user_roles WHERE auth_user_id=$1 LIMIT 1", [actor.actorId]);
+        return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: rows[0]?.role ?? actor.role, status: rows[0]?.status ?? "active" } });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/users") {
+        requirePermission(actor, ACTION.MANAGE_USERS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const users = await sql.unsafe('SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, r.role, COALESCE(r.status, \'unassigned\') AS status FROM neon_auth."user" u LEFT JOIN app_user_roles r ON r.auth_user_id=u.id ORDER BY u."createdAt" DESC');
+        return sendJson(response, 200, { users });
+      }
+
+      const roleAssignmentPath = url.pathname.split("/");
+      const roleAssignmentId = roleAssignmentPath.length === 5 && roleAssignmentPath[1] === "api" && roleAssignmentPath[2] === "users" && /^[0-9a-f-]{36}$/i.test(roleAssignmentPath[3]) && roleAssignmentPath[4] === "role" ? roleAssignmentPath[3] : null;
+      if (request.method === "PUT" && roleAssignmentId) {
+        requirePermission(actor, ACTION.MANAGE_USERS);
+        if (roleAssignmentId === actor.actorId) throw Object.assign(new Error("Le Président ne peut pas modifier son propre rôle ici."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (!Object.values(ROLE).includes(body.role) || body.role === ROLE.PRESIDENT) throw Object.assign(new Error("Rôle invalide ou réservé au compte Président initial."), { statusCode: 400 });
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const target = await sql.unsafe('SELECT id, email FROM neon_auth."user" WHERE id=$1 LIMIT 1', [roleAssignmentId]);
+        if (!target[0]) throw Object.assign(new Error("Compte Neon Auth introuvable."), { statusCode: 404 });
+        const rows = await sql.unsafe("INSERT INTO app_user_roles (auth_user_id,email,role,status,assigned_by) VALUES ($1,$2,$3,'active',$4) ON CONFLICT (auth_user_id) DO UPDATE SET email=EXCLUDED.email, role=EXCLUDED.role, status='active', assigned_by=EXCLUDED.assigned_by, updated_at=now() RETURNING auth_user_id,email,role,status", [target[0].id,target[0].email,body.role,actor.actorId]);
+        return sendJson(response, 200, { user: rows[0] });
+      }
+\n      if (request.method === "GET" && url.pathname === "/api/finance/overview") {
         requirePermission(actor, ACTION.VIEW_WALLET);
         const overview = await getFinanceOverview();
         return sendJson(response, 200, { finance: overview });
