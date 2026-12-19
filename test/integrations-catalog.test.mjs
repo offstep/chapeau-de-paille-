@@ -8,8 +8,14 @@ import {
   listConnectors,
 } from "../src/integrations/catalog.mjs";
 
-test("catalogue starts with planned, non-connected integrations", () => {
-  assert.ok(CONNECTORS.length >= 10);
+test("catalogue includes the requested business connectors, all planned and non-connected", () => {
+  const expected = [
+    "slack", "discord", "notion", "stripe", "hubspot", "meta-business",
+    "tiktok-business", "google-analytics", "google-search-console",
+    "cloudinary", "n8n", "odoo", "whatsapp-business",
+  ];
+  for (const id of expected) assert.ok(getConnector(id), `missing connector: ${id}`);
+  assert.ok(CONNECTORS.length >= 20);
   assert.ok(CONNECTORS.every((item) => item.status === CONNECTOR_STATUS.planned));
 });
 
@@ -28,6 +34,12 @@ test("sensitive operations are identified", () => {
   assert.equal(isSensitiveConnectorAction("gmail", "messages.send"), true);
   assert.equal(isSensitiveConnectorAction("gmail", "messages.read"), false);
   assert.equal(isSensitiveConnectorAction("shopify", "refunds.create"), true);
+  assert.equal(isSensitiveConnectorAction("stripe", "refunds.create"), true);
+  assert.equal(isSensitiveConnectorAction("meta-business", "ads.create"), true);
+  assert.equal(isSensitiveConnectorAction("tiktok-business", "budget.change"), true);
+  assert.equal(isSensitiveConnectorAction("whatsapp-business", "messages.send"), true);
+  assert.equal(isSensitiveConnectorAction("n8n", "executions.trigger"), true);
+  assert.equal(isSensitiveConnectorAction("odoo", "invoices.post"), true);
 });
 
 test("catalogue can be filtered by status", () => {
