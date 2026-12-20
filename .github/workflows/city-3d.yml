@@ -1,0 +1,38 @@
+name: 3D City Build
+on:
+  push:
+    branches: [main, feat/3d-headquarters-city]
+    paths:
+      - "city-3d/**"
+      - ".github/workflows/city-3d.yml"
+  pull_request:
+    paths:
+      - "city-3d/**"
+      - ".github/workflows/city-3d.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: city-3d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          npm install 2>&1 | tee install.log
+      - name: Build frontend
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build-diagnostics
+          path: city-3d/*.log
+          if-no-files-found: warn
+          retention-days: 7

@@ -57,6 +57,20 @@ Le projet utilise Neon PostgreSQL pour conserver les unités, agents, opportunit
 
 Fondations documentaires et techniques — version 1.2. Les règles sont initiales et évolutives. Toute modification des pouvoirs du Président, du Premier ministre ou de l'État-major doit être soumise au Président.
 
+## Cité centrale 3D
+
+Une première interface immersive du siège général est disponible dans `city-3d/`. Elle comprend une ville navigable en 3D, huit institutions sélectionnables, une navigation adaptée au mobile et une première représentation des bureaux de chaque institution.
+
+Pour lancer l'interface :
+
+```bash
+cd city-3d
+npm install
+npm run dev
+```
+
+Voir [city-3d/README.md](city-3d/README.md) pour les commandes et les limites de cette première version. Les espaces présentés ne sont pas encore reliés aux données métier ni aux permissions du noyau.
+
 ## Règle de sécurité
 
 Aucun agent ne doit prétendre avoir exécuté une action externe sans confirmation technique. Les opérations financières, suppressions, engagements contractuels et changements irréversibles sont soumis aux autorisations définies dans la gouvernance.
