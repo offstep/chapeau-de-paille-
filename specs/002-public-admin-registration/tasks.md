@@ -5,7 +5,7 @@
 - [x] T003 [P1] Add responsive registration styles in `city-3d/src/style.css`.
 - [x] T004 [P1] Add technical `admin` role and limited grants in `src/domain/policy.mjs`.
 - [x] T005 [P1] Add authorization regression tests in `test/policy.test.mjs`.
-- [ ] T006 [P1] Run backend test and syntax checks.
-- [ ] T007 [P1] Run frontend production build.
+- [ ] T006 [P1] Run backend test and syntax checks (not yet executed).
+- [ ] T007 [P1] Run frontend production build (GitHub Actions run #54 failed; job logs were unavailable, so cause is not yet confirmed).
 - [ ] T008 [P1] Review changes for privilege escalation and hard-coded former identity.
 - [ ] T009 [P1] After the user creates the account, assign `admin` / `active` to that exact new auth user ID through a trusted administrative operation; verify `/api/me`.
