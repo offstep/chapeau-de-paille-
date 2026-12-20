@@ -26,7 +26,8 @@ export function validateAgentAiBudget(body, pricedModels = []) {
     invalid("La liste des modèles contient une valeur invalide ou un doublon.");
   }
   if (body.enabled && models.length === 0) invalid("Un agent activé doit avoir au moins un modèle autorisé.");
-  if (pricedModels.length && models.some(model => !pricedModels.includes(model))) invalid("Un modèle autorisé ne possède pas de tarification serveur.");
+  if (body.enabled && pricedModels.length === 0) invalid("La tarification serveur des modèles doit être configurée avant d’activer un agent.");
+  if (models.some(model => !pricedModels.includes(model))) invalid("Un modèle autorisé ne possède pas de tarification serveur.");
   return { enabled: body.enabled, monthlyLimitMicroUsd: body.monthlyLimitMicroUsd, allowedModels: models };
 }
 
