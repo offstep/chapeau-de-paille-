@@ -1,10 +1,11 @@
--- Central OpenAI usage budgets and auditable token-cost ledger.
--- API keys remain in the hosting secret manager. Monetary values use micro-USD.
+-- Central OpenAI usage budgets. Existing public.ai_usage_events remains the canonical ledger.
+-- Monetary values in budget tables are micro-USD (1 USD = 1,000,000 micro-USD).
 CREATE TABLE IF NOT EXISTS ai_usage_global_budget (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   monthly_limit_micro_usd bigint NOT NULL DEFAULT 0 CHECK (monthly_limit_micro_usd >= 0),
   monthly_spent_micro_usd bigint NOT NULL DEFAULT 0 CHECK (monthly_spent_micro_usd >= 0),
   monthly_reserved_micro_usd bigint NOT NULL DEFAULT 0 CHECK (monthly_reserved_micro_usd >= 0),
+  period_start date NOT NULL DEFAULT date_trunc('month', current_date)::date,
   enabled boolean NOT NULL DEFAULT false,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -14,6 +15,7 @@ CREATE TABLE IF NOT EXISTS ai_usage_agent_budgets (
   monthly_limit_micro_usd bigint NOT NULL DEFAULT 0 CHECK (monthly_limit_micro_usd >= 0),
   monthly_spent_micro_usd bigint NOT NULL DEFAULT 0 CHECK (monthly_spent_micro_usd >= 0),
   monthly_reserved_micro_usd bigint NOT NULL DEFAULT 0 CHECK (monthly_reserved_micro_usd >= 0),
+  period_start date NOT NULL DEFAULT date_trunc('month', current_date)::date,
   allowed_models text[] NOT NULL DEFAULT '{}',
   enabled boolean NOT NULL DEFAULT false,
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -35,127 +37,78 @@ CREATE TABLE IF NOT EXISTS ai_usage_reservations (
 CREATE INDEX IF NOT EXISTS idx_ai_usage_reservations_agent_created
   ON ai_usage_reservations(agent_id, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS ai_usage_events (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  reservation_id uuid REFERENCES ai_usage_reservations(id),
-  agent_id uuid NOT NULL REFERENCES agents(id),
-  mission_id uuid REFERENCES missions(id),
-  model text NOT NULL,
-  input_tokens bigint NOT NULL CHECK (input_tokens >= 0),
-  output_tokens bigint NOT NULL CHECK (output_tokens >= 0),
-  input_cost_micro_usd bigint NOT NULL CHECK (input_cost_micro_usd >= 0),
-  output_cost_micro_usd bigint NOT NULL CHECK (output_cost_micro_usd >= 0),
-  total_cost_micro_usd bigint NOT NULL CHECK (total_cost_micro_usd = input_cost_micro_usd + output_cost_micro_usd),
-  provider_request_id text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_ai_usage_events_agent_created
-  ON ai_usage_events(agent_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_ai_usage_events_mission_created
-  ON ai_usage_events(mission_id, created_at DESC);
-
--- Reserve estimated spend atomically before the model call. No LLM is involved.
+-- Atomically reserve the estimated maximum spend before contacting OpenAI.
 CREATE OR REPLACE FUNCTION reserve_ai_usage(
-  p_agent_id uuid,
-  p_model text,
-  p_estimated_cost_micro_usd bigint,
-  p_mission_id uuid DEFAULT NULL
+  p_agent_id uuid, p_model text, p_estimated_cost_micro_usd bigint, p_mission_id uuid DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql AS $$
-DECLARE
-  global_budget ai_usage_global_budget%ROWTYPE;
-  agent_budget ai_usage_agent_budgets%ROWTYPE;
-  reservation_id uuid;
+DECLARE g ai_usage_global_budget%ROWTYPE; a ai_usage_agent_budgets%ROWTYPE; rid uuid;
+DECLARE current_period date := date_trunc('month', current_date)::date;
 BEGIN
   IF p_estimated_cost_micro_usd < 0 OR p_model IS NULL OR length(trim(p_model)) = 0 THEN
     RAISE EXCEPTION 'Invalid AI usage reservation';
   END IF;
+  SELECT * INTO g FROM ai_usage_global_budget WHERE singleton = true FOR UPDATE;
+  IF NOT FOUND OR NOT g.enabled THEN RAISE EXCEPTION 'Global AI usage budget is disabled'; END IF;
+  SELECT * INTO a FROM ai_usage_agent_budgets WHERE agent_id = p_agent_id FOR UPDATE;
+  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'AI usage is disabled for this agent'; END IF;
+  IF NOT (p_model = ANY(a.allowed_models)) THEN RAISE EXCEPTION 'Model is not allowed for this agent'; END IF;
 
-  SELECT * INTO global_budget FROM ai_usage_global_budget WHERE singleton = true FOR UPDATE;
-  IF NOT FOUND OR global_budget.enabled IS NOT TRUE THEN
-    RAISE EXCEPTION 'Global AI usage budget is disabled';
+  IF g.period_start <> current_period THEN
+    UPDATE ai_usage_global_budget SET monthly_spent_micro_usd=0, monthly_reserved_micro_usd=0, period_start=current_period, updated_at=now() WHERE singleton=true;
+    g.monthly_spent_micro_usd := 0; g.monthly_reserved_micro_usd := 0;
   END IF;
-
-  SELECT * INTO agent_budget FROM ai_usage_agent_budgets WHERE agent_id = p_agent_id FOR UPDATE;
-  IF NOT FOUND OR agent_budget.enabled IS NOT TRUE THEN
-    RAISE EXCEPTION 'AI usage is disabled for this agent';
+  IF a.period_start <> current_period THEN
+    UPDATE ai_usage_agent_budgets SET monthly_spent_micro_usd=0, monthly_reserved_micro_usd=0, period_start=current_period, updated_at=now() WHERE agent_id=p_agent_id;
+    a.monthly_spent_micro_usd := 0; a.monthly_reserved_micro_usd := 0;
   END IF;
-  IF NOT (p_model = ANY(agent_budget.allowed_models)) THEN
-    RAISE EXCEPTION 'Model is not allowed for this agent';
-  END IF;
-
-  IF global_budget.monthly_spent_micro_usd + global_budget.monthly_reserved_micro_usd + p_estimated_cost_micro_usd > global_budget.monthly_limit_micro_usd THEN
+  IF g.monthly_spent_micro_usd + g.monthly_reserved_micro_usd + p_estimated_cost_micro_usd > g.monthly_limit_micro_usd THEN
     RAISE EXCEPTION 'Global AI usage budget exceeded';
   END IF;
-  IF agent_budget.monthly_spent_micro_usd + agent_budget.monthly_reserved_micro_usd + p_estimated_cost_micro_usd > agent_budget.monthly_limit_micro_usd THEN
+  IF a.monthly_spent_micro_usd + a.monthly_reserved_micro_usd + p_estimated_cost_micro_usd > a.monthly_limit_micro_usd THEN
     RAISE EXCEPTION 'Agent AI usage budget exceeded';
   END IF;
+  UPDATE ai_usage_global_budget SET monthly_reserved_micro_usd=monthly_reserved_micro_usd+p_estimated_cost_micro_usd, updated_at=now() WHERE singleton=true;
+  UPDATE ai_usage_agent_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd+p_estimated_cost_micro_usd, updated_at=now() WHERE agent_id=p_agent_id;
+  INSERT INTO ai_usage_reservations(agent_id,mission_id,model,estimated_cost_micro_usd)
+    VALUES(p_agent_id,p_mission_id,p_model,p_estimated_cost_micro_usd) RETURNING id INTO rid;
+  RETURN rid;
+END; $$;
 
-  UPDATE ai_usage_global_budget
-    SET monthly_reserved_micro_usd = monthly_reserved_micro_usd + p_estimated_cost_micro_usd, updated_at = now()
-    WHERE singleton = true;
-  UPDATE ai_usage_agent_budgets
-    SET monthly_reserved_micro_usd = monthly_reserved_micro_usd + p_estimated_cost_micro_usd, updated_at = now()
-    WHERE agent_id = p_agent_id;
-
-  INSERT INTO ai_usage_reservations(agent_id, mission_id, model, estimated_cost_micro_usd)
-    VALUES (p_agent_id, p_mission_id, p_model, p_estimated_cost_micro_usd)
-    RETURNING id INTO reservation_id;
-  RETURN reservation_id;
-END;
-$$;
-
--- Settle a reservation using actual provider usage; call in one DB transaction
--- together with insertion into ai_usage_events.
+-- Settle and append to the existing ai_usage_events ledger in the same DB transaction.
 CREATE OR REPLACE FUNCTION settle_ai_usage_reservation(
-  p_reservation_id uuid,
-  p_actual_cost_micro_usd bigint,
+  p_reservation_id uuid, p_input_tokens bigint, p_output_tokens bigint,
+  p_input_cost_micro_usd bigint, p_output_cost_micro_usd bigint,
   p_provider_request_id text DEFAULT NULL
 ) RETURNS void LANGUAGE plpgsql AS $$
-DECLARE
-  reservation ai_usage_reservations%ROWTYPE;
-  delta bigint;
+DECLARE r ai_usage_reservations%ROWTYPE; total_cost bigint; request_ref text;
 BEGIN
-  IF p_actual_cost_micro_usd < 0 THEN RAISE EXCEPTION 'Invalid actual AI usage cost'; END IF;
-  SELECT * INTO reservation FROM ai_usage_reservations WHERE id = p_reservation_id FOR UPDATE;
-  IF NOT FOUND OR reservation.status <> 'reserved' THEN RAISE EXCEPTION 'AI usage reservation is not open'; END IF;
-  delta := p_actual_cost_micro_usd - reservation.estimated_cost_micro_usd;
+  IF LEAST(p_input_tokens,p_output_tokens,p_input_cost_micro_usd,p_output_cost_micro_usd) < 0 THEN
+    RAISE EXCEPTION 'Invalid actual AI usage values';
+  END IF;
+  SELECT * INTO r FROM ai_usage_reservations WHERE id=p_reservation_id FOR UPDATE;
+  IF NOT FOUND OR r.status <> 'reserved' THEN RAISE EXCEPTION 'AI usage reservation is not open'; END IF;
+  total_cost := p_input_cost_micro_usd + p_output_cost_micro_usd;
+  request_ref := COALESCE(NULLIF(p_provider_request_id,''), r.id::text);
+  UPDATE ai_usage_global_budget SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
+    monthly_spent_micro_usd=monthly_spent_micro_usd+total_cost, updated_at=now() WHERE singleton=true;
+  UPDATE ai_usage_agent_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
+    monthly_spent_micro_usd=monthly_spent_micro_usd+total_cost, updated_at=now() WHERE agent_id=r.agent_id;
+  INSERT INTO ai_usage_events(provider,model,agent_id,mission_id,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata)
+    VALUES('openai',r.model,r.agent_id::text,r.mission_id::text,p_input_tokens,p_output_tokens,total_cost::numeric/1000000,'USD',
+      request_ref,jsonb_build_object('reservation_id',r.id,'cost_unit','micro_usd'));
+  UPDATE ai_usage_reservations SET actual_cost_micro_usd=total_cost,status='settled',
+    provider_request_id=p_provider_request_id,settled_at=now() WHERE id=p_reservation_id;
+END; $$;
 
-  UPDATE ai_usage_global_budget
-    SET monthly_reserved_micro_usd = monthly_reserved_micro_usd - reservation.estimated_cost_micro_usd,
-        monthly_spent_micro_usd = monthly_spent_micro_usd + p_actual_cost_micro_usd,
-        updated_at = now()
-    WHERE singleton = true;
-  UPDATE ai_usage_agent_budgets
-    SET monthly_reserved_micro_usd = monthly_reserved_micro_usd - reservation.estimated_cost_micro_usd,
-        monthly_spent_micro_usd = monthly_spent_micro_usd + p_actual_cost_micro_usd,
-        updated_at = now()
-    WHERE agent_id = reservation.agent_id;
-
-  UPDATE ai_usage_reservations
-    SET actual_cost_micro_usd = p_actual_cost_micro_usd, status = 'settled',
-        provider_request_id = p_provider_request_id, settled_at = now()
-    WHERE id = p_reservation_id;
-END;
-$$;
-
--- Release a reservation when the provider call fails before billable usage.
 CREATE OR REPLACE FUNCTION release_ai_usage_reservation(p_reservation_id uuid)
 RETURNS void LANGUAGE plpgsql AS $$
-DECLARE
-  reservation ai_usage_reservations%ROWTYPE;
+DECLARE r ai_usage_reservations%ROWTYPE;
 BEGIN
-  SELECT * INTO reservation FROM ai_usage_reservations WHERE id = p_reservation_id FOR UPDATE;
-  IF NOT FOUND OR reservation.status <> 'reserved' THEN RAISE EXCEPTION 'AI usage reservation is not open'; END IF;
-  UPDATE ai_usage_global_budget
-    SET monthly_reserved_micro_usd = monthly_reserved_micro_usd - reservation.estimated_cost_micro_usd, updated_at = now()
-    WHERE singleton = true;
-  UPDATE ai_usage_agent_budgets
-    SET monthly_reserved_micro_usd = monthly_reserved_micro_usd - reservation.estimated_cost_micro_usd, updated_at = now()
-    WHERE agent_id = reservation.agent_id;
-  UPDATE ai_usage_reservations SET status = 'released', settled_at = now() WHERE id = p_reservation_id;
-END;
-$$;
+  SELECT * INTO r FROM ai_usage_reservations WHERE id=p_reservation_id FOR UPDATE;
+  IF NOT FOUND OR r.status <> 'reserved' THEN RAISE EXCEPTION 'AI usage reservation is not open'; END IF;
+  UPDATE ai_usage_global_budget SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now() WHERE singleton=true;
+  UPDATE ai_usage_agent_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now() WHERE agent_id=r.agent_id;
+  UPDATE ai_usage_reservations SET status='released',settled_at=now() WHERE id=p_reservation_id;
+END; $$;
 
--- Restrict execution of budget mutation functions to the trusted backend DB role.
--- Apply explicit GRANT/REVOKE statements to match the deployment's actual DB roles.
+-- Configure execution privileges for the deployment's trusted backend role before production activation.
