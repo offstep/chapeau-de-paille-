@@ -316,3 +316,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .auth-panel-footer{max-width:460px;margin-top:32px;color:#617570;font-size:9px;text-align:center;line-height:1.7}
 @media(max-width:850px){.auth-layout{grid-template-columns:1fr}.auth-story{display:none}.auth-panel{min-height:100vh;padding:34px 22px;background:radial-gradient(ellipse at 50% 0%,rgba(47,92,91,.22),transparent 55%),#08131a}.auth-mobile-mark{display:grid}.auth-card-top{margin-bottom:30px}.auth-panel-footer{margin-top:24px}}
 @media(max-width:480px){.auth-panel{padding:24px 20px}.auth-card-top{margin-bottom:26px}.auth-card h2{font-size:34px}.auth-card form{gap:16px;margin-top:26px}.auth-card .auth-field input{height:52px;min-height:52px}.auth-links{align-items:flex-start;flex-direction:column;gap:14px}.auth-message{margin-top:14px}}
+
+/* Live connection diagnostics */
+.diag-launch{font-family:inherit}
