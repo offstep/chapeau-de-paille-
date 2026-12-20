@@ -139,7 +139,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       // AI budget and identity administration is reserved to the President.
       if (request.method === "GET" && url.pathname === "/api/ai/budgets") {
-        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut consulter la configuration des budgets IA."), { statusCode: 403 });
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const database = getDatabase(env);
         const globalRows = await database.unsafe("SELECT enabled, monthly_limit_micro_usd, monthly_spent_micro_usd, monthly_reserved_micro_usd, period_start FROM ai_usage_global_budget WHERE singleton=true");
         const agents = await database.unsafe(`
@@ -153,11 +153,12 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           WHERE a.status='active'
           ORDER BY a.name
         `);
-        return sendJson(response, 200, { global: globalRows[0] ?? null, agents });
+        const models = env.OPENAI_MODEL_PRICING_JSON ? Object.keys(parseOpenAiPricing(env)) : [];
+        return sendJson(response, 200, { global: globalRows[0] ?? null, agents, models });
       }
 
       if (request.method === "PUT" && url.pathname === "/api/ai/budgets/global") {
-        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut modifier le budget IA global."), { statusCode: 403 });
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const budget = validateGlobalAiBudget(await readJsonBody(request));
         const database = getDatabase(env);
         const rows = await database.unsafe(`
@@ -173,7 +174,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       const agentBudgetMatch = url.pathname.match(/^\/api\/ai\/budgets\/agents\/([0-9a-f-]{36})$/i);
       if (request.method === "PUT" && agentBudgetMatch) {
-        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut modifier les budgets des agents."), { statusCode: 403 });
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
         const budget = validateAgentAiBudget(await readJsonBody(request), Object.keys(pricing));
         const database = getDatabase(env);
@@ -196,7 +197,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       }
 
       if (request.method === "PUT" && url.pathname === "/api/ai/identities") {
-        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut associer un compte à un agent."), { statusCode: 403 });
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const identity = validateAiIdentity(await readJsonBody(request));
         const database = getDatabase(env);
         const user = await database.unsafe('SELECT id FROM neon_auth."user" WHERE id=$1 LIMIT 1', [identity.authUserId]);
