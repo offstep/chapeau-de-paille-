@@ -59,7 +59,12 @@ export async function runOpenAiForAgent({
     reservationId = reserved[0]?.reservation_id;
     if (!reservationId) throw new Error("AI usage reservation was not created.");
   } catch (error) {
-    throw Object.assign(new Error("Appel IA refusé par les quotas ou la politique."), { statusCode: 429, cause: error });
+    const message = String(error?.message ?? "");
+    const denied = /quota exceeded|budget is disabled|not allowed for this agent/i.test(message);
+    throw Object.assign(new Error(denied ? "Appel IA refusé par les quotas ou la politique." : "Le contrôle budgétaire IA est temporairement indisponible."), {
+      statusCode: denied ? 429 : 503,
+      cause: error
+    });
   }
 
   let providerResponse;
