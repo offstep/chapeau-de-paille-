@@ -16,7 +16,7 @@ function validateRequest({ agentId, model, input, maxOutputTokens, missionId }) 
 
 function estimateInputTokens(serialized) {
   // Conservative text-only estimate; provider usage is authoritative after completion.
-  return Math.max(1, Math.ceil(Buffer.byteLength(serialized, "utf8") / 3));
+  return Math.max(1, Buffer.byteLength(serialized, "utf8"));
 }
 
 function extractText(response) {
