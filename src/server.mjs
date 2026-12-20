@@ -177,6 +177,10 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
         const budget = validateAgentAiBudget(await readJsonBody(request), Object.keys(pricing));
         const database = getDatabase(env);
+        const globalBudget = await database.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true");
+        if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
+          throw Object.assign(new Error("Le plafond de l’agent ne peut pas dépasser le plafond global."), { statusCode: 400 });
+        }
         const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [agentBudgetMatch[1]]);
         if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
         const rows = await database.unsafe(`
