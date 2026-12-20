@@ -23,6 +23,14 @@ jobs:
         run: |
           set -o pipefail
           npm install 2>&1 | tee install.log
+      - name: Install city dashboard dependencies
+        run: |
+          set -o pipefail
+          npm install --prefix city-3d 2>&1 | tee city-install.log
+      - name: Build city dashboard
+        run: |
+          set -o pipefail
+          npm run build --prefix city-3d 2>&1 | tee city-build.log
       - name: Check syntax
         run: |
           set -o pipefail
@@ -40,5 +48,7 @@ jobs:
             install.log
             check.log
             test.log
+            city-install.log
+            city-build.log
           if-no-files-found: warn
           retention-days: 7
