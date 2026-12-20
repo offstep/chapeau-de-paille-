@@ -72,7 +72,7 @@ overlay.querySelector('[data-copy]').addEventListener('click', async () => {
   catch { const pre = overlay.querySelector('[data-report]'); pre.hidden = false; pre.textContent = report; }
 });
 function buildReport() {
-  return ['DIAGNOSTIC CHAPEAU DE PAILLE', 'URL: '+location.href, 'Navigateur: '+navigator.userAgent, 'Date: '+new Date().toISOString(), '', 'CONTRÔLES', ...[...rows.values()].map(r => `${r.label} | ${r.status} | ${r.detail} | ${r.time}`), '', 'REQUÊTES', ...recentRequests.map(r => `${r.path} | ${r.status} | ${r.ms}ms | ${r.error || ''}`), '', 'ERREURS JS', ...runtimeErrors.map(e => `${e.type} | ${e.message} | ${e.source}:${e.line}`)].join('\\n');
+  return ['DIAGNOSTIC CHAPEAU DE PAILLE', 'URL: '+location.href, 'Navigateur: '+navigator.userAgent, 'Date: '+new Date().toISOString(), '', 'CONTRÔLES', ...[...rows.values()].map(r => `${r.label} | ${r.status} | ${r.detail} | ${r.time}`), '', 'REQUÊTES', ...recentRequests.map(r => `${r.path} | ${r.status} | ${r.ms}ms | ${r.error || ''}`), '', 'ERREURS JS', ...runtimeErrors.map(e => `${e.type} | ${e.message} | ${e.source}:${e.line}`)].join('\n');
 }
 async function runTests() {
   rows.clear();
