@@ -319,3 +319,46 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 
 /* Live connection diagnostics */
 .diag-launch{font-family:inherit}
+
+
+/* Presidential AI governance workspace */
+.ai-admin-content{display:block!important}
+.ai-admin-panel,.ai-agent-card{border:1px solid rgba(214,222,216,.13);border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));padding:22px;margin-bottom:14px}
+.ai-admin-panel h3,.ai-admin-section-heading h3{margin:8px 0;font-size:19px;letter-spacing:-.035em}
+.ai-admin-panel>p,.ai-admin-section-heading>p{color:#9eafaa;font-size:11px;line-height:1.7}
+.ai-admin-form{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(180px,1fr);gap:14px;align-items:end;margin-top:18px}
+.ai-admin-field{display:flex;flex-direction:column;gap:8px;color:#a9b8b3;font:8px 'DM Mono',monospace;letter-spacing:.1em}
+.ai-admin-field input,.ai-admin-field select{width:100%;height:43px;padding:0 12px;border:1px solid rgba(192,211,204,.17);border-radius:7px;background:#10232c;color:#f0eee6;font:11px Manrope,system-ui,sans-serif;outline:none}
+.ai-admin-field input:focus,.ai-admin-field select:focus{border-color:rgba(228,185,103,.65);box-shadow:0 0 0 3px rgba(228,185,103,.08)}
+.ai-admin-toggle{display:flex;align-items:center;gap:10px;min-height:43px;color:#d7e0d9;font-size:11px;cursor:pointer}
+.ai-admin-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.ai-admin-switch{width:36px;height:20px;border-radius:20px;background:#34464a;border:1px solid rgba(255,255,255,.12);position:relative;transition:.2s}
+.ai-admin-switch:after{content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;border-radius:50%;background:#9aa9a5;transition:.2s}
+.ai-admin-toggle input:checked+.ai-admin-switch{background:rgba(118,169,130,.35);border-color:rgba(139,201,155,.55)}
+.ai-admin-toggle input:checked+.ai-admin-switch:after{left:18px;background:#9bd1a4}
+.ai-admin-toggle input:focus-visible+.ai-admin-switch{outline:2px solid #e4bd7b;outline-offset:3px}
+.ai-admin-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ai-admin-button{min-height:39px;padding:0 14px;border:1px solid rgba(213,166,93,.35);border-radius:7px;background:rgba(213,166,93,.08);color:#e8c98d;font:800 9px 'DM Mono',monospace;letter-spacing:.06em;cursor:pointer}
+.ai-admin-button.primary{background:linear-gradient(105deg,#e2b96f,#c9964e);color:#14212a;border:0}
+.ai-admin-button:disabled{opacity:.45;cursor:not-allowed}
+.ai-admin-message{grid-column:1/-1;min-height:15px;margin:0;color:#8fb99a;font-size:10px;line-height:1.6}
+.ai-admin-message.is-error{color:#e69b8c}
+.ai-admin-warning,.ai-admin-alert{padding:15px;border:1px solid rgba(228,185,103,.24);border-radius:9px;color:#e0c18a;background:rgba(228,185,103,.06);font-size:11px;line-height:1.7}
+.ai-admin-loading{padding:24px;color:#9eb0ab;font-size:12px}
+.ai-model-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.ai-model-chip{padding:7px 10px;border:1px solid rgba(139,201,155,.24);border-radius:30px;color:#a9d0ae;background:rgba(139,201,155,.07);font:9px 'DM Mono',monospace}
+.ai-admin-section-heading{margin:26px 0 12px}
+.ai-admin-section-heading h3{margin:8px 0 3px}
+.ai-admin-section-heading p{margin:0}
+.ai-agent-card{padding:19px}
+.ai-agent-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ai-agent-identity h4{margin:6px 0 4px;font-size:16px}
+.ai-agent-identity small{color:#778d87;font:8px 'DM Mono',monospace;overflow-wrap:anywhere}
+.ai-agent-role{color:#d9bd85;font:8px 'DM Mono',monospace;letter-spacing:.1em}
+.ai-state{flex:0 0 auto;padding:6px 9px;border:1px solid rgba(213,166,93,.25);border-radius:30px;color:#d9bd85;font:7px 'DM Mono',monospace}
+.ai-state.active{border-color:rgba(139,201,155,.28);color:#9ac8a1}
+.ai-agent-usage{display:flex;gap:20px;flex-wrap:wrap;margin:15px 0;padding:11px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);color:#9eafaa;font-size:10px}
+.ai-agent-form{grid-template-columns:minmax(180px,.7fr) minmax(140px,.5fr) minmax(220px,1fr)}
+.ai-identity-form{display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.65fr) auto;gap:12px;align-items:end;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.ai-identity-form .ai-admin-message{grid-column:1/-1}
+@media(max-width:760px){.ai-admin-panel,.ai-agent-card{padding:15px}.ai-admin-form,.ai-agent-form,.ai-identity-form{grid-template-columns:1fr}.ai-identity-form .ai-admin-message{grid-column:auto}.ai-admin-actions{align-items:stretch}.ai-admin-button{width:100%}.ai-agent-head{gap:8px}.ai-agent-usage{gap:8px;flex-direction:column}}
