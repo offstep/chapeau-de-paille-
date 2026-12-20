@@ -9,6 +9,8 @@ import {
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
+import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
+import { getDatabase } from "./infrastructure/database.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -57,6 +59,19 @@ function requirePermission(actor, action) {
   if (actor.status && actor.status !== "active") throw Object.assign(new Error("Ce compte n'est pas actif."), { statusCode: 403 });
   const result = authorize({ role: actor.role, action });
   if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
+}
+
+function parseOpenAiPricing(env) {
+  if (typeof env.OPENAI_MODEL_PRICING_JSON !== "string" || !env.OPENAI_MODEL_PRICING_JSON) {
+    throw Object.assign(new Error("Tarification des modèles IA non configurée."), { statusCode: 503 });
+  }
+  try {
+    const pricing = JSON.parse(env.OPENAI_MODEL_PRICING_JSON);
+    if (!pricing || typeof pricing !== "object" || Array.isArray(pricing)) throw new Error("invalid");
+    return pricing;
+  } catch {
+    throw Object.assign(new Error("Configuration de tarification IA invalide."), { statusCode: 503 });
+  }
 }
 
 function validateAiUsage(body) {
@@ -118,6 +133,43 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (request.method === "GET" && url.pathname === "/api/me") {
         return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai/responses") {
+        if (actor.role !== ROLE.AGENT || !actor.actorId) {
+          throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
+        }
+        const body = await readJsonBody(request);
+        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) {
+          throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
+        }
+        if (!(typeof body.input === "string" || Array.isArray(body.input) || (body.input && typeof body.input === "object"))) {
+          throw Object.assign(new Error("Entrée IA invalide."), { statusCode: 400 });
+        }
+        const maxOutputTokens = body.maxOutputTokens ?? 2048;
+        const missionId = body.missionId ?? null;
+        const database = getDatabase(env);
+        const identities = await database.unsafe(
+          "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
+          [actor.actorId]
+        );
+        if (!identities[0]?.agent_id) {
+          throw Object.assign(new Error("Aucun agent actif n'est associé à ce compte."), { statusCode: 403 });
+        }
+        const result = await runOpenAiForAgent({
+          agentId: identities[0].agent_id,
+          missionId,
+          model: body.model.trim(),
+          input: body.input,
+          maxOutputTokens,
+          env,
+          database,
+          pricingByModel: parseOpenAiPricing(env)
+        });
+        return sendJson(response, 200, {
+          response: { id: result.id, model: result.model, outputText: result.text },
+          usage: result.usage
+        });
       }
 
       if (request.method === "GET" && url.pathname === "/api/users") {
