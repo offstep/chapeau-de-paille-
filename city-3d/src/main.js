@@ -8,7 +8,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#09131b');
 scene.fog = new THREE.FogExp2('#09131b', 0.012);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 250);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (error) {
+  // Keep the application controls and authentication usable when WebGL is unavailable.
+  console.error('WebGL unavailable; starting the interface without 3D rendering.', error);
+  renderer = { domElement: document.createElement('canvas'), shadowMap: {}, setPixelRatio() {}, setSize() {}, render() {} };
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -56,7 +63,7 @@ function cylinder(parent, r1, r2, h, material, x,y,z, segments=12) {
 function labelSprite(text, color='#e8c98d') {
   const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=128;
   const ctx=canvas.getContext('2d');
-  ctx.fillStyle='rgba(8,18,24,.88)'; ctx.roundRect(5,5,502,118,18); ctx.fill();
+  ctx.fillStyle='rgba(8,18,24,.88)'; ctx.beginPath(); if (typeof ctx.roundRect === 'function') ctx.roundRect(5,5,502,118,18); else ctx.rect(5,5,502,118); ctx.fill();
   ctx.strokeStyle='rgba(213,166,93,.75)'; ctx.lineWidth=3; ctx.stroke();
   ctx.font='600 34px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=color;
   ctx.fillText(text.toUpperCase(),256,66,470);
