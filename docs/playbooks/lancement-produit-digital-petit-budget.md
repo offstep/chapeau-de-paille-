@@ -97,3 +97,51 @@ Adapter le calendrier à la disponibilité réelle de l'utilisateur. Ne pas brû
 - Ne jamais payer, publier, encaisser, transférer ou retirer de l'argent au nom de l'utilisateur.
 - Toute dépense doit être annoncée avec son montant et faire l'objet d'une approbation explicite avant toute action.
 - Privilégier les tests organiques et les coûts nuls ou faibles tant que la demande n'est pas démontrée.
+
+## Suivi d'une expérience à budget limité
+
+Cette section s'applique dès que l'utilisateur commence à tester une offre ou un produit.
+
+### Règles de gestion du budget
+
+- Chaque dépense doit être proposée à l'avance avec son montant, sa devise, son poste et son objectif. L'utilisateur doit la valider explicitement avant qu'elle soit engagée.
+- Au démarrage, conserver environ **60 % du budget total en réserve**. Ne débloquer le reste que progressivement, par paliers, en fonction des résultats observés et après accord de l'utilisateur.
+- Tenir une comptabilité factuelle. Ne jamais embellir, masquer ou requalifier les chiffres : toute dépense perdue reste enregistrée comme une perte.
+- Les agents ne réalisent aucune transaction financière. L'utilisateur paie et encaisse lui-même.
+
+### Journal quotidien
+
+Chaque jour pendant l'expérience, demander à l'utilisateur les données suivantes et les enregistrer dans un tableau daté :
+
+| Indicateur | Donnée à relever |
+|---|---|
+| Dépenses du jour | Montant, devise et poste de dépense |
+| Ventes du jour | Nombre de ventes et montant encaissé |
+| Trafic | Visites de la page ou vues des contenus |
+| Engagement | Clics et messages reçus |
+| Résultat du jour | Ventes du jour moins dépenses du jour |
+| Cumul depuis le début | Total des ventes moins total des dépenses depuis le lancement |
+
+Préciser si les montants correspondent à des ventes réalisées, à des paiements effectivement encaissés ou à des commandes encore impayées. Ne pas présenter le chiffre d'affaires comme un bénéfice. Si des frais de plateforme, remboursements ou autres coûts sont connus, les comptabiliser séparément pour calculer le bénéfice net.
+
+### Règles de décision pendant le test
+
+- Après **trois jours consécutifs sans aucun signal** (ni clic ni vente), ne pas augmenter les dépenses. Revoir l'angle marketing ou le produit, puis tester une nouvelle hypothèse à faible coût.
+- N'augmenter l'effort ou le budget que sur un canal ou une offre ayant déjà généré au moins une vente et dont le coût d'acquisition client observé est inférieur au prix de vente du produit.
+- Avant tout doublement de budget, présenter les chiffres qui justifient la décision et demander l'accord explicite de l'utilisateur. Une vente isolée est un signal initial, pas une preuve de rentabilité durable.
+- Si le coût d'acquisition ne peut pas être calculé faute de données fiables, ne pas prétendre qu'il est inférieur au prix du produit.
+
+### Bilan obligatoire à J+14
+
+Au quatorzième jour, préparer un bilan comprenant :
+
+1. un tableau récapitulatif des dépenses par poste et des ventes ;
+2. le nombre de ventes et les montants réellement encaissés ;
+3. le chiffre d'affaires, les coûts totaux et le bénéfice net (ou la perte nette) ;
+4. les indicateurs de trafic et d'engagement disponibles ;
+5. ce qui a fonctionné, avec les données qui le démontrent ;
+6. ce qui a échoué ou reste non concluant ;
+7. les limites des données et les coûts éventuels non encore connus ;
+8. une recommandation argumentée : **continuer, pivoter ou arrêter**.
+
+La recommandation doit découler des résultats observés, du budget restant et des objectifs fixés avec l'utilisateur. Ne jamais recommander de continuer uniquement pour justifier les sommes déjà dépensées.
