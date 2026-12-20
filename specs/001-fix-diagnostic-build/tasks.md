@@ -6,16 +6,16 @@
 - [x] T001 Récupérer le journal du workflow 50656714471 et identifier le fichier/ligne en échec — preuve : `vite:build-import-analysis`, `src/diagnostic.js:6:120`.
 
 ## Phase 2 — Test de non-régression (US1)
-- [ ] T002 Ajouter `test/diagnostic-syntax.test.js` exécutant `node --check src/diagnostic.js` — vérification : `npm test`.
-- [ ] T003 Ajouter les scripts `test` et `check` dans `city-3d/package.json` — vérification : `npm run check`.
+- [x] T002 Ajouter `test/diagnostic-syntax.test.js` exécutant `node --check src/diagnostic.js` — vérification : `npm test`.
+- [x] T003 Ajouter les scripts `test` et `check` dans `city-3d/package.json` — vérification : `npm run check`.
 
 ## Phase 3 — Correctif minimal (US1)
-- [ ] T004 Corriger les regex suréchappées dans `city-3d/src/diagnostic.js` — vérification : `node --check src/diagnostic.js`.
-- [ ] T005 Corriger le séparateur de lignes du rapport — vérification : inspection du code et test de syntaxe.
+- [x] T004 Corriger les regex suréchappées dans `city-3d/src/diagnostic.js` — vérification : `node --check src/diagnostic.js`.
+- [x] T005 Corriger le séparateur de lignes du rapport — vérification : inspection du code et test de syntaxe.
 
 ## Phase 4 — Validation
 - [ ] T006 Exécuter `npm test`, `npm run check` et `npm run build` — preuve : résultats des commandes.
-- [ ] T007 Ouvrir une PR sans fusion — preuve : URL PR.
+- [x] T007 Ouvrir une PR sans fusion — preuve : URL PR.
 - [ ] T008 Vérifier le workflow GitHub Pages et relever tout échec résiduel — preuve : run Actions.
 
 ## Dépendances et approbations
