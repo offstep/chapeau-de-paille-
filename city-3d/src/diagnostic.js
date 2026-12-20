@@ -3,7 +3,7 @@ import { neonAuth, API_BASE } from './auth.js';
 const rows = new Map();
 const recentRequests = [];
 const runtimeErrors = [];
-const safeMessage = value => String(value || 'Erreur inconnue').replace(/https?:\\/\\/[^\\s]+/g, '[URL]').slice(0, 240);
+const safeMessage = value => String(value || 'Erreur inconnue').replace(/https?:\/\/[^\s]+/g, '[URL]').slice(0, 240);
 const pathOf = value => { try { const u = new URL(value, location.href); return u.origin === location.origin ? u.pathname : u.host + u.pathname; } catch { return 'requête'; } };
 function record(id, label, status, detail) {
   rows.set(id, { label, status, detail: safeMessage(detail), time: new Date().toLocaleTimeString() });
@@ -88,7 +88,7 @@ async function runTests() {
   } catch (error) { record('neon','Neon Auth / session','ERREUR',error.message); }
   try {
     const response = await fetch(API_BASE + '/health', { method:'GET', cache:'no-store' });
-    record('api-health','API backend · /health',response.ok?'OK':'ERREUR','HTTP '+response.status+' · '+API_BASE.replace(/^https?:\\/\\//,''));
+    record('api-health','API backend · /health',response.ok?'OK':'ERREUR','HTTP '+response.status+' · '+API_BASE.replace(/^https?:\/\//,''));
   } catch (error) { record('api-health','API backend · /health','ERREUR',error.message+' — vérifier réseau et CORS pour '+pathOf(API_BASE)); }
   try {
     const response = await fetch(API_BASE + '/api/me', { method:'GET', cache:'no-store' });
