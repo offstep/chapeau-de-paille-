@@ -3,8 +3,8 @@
 - [x] T001 [P1] Add registration UI fields and mode toggle in `city-3d/index.html`.
 - [x] T002 [P1] Implement Neon Auth email signup and pending-activation handling in `city-3d/src/main.js`.
 - [x] T003 [P1] Add responsive registration styles in `city-3d/src/style.css`.
-- [ ] T004 [P1] Add technical `admin` role and limited grants in `src/domain/policy.mjs`.
-- [ ] T005 [P1] Add authorization regression tests in `test/policy.test.mjs`.
+- [x] T004 [P1] Add technical `admin` role and limited grants in `src/domain/policy.mjs`.
+- [x] T005 [P1] Add authorization regression tests in `test/policy.test.mjs`.
 - [ ] T006 [P1] Run backend test and syntax checks.
 - [ ] T007 [P1] Run frontend production build.
 - [ ] T008 [P1] Review changes for privilege escalation and hard-coded former identity.
