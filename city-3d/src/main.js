@@ -341,6 +341,11 @@ const authForm = document.querySelector('#auth-form');
 const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
+const authName = document.querySelector('#auth-name');
+const authNameLabel = document.querySelector('#auth-name-label');
+const authModeToggle = document.querySelector('#auth-mode-toggle');
+const forgotPasswordButton = document.querySelector('#forgot-password');
+let authMode = 'signin';
 const accountButton = document.querySelector('#account-button');
 const accountOverlay = document.querySelector('#account-overlay');
 const accountList = document.querySelector('#account-list');
@@ -376,31 +381,73 @@ async function completeLogin() {
   if (!token) throw new Error('La session Neon Auth est introuvable.');
   const result = await apiRequest('/api/me');
   currentIdentity = result.user;
-  if (currentIdentity.role !== 'president' || currentIdentity.status !== 'active') {
-    throw new Error('Compte authentifié, mais aucun rôle actif ne lui donne accès à la cité. Contactez le Président.');
+  if (currentIdentity.status !== 'active' || !['admin', 'president'].includes(currentIdentity.role)) {
+    if (currentIdentity.status === 'unassigned' || !currentIdentity.role) {
+      showAuthMessage('Compte créé et connecté. Activation du rôle admin en attente : ne créez pas un deuxième compte.');
+      return false;
+    }
+    throw new Error('Ce compte ne possède pas un rôle autorisé pour accéder à la cité.');
   }
   authGate.hidden = true;
   accountButton.hidden = false;
-  accountButton.textContent = 'PRÉSIDENT · '+(currentIdentity.email || 'COMPTE');
-  showToast('Connexion présidentielle établie.');
+  accountButton.textContent = (currentIdentity.role === 'admin' ? 'ADMIN' : 'PRÉSIDENCE')+' · '+(currentIdentity.email || 'COMPTE');
+  showToast('Connexion sécurisée établie.');
+  return true;
+}
+
+function setAuthMode(mode) {
+  authMode = mode === 'signup' ? 'signup' : 'signin';
+  const registering = authMode === 'signup';
+  authName.hidden = !registering;
+  authNameLabel.hidden = !registering;
+  authName.required = registering;
+  authEmail.autocomplete = registering ? 'email' : 'username';
+  authPassword.autocomplete = registering ? 'new-password' : 'current-password';
+  document.querySelector('#auth-title').innerHTML = registering ? 'Créer votre<br><em>compte.</em>' : 'Bienvenue,<br><em>à la cité.</em>';
+  document.querySelector('#auth-description').textContent = registering
+    ? 'Créez votre identité. Les accès administrateur seront activés séparément après vérification.'
+    : 'Connectez-vous pour accéder au siège général de Chapeau de paille.';
+  authForm.querySelector('button[type="submit"]').innerHTML = registering ? 'CRÉER MON COMPTE <span>↗</span>' : 'SE CONNECTER <span>↗</span>';
+  authModeToggle.textContent = registering ? 'J’ai déjà un compte' : 'Créer un compte';
+  authModeToggle.hidden = Boolean(resetToken);
+  forgotPasswordButton.hidden = registering || Boolean(resetToken);
+  showAuthMessage('');
 }
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (resetToken) return;
   const submit = authForm.querySelector('button[type="submit"]');
   submit.disabled = true;
-  showAuthMessage('Vérification sécurisée en cours…');
+  showAuthMessage(authMode === 'signup' ? 'Création sécurisée du compte…' : 'Vérification sécurisée en cours…');
   try {
-    const signInResult = await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
-    if (signInResult?.error) {
-      throw new Error(signInResult.error.message || 'Adresse e-mail ou mot de passe incorrect.');
+    if (authMode === 'signup') {
+      const name = authName.value.trim();
+      const email = authEmail.value.trim().toLowerCase();
+      const password = authPassword.value;
+      if (name.length < 2 || name.length > 120) throw new Error('Saisissez un nom de 2 à 120 caractères.');
+      if (password.length < 8 || password.length > 128) throw new Error('Le mot de passe doit contenir entre 8 et 128 caractères.');
+      const signupResult = await neonAuth.signUp.email({ name, email, password });
+      if (signupResult?.error) throw new Error(signupResult.error.message || 'Création du compte impossible.');
+      const token = await getSessionToken();
+      if (!token) {
+        showAuthMessage('Compte créé. Connectez-vous avec vos identifiants pour terminer la vérification.');
+        setAuthMode('signin');
+        authEmail.value = email;
+        authPassword.value = '';
+        return;
+      }
+      await completeLogin();
+    } else {
+      const signInResult = await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
+      if (signInResult?.error) throw new Error(signInResult.error.message || 'Adresse e-mail ou mot de passe incorrect.');
+      await completeLogin();
     }
-    await completeLogin();
   } catch (error) {
-    showAuthMessage(error.message || 'Connexion impossible.', true);
+    showAuthMessage(error.message || (authMode === 'signup' ? 'Création impossible.' : 'Connexion impossible.'), true);
   } finally { submit.disabled = false; }
 });
-document.querySelector('#forgot-password').addEventListener('click', async () => {
+authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'signin' : 'signup'));
+forgotPasswordButton.addEventListener('click', async () => {
   try {
     if (!authEmail.value.trim()) {
       authEmail.focus();
@@ -414,8 +461,10 @@ document.querySelector('#forgot-password').addEventListener('click', async () =>
 });
 let resetToken = new URLSearchParams(location.search).get('token');
 if (resetToken) {
+  setAuthMode('signin');
   document.querySelector('#auth-title').innerHTML='Définir votre<br><em>mot de passe.</em>';
-  document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte Président.';
+  document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte.';
+  authModeToggle.hidden = true;
   const emailLabel = authEmail.previousElementSibling;
   if (emailLabel?.tagName === 'LABEL') emailLabel.hidden = true;
   authEmail.hidden = true;
@@ -429,14 +478,13 @@ if (resetToken) {
       history.replaceState({},'',location.pathname);
       resetToken = null;
       showAuthMessage('Mot de passe défini. Vous pouvez maintenant vous connecter.');
-      document.querySelector('#auth-title').innerHTML='Bienvenue,<br><em>Président.</em>';
-      document.querySelector('#auth-description').textContent='Connectez-vous pour accéder au siège général.';
-      authEmail.value='asbathismael@gmail.com';
+      setAuthMode('signin');
       authEmail.hidden = false;
       if (emailLabel) emailLabel.hidden = false;
       authPassword.autocomplete='current-password';
       authPassword.placeholder='';
-      document.querySelector('#forgot-password').hidden=false;
+      forgotPasswordButton.hidden=false;
+      authModeToggle.hidden=false;
     } catch (error) { showAuthMessage(error.message || 'Réinitialisation impossible.', true); }
   }, { once:true });
 }
