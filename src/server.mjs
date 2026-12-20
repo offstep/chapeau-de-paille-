@@ -74,7 +74,28 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
-      if (request.method === "POST" && url.pathname === "/api/ai/responses") {\n        if (actor.role !== "agent" || !actor.actorId) {\n          return sendJson(response, 403, { error: "Cette route est réservée aux agents authentifiés." });\n        }\n        const body = await readJsonBody(request);\n        let pricingByModel;\n        try { pricingByModel = JSON.parse(env.OPENAI_MODEL_PRICING_JSON ?? "{}"); }\n        catch { return sendJson(response, 503, { error: "Configuration tarifaire IA invalide." }); }\n        const result = await runOpenAiForAgent({\n          agentId: actor.actorId,\n          missionId: body.missionId ?? null,\n          model: body.model,\n          input: body.input,\n          maxOutputTokens: body.maxOutputTokens ?? 2048,\n          env,\n          database: getDatabase(env),\n          pricingByModel\n        });\n        return sendJson(response, 200, { response: result });\n      }\n\n      if (request.method === "GET" && url.pathname === "/api/skills") {
+      if (request.method === "POST" && url.pathname === "/api/ai/responses") {
+        if (actor.role !== "agent" || !actor.actorId) {
+          return sendJson(response, 403, { error: "Cette route est réservée aux agents authentifiés." });
+        }
+        const body = await readJsonBody(request);
+        let pricingByModel;
+        try { pricingByModel = JSON.parse(env.OPENAI_MODEL_PRICING_JSON ?? "{}"); }
+        catch { return sendJson(response, 503, { error: "Configuration tarifaire IA invalide." }); }
+        const result = await runOpenAiForAgent({
+          agentId: actor.actorId,
+          missionId: body.missionId ?? null,
+          model: body.model,
+          input: body.input,
+          maxOutputTokens: body.maxOutputTokens ?? 2048,
+          env,
+          database: getDatabase(env),
+          pricingByModel
+        });
+        return sendJson(response, 200, { response: result });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/skills") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const rootDir = fileURLToPath(new URL("../", import.meta.url));
         const catalog = await loadSkillCatalog({ rootDir });
