@@ -37,4 +37,4 @@ Les modèles proposés dans l'interface proviennent de `OPENAI_MODEL_PRICING_JSO
 
 ## État d'intégration
 
-La scène, les bâtiments, les interactions et les espaces de bureaux sont une première interface fonctionnelle. Les fiches et espaces intérieurs sont pour l'instant des structures de présentation : aucune donnée métier, authentification ou action financière n'est simulée. La prochaine intégration reliera chaque espace aux API et aux permissions existantes du noyau Chapeau de paille.
+La scène 3D, les bâtiments et les espaces de bureaux restent une interface de présentation. La connexion Neon Auth est déjà intégrée. Le nouveau panneau de gouvernance IA lit et modifie les budgets via l'API sécurisée, sous réserve du déploiement du backend et de l'application de la migration 006. Les autres espaces de la cité ne sont pas encore reliés aux données métier.
