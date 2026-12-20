@@ -1,6 +1,11 @@
 name: Deploy city frontend to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "city-3d/**"
+      - ".github/workflows/pages.yml"
   push:
     branches: [main]
     paths:
@@ -14,7 +19,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,6 +37,10 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Run diagnostic tests
+        run: npm test
+      - name: Check diagnostic module syntax
+        run: npm run check
       - name: Build static frontend
         run: npm run build
       - name: Configure Pages
@@ -42,6 +51,7 @@ jobs:
           path: city-3d/dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
