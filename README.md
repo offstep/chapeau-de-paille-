@@ -76,3 +76,13 @@ Le dépôt inclut un espace de travail Spec Kit adapté à l'architecture et à 
 Commandes Codex disponibles : `$speckit-constitution`, `$speckit-specify`, `$speckit-clarify`, `$speckit-plan`, `$speckit-tasks`, `$speckit-checklist`, `$speckit-analyze`, `$speckit-implement` et `$speckit-converge`.
 
 Les artefacts de chaque fonctionnalité doivent être conservés dans `specs/NNN-feature-name/`. Spec Kit structure le développement, mais ne remplace ni les validations humaines ni les autorisations de la constitution opérationnelle.
+
+
+## UI/UX Pro Max — design intelligence
+
+Le dépôt inclut le skill Codex [UI/UX Pro Max](.agents/skills/ui-ux-pro-max/SKILL.md), avec son moteur de recherche local, ses jeux de données de design, ses références UX et ses profils de 23 stacks. Il aide à concevoir, améliorer et auditer les interfaces, l'accessibilité, les interactions et le responsive.
+
+- [Guide d'utilisation et commandes](.agents/skills/ui-ux-pro-max/README.md)
+- [Licence MIT et provenance](.agents/skills/ui-ux-pro-max/LICENSE.txt)
+
+Le moteur de recherche nécessite Python 3.x. Il peut être lancé depuis la racine du dépôt avec `python .agents/skills/ui-ux-pro-max/scripts/search.py ...`. Le skill fournit des recommandations ; il ne remplace pas les règles de gouvernance ni les validations du projet.
