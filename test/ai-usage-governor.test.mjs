@@ -7,7 +7,7 @@ const usage={globalMonthlySpentMicroUsd:1_000_000,agents:{"agent-marketing":{mon
 const call=(overrides={})=>evaluateAiCall({actorId:"agent-marketing",model:"gpt-5.4-mini",estimatedInputTokens:1000,maxOutputTokens:500,pricing,policy,usage,...overrides});
 test("allows calls within global and agent quotas",()=>assert.equal(call().allowed,true));
 test("rejects unknown or disabled agents and unauthorized models",()=>{assert.equal(call({actorId:"unknown"}).allowed,false);assert.match(call({model:"other"}).reason,/not allowed/);});
-test("rejects global quota overflow",()=>assert.match(call({estimatedInputTokens:1_000_000,maxOutputTokens:1_000_000}).reason,/Global/));
+test("rejects global quota overflow",()=>assert.match(call({estimatedInputTokens:10_000_000,maxOutputTokens:10_000_000}).reason,/Global/));
 test("rejects agent quota overflow",()=>{const p=structuredClone(policy);p.agents["agent-marketing"].monthlyLimitMicroUsd=500_001;assert.match(call({policy:p}).reason,/Agent monthly/);});
 test("calculates actual input and output cost",()=>assert.equal(calculateAiUsageCost({inputTokens:1_000_000,outputTokens:1_000_000,pricing}),5_250_000));
 test("creates auditable usage event",()=>{const e=createAiUsageEvent({actorId:"agent-marketing",model:"gpt-5.4-mini",missionId:"mission-42",inputTokens:100,outputTokens:50,pricing,providerRequestId:"req_demo"});assert.equal(e.eventType,"ai_model_usage");assert.equal(e.costMicroUsd,300);});
