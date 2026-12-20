@@ -88,7 +88,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       const allowedOrigins = new Set([
         "https://chapeau-de-paille-city.vercel.app",
         "https://chapeau-de-paille-city-4wybvwrk1-offstep-5231.vercel.app",
-        "https://chapeau-de-paille-city-977wmmbco-offstep-5231.vercel.app"
+        "https://chapeau-de-paille-city-977wmmbco-offstep-5231.vercel.app",
+        "https://offstep.github.io"
       ]);
       if (origin && allowedOrigins.has(origin)) {
         response.setHeader("access-control-allow-origin", origin);
