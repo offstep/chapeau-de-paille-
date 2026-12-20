@@ -10,6 +10,7 @@ import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
+import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { getDatabase } from "./infrastructure/database.mjs";
 import {
   createWalletRequest,
@@ -133,6 +134,80 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (request.method === "GET" && url.pathname === "/api/me") {
         return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
+      }
+
+
+      // AI budget and identity administration is reserved to the President.
+      if (request.method === "GET" && url.pathname === "/api/ai/budgets") {
+        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut consulter la configuration des budgets IA."), { statusCode: 403 });
+        const database = getDatabase(env);
+        const globalRows = await database.unsafe("SELECT enabled, monthly_limit_micro_usd, monthly_spent_micro_usd, monthly_reserved_micro_usd, period_start FROM ai_usage_global_budget WHERE singleton=true");
+        const agents = await database.unsafe(`
+          SELECT a.id, a.name, a.role, a.status,
+            b.enabled AS budget_enabled, b.monthly_limit_micro_usd,
+            b.monthly_spent_micro_usd, b.monthly_reserved_micro_usd,
+            b.allowed_models, i.auth_user_id, i.status AS identity_status
+          FROM agents a
+          LEFT JOIN ai_usage_agent_budgets b ON b.agent_id=a.id
+          LEFT JOIN agent_runtime_identities i ON i.agent_id=a.id
+          WHERE a.status='active'
+          ORDER BY a.name
+        `);
+        return sendJson(response, 200, { global: globalRows[0] ?? null, agents });
+      }
+
+      if (request.method === "PUT" && url.pathname === "/api/ai/budgets/global") {
+        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut modifier le budget IA global."), { statusCode: 403 });
+        const budget = validateGlobalAiBudget(await readJsonBody(request));
+        const database = getDatabase(env);
+        const rows = await database.unsafe(`
+          INSERT INTO ai_usage_global_budget(singleton,enabled,monthly_limit_micro_usd)
+          VALUES(true,$1,$2)
+          ON CONFLICT(singleton) DO UPDATE SET enabled=EXCLUDED.enabled,
+            monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd, updated_at=now()
+          RETURNING enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,period_start
+        `, [budget.enabled,budget.monthlyLimitMicroUsd]);
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.global.updated','ai_budget','global',$2::jsonb)", [actor.actorId, JSON.stringify(budget)]);
+        return sendJson(response, 200, { global: rows[0] });
+      }
+
+      const agentBudgetMatch = url.pathname.match(/^\\/api\\/ai\\/budgets\\/agents\\/([0-9a-f-]{36})$/i);
+      if (request.method === "PUT" && agentBudgetMatch) {
+        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut modifier les budgets des agents."), { statusCode: 403 });
+        const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
+        const budget = validateAgentAiBudget(await readJsonBody(request), Object.keys(pricing));
+        const database = getDatabase(env);
+        const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [agentBudgetMatch[1]]);
+        if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+        const rows = await database.unsafe(`
+          INSERT INTO ai_usage_agent_budgets(agent_id,enabled,monthly_limit_micro_usd,allowed_models)
+          VALUES($1,$2,$3,$4::text[])
+          ON CONFLICT(agent_id) DO UPDATE SET enabled=EXCLUDED.enabled,
+            monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd,
+            allowed_models=EXCLUDED.allowed_models, updated_at=now()
+          RETURNING agent_id,enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,allowed_models,period_start
+        `, [agentBudgetMatch[1],budget.enabled,budget.monthlyLimitMicroUsd,budget.allowedModels]);
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.agent.updated','agent_ai_budget',$2,$3::jsonb)", [actor.actorId, agentBudgetMatch[1], JSON.stringify(budget)]);
+        return sendJson(response, 200, { budget: rows[0] });
+      }
+
+      if (request.method === "PUT" && url.pathname === "/api/ai/identities") {
+        if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut associer un compte à un agent."), { statusCode: 403 });
+        const identity = validateAiIdentity(await readJsonBody(request));
+        const database = getDatabase(env);
+        const user = await database.unsafe('SELECT id FROM neon_auth."user" WHERE id=$1 LIMIT 1', [identity.authUserId]);
+        if (!user[0]) throw Object.assign(new Error("Compte Neon Auth introuvable."), { statusCode: 404 });
+        const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [identity.agentId]);
+        if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+        const rows = await database.unsafe(`
+          INSERT INTO agent_runtime_identities(auth_user_id,agent_id,status,assigned_by)
+          VALUES($1,$2,$3,$4)
+          ON CONFLICT(auth_user_id) DO UPDATE SET agent_id=EXCLUDED.agent_id,
+            status=EXCLUDED.status, assigned_by=EXCLUDED.assigned_by, updated_at=now()
+          RETURNING auth_user_id,agent_id,status,assigned_by,updated_at
+        `, [identity.authUserId,identity.agentId,identity.status,actor.actorId]);
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_identity.updated','agent_runtime_identity',$2,$3::jsonb)", [actor.actorId, identity.authUserId, JSON.stringify({ agentId: identity.agentId, status: identity.status })]);
+        return sendJson(response, 200, { identity: rows[0] });
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
