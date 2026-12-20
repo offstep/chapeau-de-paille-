@@ -20,8 +20,25 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
+        run: |
+          set -o pipefail
+          npm install 2>&1 | tee install.log
       - name: Check syntax
-        run: npm run check
+        run: |
+          set -o pipefail
+          npm run check 2>&1 | tee check.log
       - name: Run tests
-        run: npm test
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test.log
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-ci-diagnostics
+          path: |
+            install.log
+            check.log
+            test.log
+          if-no-files-found: warn
+          retention-days: 7
