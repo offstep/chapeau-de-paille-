@@ -60,3 +60,14 @@ test("rejects missing key, invalid identity and missing model pricing before pro
   await assert.rejects(runOpenAiForAgent({ ...base, pricingByModel: {}, database: db }), error => error.statusCode === 503);
   assert.equal(db.calls.length, 0);
 });
+
+test("treats disabled per-agent quota as a policy denial", async () => {
+  const db = { async unsafe(query) {
+    if (query.includes("reserve_ai_usage")) throw new Error("AI usage is disabled for this agent");
+    return [];
+  } };
+  await assert.rejects(
+    runOpenAiForAgent({ ...base, database: db, fetchImpl: async () => { throw new Error("must not call provider"); } }),
+    error => error.statusCode === 429
+  );
+});
