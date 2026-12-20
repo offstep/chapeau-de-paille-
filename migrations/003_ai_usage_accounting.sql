@@ -1,4 +1,24 @@
 -- Central OpenAI usage budgets. Existing public.ai_usage_events remains the canonical ledger.
+-- Canonical ledger is reused when already present; create it for clean installations.
+CREATE TABLE IF NOT EXISTS ai_usage_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider text NOT NULL,
+  model text NOT NULL,
+  agent_id text,
+  mission_id text,
+  input_tokens bigint NOT NULL DEFAULT 0 CHECK (input_tokens >= 0),
+  output_tokens bigint NOT NULL DEFAULT 0 CHECK (output_tokens >= 0),
+  cost_amount numeric NOT NULL CHECK (cost_amount >= 0),
+  currency char(3) NOT NULL CHECK (currency IN ('EUR','USD','XOF')),
+  request_reference text NOT NULL UNIQUE,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_events_time ON ai_usage_events(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_events_agent_time ON ai_usage_events(agent_id, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_events_model_time ON ai_usage_events(model, occurred_at DESC);
+
 -- Monetary values in budget tables are micro-USD (1 USD = 1,000,000 micro-USD).
 CREATE TABLE IF NOT EXISTS ai_usage_global_budget (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
