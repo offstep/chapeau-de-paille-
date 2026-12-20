@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { ACTION, authorize } from "./domain/policy.mjs";
+import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import {
   buildPresidentBriefing,
@@ -7,6 +7,14 @@ import {
   submitOpportunity
 } from "./application/prime-minister-service.mjs";
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
+import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
+import { validateWalletRequest } from "./domain/wallet.mjs";
+import {
+  createWalletRequest,
+  executeWalletRequest,
+  getWalletOverview,
+  reviewWalletRequest
+} from "./repositories/wallet-repository.mjs";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -46,15 +54,52 @@ async function readJsonBody(request) {
 }
 
 function requirePermission(actor, action) {
+  if (actor.status && actor.status !== "active") throw Object.assign(new Error("Ce compte n'est pas actif."), { statusCode: 403 });
   const result = authorize({ role: actor.role, action });
-  if (!result.allowed) {
-    throw Object.assign(new Error(result.reason), { statusCode: 403 });
-  }
+  if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
+}
+
+function validateAiUsage(body) {
+  const amount = typeof body.costAmount === "number" ? String(body.costAmount) : body.costAmount;
+  if (typeof body.provider !== "string" || body.provider.trim().length < 1 || body.provider.length > 100) throw Object.assign(new Error("Fournisseur IA invalide."), { statusCode: 400 });
+  if (typeof body.model !== "string" || body.model.trim().length < 1 || body.model.length > 160) throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
+  if (!Number.isSafeInteger(body.inputTokens) || body.inputTokens < 0 || !Number.isSafeInteger(body.outputTokens) || body.outputTokens < 0) throw Object.assign(new Error("Les tokens doivent être des entiers positifs ou nuls."), { statusCode: 400 });
+  if (typeof amount !== "string" || !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/.test(amount)) throw Object.assign(new Error("Coût IA invalide."), { statusCode: 400 });
+  const currency = String(body.currency ?? "").toUpperCase();
+  if (!["EUR", "USD", "XOF"].includes(currency)) throw Object.assign(new Error("Devise non prise en charge."), { statusCode: 400 });
+  if (typeof body.requestReference !== "string" || body.requestReference.trim().length < 4 || body.requestReference.length > 200) throw Object.assign(new Error("Une référence unique de consommation est obligatoire."), { statusCode: 400 });
+  return { provider: body.provider.trim(), model: body.model.trim(), agentId: body.agentId ?? null, missionId: body.missionId ?? null, inputTokens: body.inputTokens, outputTokens: body.outputTokens, costAmount: amount, currency, requestReference: body.requestReference.trim(), metadata: body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {} };
+}
+
+function validateRevenue(body) {
+  const amount = typeof body.amount === "number" ? String(body.amount) : body.amount;
+  if (typeof body.source !== "string" || body.source.trim().length < 1 || body.source.length > 120) throw Object.assign(new Error("Source de revenu invalide."), { statusCode: 400 });
+  if (typeof body.description !== "string" || body.description.trim().length < 8 || body.description.length > 1000) throw Object.assign(new Error("Une description de 8 à 1 000 caractères est obligatoire."), { statusCode: 400 });
+  if (typeof amount !== "string" || !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) throw Object.assign(new Error("Montant de revenu invalide."), { statusCode: 400 });
+  const currency = String(body.currency ?? "").toUpperCase();
+  if (!["EUR", "USD", "XOF"].includes(currency)) throw Object.assign(new Error("Devise non prise en charge."), { statusCode: 400 });
+  return { source: body.source.trim(), customer: typeof body.customer === "string" ? body.customer.trim().slice(0, 200) : null, missionId: typeof body.missionId === "string" ? body.missionId.trim().slice(0, 120) : null, description: body.description.trim(), amount, currency, metadata: body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {} };
 }
 
 export function createAppServer({ env = process.env, logger = console } = {}) {
   return createServer(async (request, response) => {
     try {
+      const origin = request.headers.origin;
+      const allowedOrigins = new Set([
+        "https://chapeau-de-paille-city.vercel.app",
+        "https://chapeau-de-paille-city-4wybvwrk1-offstep-5231.vercel.app",
+        "https://chapeau-de-paille-city-977wmmbco-offstep-5231.vercel.app"
+      ]);
+      if (origin && allowedOrigins.has(origin)) {
+        response.setHeader("access-control-allow-origin", origin);
+        response.setHeader("vary", "Origin");
+        response.setHeader("access-control-allow-headers", "Authorization, Content-Type");
+        response.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+      }
+      if (request.method === "OPTIONS") {
+        response.writeHead(204);
+        return response.end();
+      }
       const url = new URL(request.url, "http://localhost");
 
       if (request.method === "GET" && url.pathname === "/health") {
@@ -63,12 +108,118 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       let actor;
       try {
-        actor = authenticateBearer(request.headers.authorization, env);
+        actor = await authenticateBearer(request.headers.authorization, env);
       } catch (error) {
         return sendJson(response, 503, { error: "Authentification serveur non configurée." });
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+
+      if (request.method === "GET" && url.pathname === "/api/me") {
+        return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/users") {
+        requirePermission(actor, ACTION.MANAGE_USERS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const users = await sql.unsafe('SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, r.role, COALESCE(r.status, \'unassigned\') AS status FROM neon_auth."user" u LEFT JOIN app_user_roles r ON r.auth_user_id=u.id ORDER BY u."createdAt" DESC');
+        return sendJson(response, 200, { users });
+      }
+
+      const roleAssignmentPath = url.pathname.split("/");
+      const roleAssignmentId = roleAssignmentPath.length === 5 && roleAssignmentPath[1] === "api" && roleAssignmentPath[2] === "users" && /^[0-9a-f-]{36}$/i.test(roleAssignmentPath[3]) && roleAssignmentPath[4] === "role" ? roleAssignmentPath[3] : null;
+      if (request.method === "PUT" && roleAssignmentId) {
+        requirePermission(actor, ACTION.MANAGE_USERS);
+        if (roleAssignmentId === actor.actorId) throw Object.assign(new Error("Le Président ne peut pas modifier son propre rôle ici."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (!Object.values(ROLE).includes(body.role) || body.role === ROLE.PRESIDENT || body.role === ROLE.ADMIN) throw Object.assign(new Error("Rôle invalide ou réservé à une attribution technique contrôlée."), { statusCode: 400 });
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const target = await sql.unsafe('SELECT id, email FROM neon_auth."user" WHERE id=$1 LIMIT 1', [roleAssignmentId]);
+        if (!target[0]) throw Object.assign(new Error("Compte Neon Auth introuvable."), { statusCode: 404 });
+        const rows = await sql.unsafe("INSERT INTO app_user_roles (auth_user_id,email,role,status,assigned_by) VALUES ($1,$2,$3,'active',$4) ON CONFLICT (auth_user_id) DO UPDATE SET email=EXCLUDED.email, role=EXCLUDED.role, status='active', assigned_by=EXCLUDED.assigned_by, updated_at=now() RETURNING auth_user_id,email,role,status", [target[0].id,target[0].email,body.role,actor.actorId]);
+        return sendJson(response, 200, { user: rows[0] });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/finance/overview") {
+        requirePermission(actor, ACTION.VIEW_WALLET);
+        const overview = await getFinanceOverview();
+        return sendJson(response, 200, { finance: overview });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai-usage") {
+        requirePermission(actor, ACTION.RECORD_AI_USAGE);
+        const usage = validateAiUsage(await readJsonBody(request));
+        const event = await recordAiUsage({ actorId: actor.actorId, usage });
+        return sendJson(response, 201, { usage: event });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/revenues") {
+        requirePermission(actor, ACTION.RECORD_REVENUE);
+        if (!actor.actorId) throw Object.assign(new Error("Identité de l'auteur obligatoire."), { statusCode: 403 });
+        const revenue = validateRevenue(await readJsonBody(request));
+        const entry = await createRevenueEntry({ actorId: actor.actorId, revenue });
+        return sendJson(response, 201, { revenue: entry });
+      }
+
+      const revenuePath = url.pathname.split("/");
+      const revenueConfirmId = revenuePath.length === 5 && revenuePath[1] === "api" && revenuePath[2] === "revenues" && /^[0-9a-f-]+$/i.test(revenuePath[3]) && revenuePath[4] === "confirm" ? revenuePath[3] : null;
+      if (request.method === "POST" && revenueConfirmId) {
+        requirePermission(actor, ACTION.CONFIRM_REVENUE);
+        if (!actor.actorId) throw Object.assign(new Error("Identité du Président non configurée."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (typeof body.externalReference !== "string" || body.externalReference.trim().length < 4 || body.externalReference.length > 200) throw Object.assign(new Error("La référence du paiement réellement reçu est obligatoire."), { statusCode: 400 });
+        const entry = await confirmRevenueEntry({ entryId: revenueConfirmId, presidentId: actor.actorId, externalReference: body.externalReference.trim() });
+        return sendJson(response, 200, { revenue: entry });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/wallet") {
+        requirePermission(actor, ACTION.VIEW_WALLET);
+        const overview = await getWalletOverview();
+        return sendJson(response, 200, { wallet: overview });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/wallet/requests") {
+        requirePermission(actor, ACTION.SUBMIT_WALLET_REQUEST);
+        const body = await readJsonBody(request);
+        let validatedRequest;
+        try {
+          validatedRequest = validateWalletRequest(body);
+        } catch (error) {
+          error.statusCode = 400;
+          throw error;
+        }
+        const fundingRequest = await createWalletRequest({
+          actorId: actor.actorId,
+          request: validatedRequest
+        });
+        return sendJson(response, 201, { request: fundingRequest });
+      }
+
+      const walletReviewMatch = url.pathname.match(/^\/api\/wallet\/requests\/([0-9a-f-]+)\/(approve|reject)$/i);
+      if (request.method === "POST" && walletReviewMatch) {
+        requirePermission(actor, ACTION.REVIEW_WALLET_REQUEST);
+        const body = await readJsonBody(request);
+        const fundingRequest = await reviewWalletRequest({
+          requestId: walletReviewMatch[1],
+          presidentId: actor.actorId,
+          outcome: walletReviewMatch[2] === "approve" ? "approved" : "rejected",
+          note: body.note
+        });
+        return sendJson(response, 200, { request: fundingRequest });
+      }
+
+      const walletExecuteMatch = url.pathname.match(/^\/api\/wallet\/requests\/([0-9a-f-]+)\/execute$/i);
+      if (request.method === "POST" && walletExecuteMatch) {
+        requirePermission(actor, ACTION.EXECUTE_WALLET_REQUEST);
+        const body = await readJsonBody(request);
+        const result = await executeWalletRequest({
+          requestId: walletExecuteMatch[1],
+          presidentId: actor.actorId,
+          externalReference: body.externalReference
+        });
+        return sendJson(response, 200, result);
+      }
 
       if (request.method === "GET" && url.pathname === "/api/decisions") {
         requirePermission(actor, ACTION.VIEW_REPORTS);

@@ -11,18 +11,21 @@ const env = {
   ])
 };
 
-test("authentifie un jeton et retourne son rôle serveur", () => {
+test("authentifie un jeton et retourne son rôle serveur", async () => {
   assert.deepEqual(
-    authenticateBearer(`Bearer ${presidentToken}`, env),
-    { role: ROLE.PRESIDENT, actorId: "president-test" }
+    await authenticateBearer(`Bearer ${presidentToken}`, env),
+    { role: ROLE.PRESIDENT, actorId: "president-test", status: "active" }
   );
 });
 
-test("refuse les jetons inconnus et les en-têtes non Bearer", () => {
-  assert.equal(authenticateBearer("Bearer token-inconnu-0123456789012345", env), null);
-  assert.equal(authenticateBearer("Basic abc", env), null);
+test("refuse les jetons inconnus et les en-têtes non Bearer", async () => {
+  assert.equal(await authenticateBearer("Bearer token-inconnu-0123456789012345", env), null);
+  assert.equal(await authenticateBearer("Basic abc", env), null);
 });
 
-test("refuse une configuration d'identités invalide", () => {
-  assert.throws(() => authenticateBearer("Bearer test", { AUTH_TOKENS_JSON: "{" }), /tableau JSON valide/);
+test("refuse une configuration d'identités invalide", async () => {
+  await assert.rejects(
+    authenticateBearer("Bearer test", { AUTH_TOKENS_JSON: "{" }),
+    /AUTH_TOKENS_JSON invalide/
+  );
 });

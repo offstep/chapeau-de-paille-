@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAppServer } from "../src/server.mjs";
+import { ROLE } from "../src/domain/policy.mjs";
+
+const presidentToken = "president-token-for-api-tests-0123456789";
+const agentToken = "agent-token-for-api-tests-0123456789";
+const adminToken = "admin-token-for-api-tests-0123456789";
+
+async function withServer(env, run) {
+  const server = createAppServer({ env, logger: { error() {} } });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  try {
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+}
+
+test("health endpoint is public and reports process availability", async () => {
+  await withServer({}, async baseUrl => {
+    const response = await fetch(`${baseUrl}/health`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, service: "chapeau-de-paille" });
+  });
+});
+
+test("protected endpoints reject missing and unknown bearer tokens", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const missing = await fetch(`${baseUrl}/api/wallet`);
+    assert.equal(missing.status, 401);
+    const unknown = await fetch(`${baseUrl}/api/wallet`, {
+      headers: { authorization: "Bearer unknown-token-with-enough-length-123456" }
+    });
+    assert.equal(unknown.status, 401);
+  });
+});
+
+test("protected endpoints fail closed when server authentication is misconfigured", async () => {
+  await withServer({}, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/wallet`, {
+      headers: { authorization: "Bearer token-present-but-config-missing-123456" }
+    });
+    assert.equal(response.status, 503);
+  });
+});
+
+test("wallet access is denied to an agent before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/wallet`, {
+      headers: { authorization: `Bearer ${agentToken}` }
+    });
+    assert.equal(response.status, 403);
+  });
+});
+
+test("technical admin cannot execute wallet operations reserved for the President", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: adminToken, role: ROLE.ADMIN, actorId: "admin-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/wallet`, {
+      headers: { authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(response.status, 403);
+  });
+});
+
+test("invalid wallet request payload returns 400 instead of an internal error", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/wallet/requests`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${agentToken}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ requestType: "expense", amount: "0", currency: "EUR", reason: "invalid" })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Type de demande invalide|montant|motif/i);
+  });
+});

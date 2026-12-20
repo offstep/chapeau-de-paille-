@@ -4,6 +4,7 @@
  */
 export const ROLE = Object.freeze({
   PRESIDENT: "president",
+  ADMIN: "admin",
   STATE_MAJOR: "etat_major",
   PRIME_MINISTER: "premier_ministre",
   MINISTER: "ministre",
@@ -28,7 +29,15 @@ export const ACTION = Object.freeze({
   EXECUTE_DELEGATED_EXPENSE: "execute_delegated_expense",
   CREATE_PILOT: "create_pilot",
   STOP_OPERATION: "stop_operation",
-  APPOINT_STRATEGIC_ROLE: "appoint_strategic_role"
+  APPOINT_STRATEGIC_ROLE: "appoint_strategic_role",
+  VIEW_WALLET: "view_wallet",
+  SUBMIT_WALLET_REQUEST: "submit_wallet_request",
+  REVIEW_WALLET_REQUEST: "review_wallet_request",
+  EXECUTE_WALLET_REQUEST: "execute_wallet_request",
+  RECORD_AI_USAGE: "record_ai_usage",
+  RECORD_REVENUE: "record_revenue",
+  CONFIRM_REVENUE: "confirm_revenue",
+  MANAGE_USERS: "manage_users"
 });
 
 const grants = Object.freeze({
@@ -46,7 +55,15 @@ const grants = Object.freeze({
   [ACTION.EXECUTE_DELEGATED_EXPENSE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER]),
   [ACTION.CREATE_PILOT]: Object.freeze([ROLE.PRIME_MINISTER, ROLE.PRESIDENT]),
   [ACTION.STOP_OPERATION]: Object.freeze([ROLE.PRESIDENT]),
-  [ACTION.APPOINT_STRATEGIC_ROLE]: Object.freeze([ROLE.PRESIDENT])
+  [ACTION.APPOINT_STRATEGIC_ROLE]: Object.freeze([ROLE.PRESIDENT]),
+  [ACTION.VIEW_WALLET]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.STATE_MAJOR]),
+  [ACTION.SUBMIT_WALLET_REQUEST]: Object.freeze(Object.values(ROLE)),
+  [ACTION.REVIEW_WALLET_REQUEST]: Object.freeze([ROLE.PRESIDENT]),
+  [ACTION.EXECUTE_WALLET_REQUEST]: Object.freeze([ROLE.PRESIDENT]),
+  [ACTION.RECORD_AI_USAGE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.STATE_MAJOR]),
+  [ACTION.RECORD_REVENUE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER]),
+  [ACTION.CONFIRM_REVENUE]: Object.freeze([ROLE.PRESIDENT]),
+  [ACTION.MANAGE_USERS]: Object.freeze([ROLE.PRESIDENT, ROLE.ADMIN])
 });
 
 export function authorize({ role, action, context = {} }) {
@@ -63,6 +80,5 @@ export function authorize({ role, action, context = {} }) {
   if (action === ACTION.DEPLOY_AGENT && context.staffingStatus !== "approved") {
     return { allowed: false, reason: "Déploiement interdit sans validation présidentielle." };
   }
-
   return { allowed: true, reason: "Action autorisée dans le périmètre défini." };
 }
