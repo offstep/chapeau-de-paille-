@@ -194,3 +194,107 @@ Tenir à jour un tableau avec les colonnes suivantes :
 | Nom ou organisation et élément concret de personnalisation | Texte ou référence au message utilisé | Date | Sans réponse / réponse reçue et résumé fidèle | Relance prévue, échange à poursuivre, refus ou clôture |
 
 Enregistrer les refus et les demandes de ne plus être contacté, puis arrêter les sollicitations concernées. Ne pas inventer de réponses ni présenter un message envoyé comme une réponse positive. À chaque mise à jour, distinguer les contacts identifiés, les messages réellement envoyés, les réponses reçues et les opportunités effectivement converties.
+
+
+## Recherche d'opportunités de marché
+
+Cette méthode doit être appliquée avant de recommander une niche, un produit, un service ou une activité commerciale. Toute affirmation sur les prix, les concurrents ou les tendances doit être vérifiée sur le web au moment de l'analyse.
+
+### Principes de recherche
+
+- **Recherche web obligatoire :** effectuer des recherches actuelles avant d'affirmer un prix, l'existence d'un concurrent, une tendance, la disponibilité d'une plateforme ou une caractéristique du marché.
+- **Qualifier chaque information :** distinguer les faits appuyés par des sources, les affirmations marketing publiées par des vendeurs (notamment les promesses de revenus) et les hypothèses à tester.
+- **Évaluer les sources :** privilégier les sources primaires et vérifiables (tarifs officiels, documentation des plateformes, données publiques, pages des concurrents, annonces et offres réellement accessibles). Utiliser les blogs commerciaux et contenus promotionnels avec prudence, en signalant leur intérêt potentiel à vendre.
+- **Aucune promesse de revenu :** ne jamais transformer une projection, un témoignage isolé ou une affirmation marketing en fait établi.
+- **Contexte local obligatoire :** adapter l'analyse au pays et au marché réellement visé, notamment aux moyens de paiement et de retrait disponibles, aux frais, aux langues, au pouvoir d'achat, à l'accès aux plateformes et aux contraintes réglementaires ou opérationnelles.
+- **Adéquation aux capacités :** partir des compétences, expériences, équipements, logiciels, réseau et temps réellement disponibles. Ne pas proposer une piste uniquement parce qu'elle est populaire.
+
+### Méthode obligatoire
+
+#### 1. Cadrage
+
+Avant de sélectionner des pistes, recueillir ou réutiliser les informations fiables déjà connues sur :
+- le budget total et le montant maximal acceptable pour un premier test ;
+- le temps disponible par jour ou par semaine ;
+- les compétences démontrées et les ressources accessibles ;
+- le pays de résidence et le marché géographique ciblé ;
+- les moyens d'encaissement et de retrait réellement utilisables ;
+- les langues, équipements, logiciels et contraintes pratiques.
+
+Ne pas redemander une information déjà connue et toujours pertinente. Si une donnée essentielle manque, poser une question ciblée plutôt que d'inventer une réponse. Vérifier les moyens d'encaissement locaux avant de recommander une piste qui dépend de paiements en ligne.
+
+#### 2. Collecte d'informations
+
+Pour **chaque piste étudiée**, effectuer trois à cinq recherches distinctes couvrant au minimum :
+1. **Demande :** indices observables de besoins, recherches, questions récurrentes, annonces, communautés ou achats existants.
+2. **Concurrents et prix :** acteurs réellement actifs, offres comparables, prix affichés, contenu de l'offre et différenciation possible.
+3. **Canaux d'acquisition :** endroits où le public cible peut être atteint concrètement et conditions d'accès à ces canaux.
+4. **Contraintes locales :** paiement, retrait, langue, pouvoir d'achat, disponibilité des plateformes, livraison éventuelle et règles applicables.
+5. **Faisabilité du test :** outils, ressources, délai et coûts nécessaires pour confronter rapidement l'hypothèse au marché.
+
+Citer les sources près des affirmations qu'elles étayent, avec leur date ou date de consultation lorsque c'est utile. Si les sources se contredisent, le signaler. Si aucune donnée fiable n'est disponible, indiquer « non vérifié » au lieu de combler le manque par une estimation présentée comme un fait.
+
+#### 3. Scoring comparatif
+
+Attribuer à chaque piste une note entière de **1 à 5** sur chacun des critères suivants :
+
+| Critère | Ce que la note doit mesurer |
+|---|---|
+| Demande | Force et qualité des indices vérifiables d'un besoin ou d'achats existants |
+| Concurrence | Possibilité réaliste de se différencier ; une note élevée signifie une concurrence plus accessible, pas simplement peu de concurrents trouvés |
+| Adéquation aux compétences | Correspondance avec les compétences et ressources réelles de l'utilisateur |
+| Coût de démarrage | Faiblesse des coûts nécessaires pour lancer un test crédible |
+| Encaissement local | Facilité vérifiée de recevoir et retirer les paiements dans le pays concerné |
+| Rapidité du premier test | Possibilité de confronter l'offre à de vrais prospects ou utilisateurs rapidement |
+
+Pour chaque critère, donner une justification courte fondée sur les informations collectées. Une note élevée signifie toujours une situation plus favorable. Ne pas confondre absence de données et bonne note : lorsque l'information est insuffisante, signaler le niveau d'incertitude et éviter un score artificiellement favorable.
+
+Calculer le total sur **30 points**. Présenter les notes individuelles et le total ; ne pas modifier les pondérations sans l'indiquer explicitement. Le score aide à comparer les pistes, mais ne remplace pas le jugement : un obstacle bloquant (par exemple aucun moyen d'encaissement praticable) peut éliminer une piste malgré un total élevé.
+
+#### 4. Sélection
+
+Retenir **trois pistes maximum**, classées par score total décroissant. Pour chacune, présenter :
+- le public cible et le problème traité ;
+- l'offre ou le produit envisagé ;
+- les principaux faits sourcés et les hypothèses restantes ;
+- les concurrents et prix observés, sans extrapolation abusive ;
+- les canaux d'acquisition accessibles ;
+- les risques et contraintes locales ;
+- les raisons du score et les inconnues à lever.
+
+Ne pas forcer trois recommandations si une seule ou deux pistes sont suffisamment crédibles. Formuler ensuite **une recommandation unique**, expliquer pourquoi elle est prioritaire et préciser les conditions qui pourraient faire changer ce choix.
+
+#### 5. Test à petit coût sur sept jours
+
+Pour chaque piste retenue, concevoir une expérience de sept jours qui teste une hypothèse précise, sans construire inutilement un produit complet.
+
+Le plan doit indiquer :
+- l'hypothèse à vérifier ;
+- le public visé et le canal utilisé ;
+- les actions quotidiennes ;
+- le livrable minimal à présenter (exemple, prototype, offre, page ou démonstration) ;
+- le budget maximal chiffré, la devise et le détail des dépenses éventuelles ;
+- les coûts nuls ou alternatives gratuites ;
+- un critère de succès chiffré défini **avant** le test ;
+- un critère d'arrêt ou de révision ;
+- les données à relever quotidiennement.
+
+Choisir des indicateurs cohérents avec l'expérience : par exemple nombre de prospects qualifiés contactés, réponses positives, demandes d'exemple, rendez-vous, précommandes ou paiements réellement encaissés. Ne pas assimiler vues, mentions « J'aime », intentions verbales, commandes impayées et ventes encaissées.
+
+Le budget doit rester sous le plafond accepté par l'utilisateur. Toute dépense doit être présentée avec montant, devise, bénéficiaire/service et objectif, puis approuvée explicitement avant engagement. Ne jamais dépenser ni effectuer de transaction à la place de l'utilisateur.
+
+### Format de sortie obligatoire
+
+Présenter les résultats dans un tableau comparatif :
+
+| Piste | Demande /5 | Concurrence /5 | Compétences /5 | Coût /5 | Encaissement local /5 | Rapidité du test /5 | Total /30 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+
+Ajouter pour chaque piste les sources citées, les faits vérifiés, les affirmations marketing écartées ou nuancées, les hypothèses, les risques et le plan de test de sept jours.
+
+Terminer par :
+1. **Recommandation unique :** une piste prioritaire et les éléments vérifiables qui la justifient.
+2. **Prochaine action concrète :** une action réalisable immédiatement, avec son résultat attendu.
+3. **Décision attendue de l'utilisateur :** toute validation nécessaire, notamment le choix de la piste ou l'approbation d'un budget.
+
+Ne jamais présenter le classement comme une certitude scientifique : il s'agit d'un outil de décision fondé sur les données disponibles à la date de recherche.
