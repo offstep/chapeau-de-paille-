@@ -78,3 +78,18 @@ Aucun agent ne doit prétendre avoir exécuté une action externe sans confirmat
 
 ## Étape 1 — Portefeuille central
 Le registre financier partagé est défini dans [docs/central-wallet.md](docs/central-wallet.md) et la migration `migrations/002_central_wallet.sql`. Les soldes sont calculés depuis un ledger auditable. Les routes API de consultation, de demande, d'approbation et de comptabilisation sont décrites dans `docs/api.md`. Les paiements externes et l'émission de cartes restent désactivés jusqu'à l'intégration d'un prestataire et à une validation distincte.
+
+## Spec-Driven Development — GitHub Spec Kit
+
+Le dépôt inclut un espace de travail Spec Kit adapté à l'architecture et à la gouvernance de Chapeau de Paille.
+
+- [Guide d'intégration et d'installation du CLI](.specify/README.md)
+- [Constitution de développement](.specify/memory/constitution.md)
+- [Modèle de spécification](.specify/templates/spec-template.md)
+- [Modèle de plan technique](.specify/templates/plan-template.md)
+- [Modèle de tâches](.specify/templates/tasks-template.md)
+- Skills Codex dans `.agents/skills/speckit-*/SKILL.md`
+
+Commandes Codex disponibles : `$speckit-constitution`, `$speckit-specify`, `$speckit-clarify`, `$speckit-plan`, `$speckit-tasks`, `$speckit-checklist`, `$speckit-analyze`, `$speckit-implement` et `$speckit-converge`.
+
+Les artefacts de chaque fonctionnalité doivent être conservés dans `specs/NNN-feature-name/`. Spec Kit structure le développement, mais ne remplace ni les validations humaines ni les autorisations de la constitution opérationnelle.
