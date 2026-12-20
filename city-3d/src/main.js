@@ -1,6 +1,7 @@
 import './style.css';
 import './diagnostic.js';
 import { neonAuth, API_BASE } from './auth.js';
+import { renderAiAdminDashboard } from './ai-admin.js';
 
 import * as THREE from 'three';
 
@@ -323,13 +324,26 @@ const dashboardTitle = document.querySelector('#dashboard-title');
 const dashboardSubtitle = document.querySelector('#dashboard-subtitle');
 const dashboardKpis = document.querySelector('#dashboard-kpis');
 const dashboardContent = document.querySelector('#dashboard-content');
+const dashboardNote = document.querySelector('#dashboard-note');
 const dashboardCopy = {
  budget:{title:'Budget central',subtitle:'Trésorerie, enveloppes et dépenses autorisées.',kpis:[['Budget total','—','En attente des données'],['Disponible','—','Solde consolidé'],['Engagé','—','Dépenses approuvées'],['Dépensé','—','Transactions exécutées']],heading:'Répartition budgétaire',body:'Les budgets seront ventilés par institution, mission et devise. Chaque sortie sera reliée à une demande, une validation et une transaction traçable.',items:[['Trésorerie centrale','Soldes EUR · USD · XOF'],['Demandes de financement','Soumises, approuvées ou rejetées'],['Dépenses des équipes','Montants et justificatifs']]},
  ai:{title:'Coût de l’intelligence artificielle',subtitle:'Mesure de la consommation IA par agent, modèle et mission.',kpis:[['Coût aujourd’hui','—','Consommation du jour'],['Coût ce mois','—','Cumul mensuel'],['Tokens utilisés','—','Entrées + sorties'],['Coût par mission','—','Moyenne calculée']],heading:'Contrôle de la consommation',body:'Chaque appel IA devra enregistrer le modèle, les tokens entrants et sortants, le coût estimé, l’agent et la mission. Des plafonds et alertes pourront ensuite limiter les dépenses.',items:[['Par agent','Identifier les agents les plus coûteux'],['Par modèle','Comparer les modèles utilisés'],['Par mission','Mesurer le coût réel de chaque opération']]},
  profits:{title:'Revenus & profits générés',subtitle:'Vision des revenus encaissés et de la rentabilité réelle.',kpis:[['Revenus générés','—','Sommes effectivement encaissées'],['Dépenses','—','Coûts opérationnels + IA'],['Bénéfice net','—','Revenus moins dépenses'],['Marge nette','—','Calculée sur les revenus']],heading:'Performance économique',body:'Les revenus seront comptabilisés uniquement lorsqu’ils sont confirmés. Le bénéfice net déduira les coûts opérationnels, les coûts IA et les autres charges enregistrées.',items:[['Sources de revenus','Clients, produits et missions'],['Coûts opérationnels','Personnel, outils et services'],['Rentabilité par mission','Revenu, coût total et marge']]}
 };
 function renderDashboard(tab='budget'){
+ if(tab==='ai-admin'){
+  if(currentIdentity?.role!=='president'){dashboardContent.replaceChildren();dashboardContent.textContent='Accès réservé au Président.';return;}
+  dashboardTitle.textContent='Gouvernance des dépenses IA';
+  dashboardSubtitle.textContent='Contrôle présidentiel des plafonds, des modèles et des identités d’agents.';
+  dashboardKpis.replaceChildren();
+  if(dashboardNote) dashboardNote.textContent='CONFIGURATION EN DIRECT · Les modifications sont journalisées et appliquées par le serveur.';
+  renderAiAdminDashboard({apiRequest,identity:currentIdentity,container:dashboardContent,kpis:dashboardKpis});
+  document.querySelectorAll('.dashboard-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.top-action').forEach(b=>b.classList.toggle('active',b.dataset.panel===tab));
+  return;
+ }
  const d=dashboardCopy[tab]; if(!d)return;
+ if(dashboardNote) dashboardNote.textContent='MODE APERÇU — les chiffres resteront vides tant que les données réelles ne seront pas connectées.';
  dashboardTitle.textContent=d.title; dashboardSubtitle.textContent=d.subtitle;
  dashboardKpis.innerHTML=d.kpis.map(([label,value,detail])=>'<article class="kpi-card"><span>'+label+'</span><strong>'+value+'</strong><small>'+detail+'</small></article>').join('');
  dashboardContent.innerHTML='<section class="dashboard-panel"><div class="eyebrow">ANALYSE</div><h3>'+d.heading+'</h3><p>'+d.body+'</p><div class="dashboard-list">'+d.items.map(([name,detail],i)=>'<div class="dashboard-row"><span class="dashboard-index">0'+(i+1)+'</span><div><strong>'+name+'</strong><small>'+detail+'</small></div><span class="pending-tag">À CONNECTER</span></div>').join('')+'</div></section><section class="dashboard-panel dashboard-chart"><div class="eyebrow">ÉVOLUTION</div><h3>Historique des données</h3><div class="empty-chart"><div class="chart-grid"></div><span>Les premières données apparaîtront ici</span></div></section>';
@@ -355,6 +369,8 @@ const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
 let authMode = 'signin';
 const accountButton = document.querySelector('#account-button');
+const aiAdminButton = document.querySelector('.ai-admin-nav');
+const aiAdminTab = document.querySelector('.ai-admin-tab');
 const accountOverlay = document.querySelector('#account-overlay');
 const accountList = document.querySelector('#account-list');
 let accessToken = null;
@@ -399,6 +415,8 @@ async function completeLogin() {
   authGate.hidden = true;
   accountButton.hidden = false;
   accountButton.textContent = (currentIdentity.role === 'admin' ? 'ADMIN' : 'PRÉSIDENCE')+' · '+(currentIdentity.email || 'COMPTE');
+  aiAdminButton.hidden = currentIdentity.role !== 'president';
+  aiAdminTab.hidden = currentIdentity.role !== 'president';
   showToast('Connexion sécurisée établie.');
   return true;
 }
@@ -535,7 +553,7 @@ accountButton.addEventListener('click',async()=>{
 });
 document.querySelector('#account-close').addEventListener('click',()=>{accountOverlay.classList.remove('visible');accountOverlay.setAttribute('aria-hidden','true');});
 document.querySelector('#sign-out').addEventListener('click',async()=>{
-  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
+  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;aiAdminButton.hidden=true;aiAdminTab.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
 });
 (async()=>{
   try { await getSessionToken(); if(accessToken) await completeLogin(); }
