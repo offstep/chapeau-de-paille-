@@ -171,7 +171,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { global: rows[0] });
       }
 
-      const agentBudgetMatch = url.pathname.match(/^\\/api\\/ai\\/budgets\\/agents\\/([0-9a-f-]{36})$/i);
+      const agentBudgetMatch = url.pathname.match(/^\/api\/ai\/budgets\/agents\/([0-9a-f-]{36})$/i);
       if (request.method === "PUT" && agentBudgetMatch) {
         if (actor.role !== ROLE.PRESIDENT) throw Object.assign(new Error("Seul le Président peut modifier les budgets des agents."), { statusCode: 403 });
         const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
