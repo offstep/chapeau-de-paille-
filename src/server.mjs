@@ -133,7 +133,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         requirePermission(actor, ACTION.MANAGE_USERS);
         if (roleAssignmentId === actor.actorId) throw Object.assign(new Error("Le Président ne peut pas modifier son propre rôle ici."), { statusCode: 403 });
         const body = await readJsonBody(request);
-        if (!Object.values(ROLE).includes(body.role) || body.role === ROLE.PRESIDENT) throw Object.assign(new Error("Rôle invalide ou réservé au compte Président initial."), { statusCode: 400 });
+        if (!Object.values(ROLE).includes(body.role) || body.role === ROLE.PRESIDENT || body.role === ROLE.ADMIN) throw Object.assign(new Error("Rôle invalide ou réservé à une attribution technique contrôlée."), { statusCode: 400 });
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
         const target = await sql.unsafe('SELECT id, email FROM neon_auth."user" WHERE id=$1 LIMIT 1', [roleAssignmentId]);
         if (!target[0]) throw Object.assign(new Error("Compte Neon Auth introuvable."), { statusCode: 404 });
