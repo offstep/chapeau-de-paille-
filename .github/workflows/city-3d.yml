@@ -20,5 +20,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
-      - run: npm run build
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          npm install 2>&1 | tee install.log
+      - name: Build frontend
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build-diagnostics
+          path: city-3d/*.log
+          if-no-files-found: warn
+          retention-days: 7
