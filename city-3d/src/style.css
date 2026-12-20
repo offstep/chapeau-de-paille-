@@ -245,3 +245,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Public registration mode */
+#auth-name[hidden],#auth-name-label[hidden],#auth-mode-toggle[hidden],#forgot-password[hidden]{display:none!important}
+.auth-card form input[hidden]{display:none!important}
+.auth-card form label[hidden]{display:none!important}
+#auth-mode-toggle{display:block;margin-top:17px;color:#e7bd75;font-weight:700}
+#forgot-password{display:block;margin-top:12px;color:#aab8b7}
+.auth-card form input{width:100%}
+@media(max-width:600px){.auth-card{max-height:92vh;overflow:auto}.auth-card form{gap:8px}}
