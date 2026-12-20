@@ -51,3 +51,29 @@ The quota check and reservation are ordinary database/code operations and consum
 - Pricing must be maintained server-side and versioned. This first version supports configured text/model rates; multimodal pricing and provider-specific extra charges need separate handling.
 - The migration must be applied to the intended Neon environment before the endpoint can work. A validation branch is used for migration testing; production/main is not changed by this work.
 - Do not expose API keys, database credentials, or bearer tokens in logs, agent prompts, or tool responses.
+
+## Initial budget configuration (presidential/admin operation)
+
+The migration creates budgets disabled by default. After a real agent row exists, the President or trusted administrator can configure the global cap and that agent's monthly cap. Example only — replace the UUID, model, and amounts with approved values:
+
+```sql
+INSERT INTO public.ai_usage_global_budget
+  (singleton, monthly_limit_micro_usd, enabled)
+VALUES (true, 5000000, true) -- $5 monthly internal cap
+ON CONFLICT (singleton) DO UPDATE
+SET monthly_limit_micro_usd = EXCLUDED.monthly_limit_micro_usd,
+    enabled = EXCLUDED.enabled,
+    updated_at = now();
+
+INSERT INTO public.ai_usage_agent_budgets
+  (agent_id, monthly_limit_micro_usd, allowed_models, enabled)
+VALUES
+  ('<agent-uuid>', 1000000, ARRAY['<approved-model-id>'], true)
+ON CONFLICT (agent_id) DO UPDATE
+SET monthly_limit_micro_usd = EXCLUDED.monthly_limit_micro_usd,
+    allowed_models = EXCLUDED.allowed_models,
+    enabled = EXCLUDED.enabled,
+    updated_at = now();
+```
+
+The agent quota must not exceed the global cap. A global cap is an application-side ceiling, not a payment method or OpenAI prepaid credit. OpenAI still bills the central API account separately.
