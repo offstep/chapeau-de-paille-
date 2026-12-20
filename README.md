@@ -25,7 +25,10 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 - [Registre des décisions techniques](docs/decision-log.md)
 - [Architecture de la base Neon](docs/database.md)
 - [Moteur du Premier ministre](docs/prime-minister-engine.md)
-- [Politique d'import des compétences externes](docs/skills-import-policy.md)\n- [Feuille de route des intégrations MCP](docs/mcp-integrations-roadmap.md)
+- [Politique d'import des compétences externes](docs/skills-import-policy.md)
+- [Feuille de route des intégrations MCP](docs/mcp-integrations-roadmap.md)
+- [Gouverneur de consommation IA OpenAI](docs/ai-usage-governor.md)
+- [Passerelle OpenAI et quotas](docs/openai-usage-gateway.md)
 - [Fiche de conception de l'agent Commerce](agents/commerce/AGENT.md)
 
 ## Noyau logiciel
@@ -49,7 +52,7 @@ Le premier moteur du Premier ministre évalue les opportunités sur 8 critères 
 
 Les briefings sont construits à partir des données Neon : opportunités, missions, incidents et mouvements financiers. Ils sont archivés dans la table `reports`.
 
-Ce noyau ne contient pas encore de modèle LLM, de compte utilisateur, d'API publique ou d'exécution autonome d'actions externes.
+Une première passerelle serveur OpenAI Responses est en cours d'intégration : les agents authentifiés peuvent appeler le compte central sous réserve de quotas Neon globaux et individuels. Elle n'est pas activée en production tant que la migration et les secrets serveur ne sont pas configurés.
 
 ## Persistance
 
