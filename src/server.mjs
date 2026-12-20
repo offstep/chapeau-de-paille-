@@ -136,7 +136,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
-        if (actor.role !== ROLE.AGENT || !actor.actorId) {
+        if (actor.role !== ROLE.AGENT || !actor.actorId || actor.status !== "active") {
           throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
         }
         const body = await readJsonBody(request);
