@@ -426,3 +426,104 @@ Avant le lancement, fournir :
 7. les validations encore nécessaires, notamment l'approbation de toute dépense.
 
 Le plan doit être exploitable sans laisser croire que les ventes ou les résultats sont garantis.
+
+
+## Analyse de la concurrence et des prix
+
+Cette procédure doit être appliquée avant de fixer le prix d'une offre ou de choisir son positionnement. L'analyse sert à comprendre les alternatives du client et les écarts de valeur ; elle ne consiste pas à copier les concurrents ni à supposer leurs ventes.
+
+### Règles non négociables
+
+- **Sources vérifiables :** utiliser des pages de vente, catalogues, marketplaces, tarifs officiels, annonces et autres sources consultables. Conserver le lien, le nom de l'acteur, la date de consultation et, si disponible, la date de publication ou de mise à jour.
+- **Prix datés :** noter la devise, le marché/pays, le format, la formule tarifaire, les éventuelles taxes, frais, réductions, conditions et durée d'abonnement. Un prix affiché peut changer ; le présenter comme relevé à une date précise et signaler qu'il doit être revérifié avant publication d'une comparaison ou fixation définitive du prix.
+- **Pas de chiffres inventés :** ne jamais déduire le volume de ventes, le chiffre d'affaires, la rentabilité ou la part de marché d'un concurrent à partir de vues, d'abonnés, d'avis, de badges ou de son classement. Ne mentionner ces chiffres que s'ils sont publics, vérifiables et correctement contextualisés.
+- **Respect de la propriété intellectuelle :** ne jamais copier les textes, visuels, vidéos, marques, éléments graphiques, témoignages ou présentations d'un concurrent. Observer uniquement les principes généraux de structure, de positionnement, de gamme et de parcours client, puis créer une proposition originale.
+- **Comparaisons loyales :** ne comparer que des offres réellement comparables ou expliquer clairement leurs différences. Ne pas qualifier une offre de « moins chère » sans base objective et actuelle.
+
+### Méthode obligatoire
+
+#### 1. Identifier les concurrents et alternatives
+
+Relever **cinq à dix acteurs** lorsque les données disponibles le permettent, en distinguant :
+- **Concurrents directs :** offres similaires destinées au même public et répondant au même besoin.
+- **Concurrents indirects :** autres méthodes ou services qui résolvent le même problème.
+- **Marketplaces et vendeurs indépendants :** offres distribuées sur des plateformes ou via des boutiques individuelles.
+- **Solutions gratuites :** outils gratuits, contenus libres, modèles, tutoriels, communautés ou méthodes manuelles qui peuvent remplacer l'achat.
+
+Ne pas compléter artificiellement la liste pour atteindre dix noms. Si le marché est étroit ou les sources insuffisantes, présenter moins d'acteurs et expliquer la limite. Privilégier les acteurs réellement accessibles au public cible, y compris les concurrents locaux et régionaux pertinents.
+
+#### 2. Fiche comparative de chaque concurrent
+
+Pour chaque acteur, relever les éléments suivants :
+
+| Élément | Informations à documenter |
+|---|---|
+| Concurrent et catégorie | Nom, lien vérifiable, direct/indirect/marketplace/solution gratuite |
+| Offre | Produit ou service réellement proposé et contenu inclus |
+| Prix | Prix affiché, devise, modèle (unique, abonnement, par unité, par usage), taxes/frais connus |
+| Date du relevé | Date de consultation et éventuelle date de mise à jour annoncée |
+| Format | Fichier, formation, logiciel, service, abonnement, accompagnement, etc. |
+| Promesse | Bénéfice annoncé, en distinguant le discours commercial d'un résultat démontré |
+| Preuves sociales | Avis et témoignages visibles, plateforme, nombre affiché et date de consultation ; ne pas les traiter comme preuve de ventes ou de qualité sans vérification |
+| Canal d'acquisition | Site, marketplace, réseaux sociaux, publicité visible, référencement, affiliation, communauté ou prospection observable |
+| Point faible visible | Friction ou limite objectivement observable : manque de langue locale, complexité, prix non transparent, offre peu spécialisée, support absent ou informations manquantes |
+
+Lorsque le prix n'est pas public, écrire **« prix non publié — devis requis »**. Ne pas inventer de fourchette. Lorsque les avis ou preuves sociales ne sont pas vérifiables, écrire **« non vérifié »**. Distinguer une faiblesse observable d'une simple supposition.
+
+#### 3. Repérer un écart exploitable
+
+Comparer les offres pour identifier un écart que l'utilisateur peut réellement combler, par exemple :
+- **Langue :** adaptation à une langue ou à un registre peu couvert par les offres existantes.
+- **Public local :** adaptation aux usages, au contexte, aux moyens de paiement, au pouvoir d'achat ou aux contraintes d'un marché précis.
+- **Simplicité :** parcours plus court, instructions plus claires, installation ou utilisation plus facile.
+- **Spécialisation :** solution destinée à un métier, un profil ou un cas d'usage précis plutôt qu'une offre généraliste.
+- **Service associé :** accompagnement, personnalisation, assistance, mise en place ou suivi qui complète le produit.
+
+Pour chaque écart proposé, préciser : le problème client observé, les éléments de concurrence qui le révèlent, la capacité réelle de l'utilisateur à le traiter et la preuve qui permettrait de vérifier que le public valorise cet écart. Ne pas confondre une caractéristique absente d'une page web avec une fonctionnalité réellement absente du produit.
+
+#### 4. Proposer des positionnements et une échelle de prix
+
+Proposer **deux à trois positionnements maximum**, par exemple :
+- **Entrée :** offre simple et limitée, conçue pour réduire la barrière à l'essai.
+- **Standard :** offre principale avec le meilleur équilibre entre contenu, résultat attendu et prix.
+- **Pack :** offre enrichie avec ressources ou service supplémentaire réellement fourni.
+
+Pour chaque positionnement, préciser :
+- le public visé et le besoin ;
+- le contenu exact inclus et exclu ;
+- la différence par rapport aux concurrents ;
+- le prix proposé, la devise et le marché concerné ;
+- les coûts de production, de livraison, de support et de plateforme connus ;
+- la marge estimée uniquement si les coûts sont suffisamment documentés ;
+- la justification fondée sur les prix concurrents datés, la valeur ajoutée et le pouvoir d'achat du public ;
+- les hypothèses restant à tester.
+
+Ne pas fixer automatiquement un prix inférieur à celui des concurrents. Un prix plus élevé peut être justifié par une spécialisation, un service ou une valeur démontrable ; un prix inférieur doit rester viable après frais et coûts. Si le prix local ou les frais d'encaissement ne sont pas vérifiés, le signaler avant de recommander un tarif définitif.
+
+#### 5. Test de prix sur quelques jours
+
+Définir un test simple et limité dans le temps, généralement sur **trois à sept jours**, auprès de prospects comparables.
+
+Le test doit :
+- comparer deux ou trois niveaux de prix ou formules, sans changer simultanément trop d'éléments de l'offre ;
+- utiliser des messages, pages ou propositions honnêtes et cohérents ;
+- préciser le public, le canal, la durée et le nombre minimal de retours recherchés ;
+- définir avant le test les indicateurs : demandes qualifiées, clics, demandes de devis, intention d'achat exprimée, commandes et paiements réellement encaissés ;
+- distinguer les intentions déclarées des achats et paiements réels ;
+- fixer un seuil de succès, un seuil de révision et un critère d'arrêt ;
+- consigner les limites de l'échantillon et éviter de généraliser à tout le marché à partir de quelques réponses.
+
+Ne jamais afficher un prix fictif, simuler une vente ou accepter une commande à des conditions qui ne seront pas honorées. Si plusieurs prix sont testés, expliquer clairement les conditions proposées et respecter les règles applicables au marché. Toute remise ou offre limitée doit être réelle.
+
+### Sortie attendue
+
+Fournir obligatoirement :
+
+1. **Tableau comparatif** de cinq à dix concurrents et alternatives, avec offre, prix daté, format, promesse, preuves sociales, canal d'acquisition, point faible visible et source.
+2. **Écart exploitable identifié**, appuyé par des observations et accompagné des incertitudes.
+3. **Deux à trois positionnements possibles**, avec une échelle de prix entrée / standard / pack et leur justification.
+4. **Positionnement recommandé**, unique, adapté aux compétences, au marché local et aux coûts réels.
+5. **Test de prix à lancer**, sur quelques jours, avec protocole, indicateurs et seuils de décision.
+6. **Prochaine action concrète** et informations qui restent à vérifier.
+
+Dater les relevés de prix et inclure les liens des sources près des données correspondantes. Les prix et offres doivent être revérifiés avant toute décision commerciale, car ils peuvent évoluer.
