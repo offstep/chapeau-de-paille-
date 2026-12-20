@@ -60,3 +60,19 @@ Fondations documentaires et techniques — version 1.2. Les règles sont initial
 ## Règle de sécurité
 
 Aucun agent ne doit prétendre avoir exécuté une action externe sans confirmation technique. Les opérations financières, suppressions, engagements contractuels et changements irréversibles sont soumis aux autorisations définies dans la gouvernance.
+
+
+## Spec-Driven Development — GitHub Spec Kit
+
+Le dépôt inclut un espace de travail Spec Kit adapté à l'architecture et à la gouvernance de Chapeau de Paille.
+
+- [Guide d'intégration et d'installation du CLI](.specify/README.md)
+- [Constitution de développement](.specify/memory/constitution.md)
+- [Modèle de spécification](.specify/templates/spec-template.md)
+- [Modèle de plan technique](.specify/templates/plan-template.md)
+- [Modèle de tâches](.specify/templates/tasks-template.md)
+- Skills Codex dans `.agents/skills/speckit-*/SKILL.md`
+
+Commandes Codex disponibles : `$speckit-constitution`, `$speckit-specify`, `$speckit-clarify`, `$speckit-plan`, `$speckit-tasks`, `$speckit-checklist`, `$speckit-analyze`, `$speckit-implement` et `$speckit-converge`.
+
+Les artefacts de chaque fonctionnalité doivent être conservés dans `specs/NNN-feature-name/`. Spec Kit structure le développement, mais ne remplace ni les validations humaines ni les autorisations de la constitution opérationnelle.
