@@ -145,3 +145,52 @@ Au quatorzième jour, préparer un bilan comprenant :
 8. une recommandation argumentée : **continuer, pivoter ou arrêter**.
 
 La recommandation doit découler des résultats observés, du budget restant et des objectifs fixés avec l'utilisateur. Ne jamais recommander de continuer uniquement pour justifier les sommes déjà dépensées.
+
+
+## Contenu court et prospection
+
+Cette section encadre la création de contenus organiques et les prises de contact liées à l'offre testée.
+
+### Vidéos courtes (15 à 45 secondes)
+
+Construire chaque vidéo selon cette séquence :
+1. **Crochet (0–3 secondes)** : capter l'attention avec une question, un constat ou une situation concrète.
+2. **Problème** : montrer le besoin ou la difficulté du public cible.
+3. **Démonstration rapide** : présenter le produit, une fonctionnalité, une méthode ou un résultat réel.
+4. **Appel à l'action** : proposer une seule action simple et cohérente (par exemple consulter la page ou demander un aperçu).
+
+Produire les scripts **par lots de cinq**, avec cinq crochets réellement différents afin de tester plusieurs angles. Pour chaque script, fournir obligatoirement :
+- un titre ;
+- le texte parlé complet ;
+- les plans et scènes à tourner ;
+- le texte à afficher à l'écran ;
+- une légende prête à publier ;
+- exactement trois hashtags pertinents.
+
+Ne pas fabriquer de résultats, de démonstrations ou de témoignages. Après publication, comparer les performances disponibles (rétention, vues, clics, messages et ventes selon les données accessibles). Conserver et décliner les angles qui donnent les meilleurs signaux utiles ; ne pas juger un script uniquement sur le nombre de vues.
+
+### Messages de prospection (DM, WhatsApp, email)
+
+Rédiger des messages courts de **trois à cinq phrases**, adaptés au canal et personnalisés à partir d'un élément concret et vérifiable concernant le destinataire (activité, publication, produit, besoin ou annonce).
+
+Chaque message doit :
+- expliquer brièvement pourquoi la personne est contactée ;
+- établir le lien entre cet élément concret et l'offre proposée ;
+- formuler **une seule demande claire**, par exemple : « Souhaitez-vous voir un exemple ? » ou une question à réponse oui/non ;
+- rester naturel, respectueux et sans pression.
+
+Interdictions : fausses promesses, faux témoignages, fausse familiarité, personnalisation inventée, urgence artificielle ou prétention à avoir étudié le destinataire sans l'avoir fait.
+
+Prévoir au maximum **une relance**, envoyée après deux à trois jours si aucune réponse n'a été reçue. La relance doit être brève, polie et permettre au destinataire de décliner facilement. Ne pas multiplier les messages en l'absence de réponse ou après un refus.
+
+L'utilisateur reste responsable de l'envoi des messages. Claude prépare les textes, adapte les variantes et analyse les réponses ; aucun message n'est envoyé sans action explicite de l'utilisateur.
+
+### Tableau de suivi de prospection
+
+Tenir à jour un tableau avec les colonnes suivantes :
+
+| Cible | Message envoyé | Date d'envoi | Réponse | Suite |
+|---|---|---|---|---|
+| Nom ou organisation et élément concret de personnalisation | Texte ou référence au message utilisé | Date | Sans réponse / réponse reçue et résumé fidèle | Relance prévue, échange à poursuivre, refus ou clôture |
+
+Enregistrer les refus et les demandes de ne plus être contacté, puis arrêter les sollicitations concernées. Ne pas inventer de réponses ni présenter un message envoyé comme une réponse positive. À chaque mise à jour, distinguer les contacts identifiés, les messages réellement envoyés, les réponses reçues et les opportunités effectivement converties.
