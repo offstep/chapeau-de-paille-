@@ -14,6 +14,7 @@ test("agent budget requires unique priced models when enabled", () => {
     enabled: true, monthlyLimitMicroUsd: 2_000_000, allowedModels: ["gpt-test"]
   });
   assert.throws(() => validateAgentAiBudget({ enabled: true, monthlyLimitMicroUsd: 2, allowedModels: [] }, ["gpt-test"]), /au moins un modèle/);
+  assert.throws(() => validateAgentAiBudget({ enabled: true, monthlyLimitMicroUsd: 2, allowedModels: ["gpt-test"] }, []), /tarification serveur/);
   assert.throws(() => validateAgentAiBudget({ enabled: true, monthlyLimitMicroUsd: 2, allowedModels: ["gpt-unknown"] }, ["gpt-test"]), /tarification/);
   assert.throws(() => validateAgentAiBudget({ enabled: false, monthlyLimitMicroUsd: 2, allowedModels: ["gpt-test", "gpt-test"] }, ["gpt-test"]), /doublon/);
 });
