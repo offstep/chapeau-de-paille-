@@ -5,6 +5,7 @@ import { ROLE } from "../src/domain/policy.mjs";
 
 const presidentToken = "president-token-for-api-tests-0123456789";
 const agentToken = "agent-token-for-api-tests-0123456789";
+const adminToken = "admin-token-for-api-tests-0123456789";
 
 async function withServer(env, run) {
   const server = createAppServer({ env, logger: { error() {} } });
@@ -55,6 +56,18 @@ test("wallet access is denied to an agent before database access", async () => {
   await withServer(env, async baseUrl => {
     const response = await fetch(`${baseUrl}/api/wallet`, {
       headers: { authorization: `Bearer ${agentToken}` }
+    });
+    assert.equal(response.status, 403);
+  });
+});
+
+test("technical admin cannot execute wallet operations reserved for the President", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: adminToken, role: ROLE.ADMIN, actorId: "admin-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/wallet`, {
+      headers: { authorization: `Bearer ${adminToken}` }
     });
     assert.equal(response.status, 403);
   });
