@@ -73,24 +73,54 @@
       </div>
 
       <section id="auth-gate" class="auth-gate">
-        <div class="auth-card">
-          <div class="auth-mark">C</div>
-          <div class="eyebrow">ACCÈS SÉCURISÉ · NEON AUTH</div>
-          <h1 id="auth-title">Bienvenue,<br><em>à la cité.</em></h1>
-          <p id="auth-description">Connectez-vous ou créez votre compte pour accéder au siège général.</p>
-          <form id="auth-form">
-            <label id="auth-name-label" for="auth-name" hidden>Nom complet</label>
-            <input id="auth-name" type="text" autocomplete="name" maxlength="120" placeholder="Votre nom" hidden>
-            <label for="auth-email">Adresse e-mail</label>
-            <input id="auth-email" type="email" autocomplete="username" required>
-            <label for="auth-password">Mot de passe</label>
-            <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required>
-            <button class="primary-button auth-submit" type="submit">SE CONNECTER <span>↗</span></button>
-          </form>
-          <button id="auth-mode-toggle" class="text-button" type="button">Créer un compte</button>
-          <button id="forgot-password" class="text-button">J’ai oublié mon mot de passe</button>
-          <p id="auth-message" class="auth-message" role="status"></p>
-          <small class="auth-foot">Votre rôle est vérifié côté serveur. Aucun rôle administratif n'est accordé par simple inscription.</small>
+        <div class="auth-layout">
+          <aside class="auth-story">
+            <a class="auth-brand" href="/" aria-label="Chapeau de paille">
+              <span class="auth-mark">C</span>
+              <span><strong>CHAPEAU DE PAILLE</strong><small>SIÈGE GÉNÉRAL · CITÉ CENTRALE</small></span>
+            </a>
+            <div class="auth-story-content">
+              <div class="auth-kicker"><span></span> ENVIRONNEMENT SÉCURISÉ</div>
+              <h1>Une seule porte.<br><em>Un monde à bâtir.</em></h1>
+              <p>Retrouvez votre espace de commandement, vos équipes et les outils de votre organisation depuis un accès unique.</p>
+              <div class="auth-story-foot"><span class="auth-shield">✳</span><span><strong>Accès protégé</strong><small>Identité et autorisations vérifiées côté serveur.</small></span></div>
+            </div>
+            <div class="auth-story-bottom"><span>CHAPEAU DE PAILLE</span><span>PLATEFORME PRIVÉE · 2026</span></div>
+          </aside>
+          <div class="auth-panel">
+            <div class="auth-card">
+              <div class="auth-card-top"><span class="auth-mobile-mark">C</span><span class="auth-secure"><i></i> CONNEXION SÉCURISÉE</span></div>
+              <div class="eyebrow" id="auth-eyebrow">VOTRE ESPACE DE TRAVAIL</div>
+              <h2 id="auth-title">Bon retour<br><em>parmi nous.</em></h2>
+              <p id="auth-description">Connectez-vous pour retrouver votre espace et poursuivre vos activités.</p>
+              <form id="auth-form">
+                <div class="auth-field" id="auth-name-field" hidden>
+                  <label id="auth-name-label" for="auth-name">NOM COMPLET</label>
+                  <input id="auth-name" type="text" autocomplete="name" maxlength="120" placeholder="Ex. Jean Dupont">
+                </div>
+                <div class="auth-field">
+                  <label for="auth-email">ADRESSE E-MAIL</label>
+                  <input id="auth-email" type="email" autocomplete="username" placeholder="vous@exemple.com" required>
+                </div>
+                <div class="auth-field">
+                  <div class="auth-label-row"><label for="auth-password">MOT DE PASSE</label><span id="auth-password-hint">8 caractères minimum</span></div>
+                  <div class="auth-password-wrap">
+                    <input id="auth-password" type="password" autocomplete="current-password" placeholder="Saisissez votre mot de passe" minlength="8" required>
+                    <button id="toggle-password" class="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                  </div>
+                </div>
+                <button class="primary-button auth-submit" type="submit"><span id="auth-submit-label">Se connecter</span><span>↗</span></button>
+              </form>
+              <div class="auth-links">
+                <button id="forgot-password" class="text-button" type="button">Mot de passe oublié ?</button>
+                <button id="auth-mode-toggle" class="text-button auth-switch" type="button">Créer un compte</button>
+              </div>
+              <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+              <div class="auth-divider"><span></span><small>VOTRE SÉCURITÉ COMPTE</small><span></span></div>
+              <div class="auth-assurance"><span>✓</span><p>Les permissions sont attribuées séparément. La création d’un compte ne donne aucun privilège administratif.</p></div>
+            </div>
+            <div class="auth-panel-footer">En continuant, vous accédez à l’environnement privé de Chapeau de paille.</div>
+          </div>
         </div>
       </section>
       <section id="account-overlay" class="account-overlay" aria-hidden="true">
@@ -117,5 +147,6 @@
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/auth-ui.js"></script>
   </body>
 </html>
