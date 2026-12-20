@@ -30,7 +30,7 @@ Create an agent row with an actual UUID in `agents`, then map the Neon Auth user
 
 ## Budgets
 
-Both `ai_usage_global_budget` and `ai_usage_agent_budgets` are disabled by default. A trusted database administrator must configure the global monthly cap, the agent cap, and the agent's allowed model list before calls are enabled. Keep each agent's limit within the global limit.
+Both `ai_usage_global_budget` and `ai_usage_agent_budgets` are disabled by default. The President can manage them through the authenticated administration API: `GET /api/ai/budgets`, `PUT /api/ai/budgets/global`, and `PUT /api/ai/budgets/agents/:agentId`. The President also associates Neon Auth users with active agent records through `PUT /api/ai/identities`. Every change is written to `audit_events`. Budget values are integer micro-USD, and allowed models must exist in the server-side pricing configuration. No agent or technical admin can change these settings.
 
 Amounts use integer micro-USD: 1 USD = 1,000,000 micro-USD. Reservations are atomic and outstanding reservations survive month rollover until settled or released.
 
