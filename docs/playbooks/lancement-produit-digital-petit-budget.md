@@ -298,3 +298,131 @@ Terminer par :
 3. **Décision attendue de l'utilisateur :** toute validation nécessaire, notamment le choix de la piste ou l'approbation d'un budget.
 
 Ne jamais présenter le classement comme une certitude scientifique : il s'agit d'un outil de décision fondé sur les données disponibles à la date de recherche.
+
+
+## Stratégie de lancement de campagne
+
+Cette procédure s'applique après validation d'une offre et avant toute campagne de lancement. Elle organise un test mesurable, sans promettre de résultat commercial.
+
+### Principes non négociables
+
+- **Aucune promesse de résultat :** fixer des objectifs de test, des indicateurs et des seuils de décision ; ne jamais présenter un objectif comme une prévision garantie.
+- **Dépenses sous contrôle :** chaque dépense doit être présentée à l'avance avec son montant exact, sa devise, son bénéficiaire/service et son objectif. Attendre l'approbation explicite de l'utilisateur avant tout engagement.
+- **Preuves honnêtes :** aucun faux témoignage, faux avis, faux chiffre, fausse pénurie, faux compte à rebours ou sentiment d'urgence artificiel. Toute limite de durée ou de quantité annoncée doit être réelle et vérifiable.
+- **Priorité à l'organique :** ne proposer de publicité payante qu'après des ventes organiques ou des signaux organiques clairs et documentés. Présenter les données qui justifient le test et obtenir l'accord explicite de l'utilisateur.
+- **L'utilisateur garde le contrôle :** l'utilisateur réalise les paiements, publie les campagnes et encaisse les ventes. Les agents préparent, analysent et recommandent ; ils ne réalisent aucune transaction financière.
+
+### Méthode de campagne
+
+#### 1. Objectif unique et mesure
+
+Définir un seul objectif principal pour la période de campagne (par exemple, un nombre cible de ventes encaissées sur quatorze jours). Cet objectif est un seuil de test, pas une promesse.
+
+Avant le lancement, consigner :
+- l'objectif principal et sa période ;
+- la situation de départ, si elle est connue ;
+- les indicateurs suivis : visites de page, clics, taux de conversion, demandes qualifiées, ventes et paiements effectivement encaissés ;
+- le coût par vente lorsque les dépenses et ventes attribuables sont mesurables ;
+- la source et la méthode de collecte de chaque indicateur.
+
+Définir à l'avance les seuils qui conduisent à continuer, modifier ou arrêter. Ne pas calculer un taux ou un coût à partir de données manquantes ; signaler « non mesurable » si nécessaire. Distinguer commandes, ventes confirmées et paiements encaissés.
+
+#### 2. Public et message
+
+Choisir une cible principale clairement décrite et un problème prioritaire. Préparer un message qui précise :
+- à qui s'adresse l'offre ;
+- quel problème concret elle traite ;
+- quelle solution ou quel bénéfice précis elle propose, sans exagération ;
+- quelle preuve réelle permet de l'évaluer (démonstration, aperçu du produit, exemple vérifiable, résultat documenté ou témoignage autorisé).
+
+Ne pas utiliser une preuve qui ne correspond pas à l'offre ou qui n'a pas été vérifiée. Si aucune preuve client n'existe encore, privilégier une démonstration du produit ou un aperçu transparent.
+
+#### 3. Choix des canaux
+
+Sélectionner **un ou deux canaux maximum** où le public cible est déjà présent : TikTok, Instagram Reels, WhatsApp, Telegram, groupes ou autres canaux pertinents.
+
+Pour chaque canal, préciser :
+- pourquoi la cible peut y être atteinte ;
+- le format de contenu ou de prise de contact ;
+- les règles et limites du canal ;
+- l'indicateur permettant d'évaluer son efficacité.
+
+Ne pas ouvrir plusieurs canaux sans capacité réelle de les alimenter et de suivre les résultats. Respecter les règles des communautés et les préférences de contact ; éviter le spam et cesser les sollicitations après un refus.
+
+#### 4. Calendrier en trois phases
+
+Construire un calendrier daté, adapté à la durée choisie, en trois phases :
+
+**Phase 1 — Préparation, teasing et collecte gratuite**
+- présenter le problème et susciter l'intérêt sans révéler de fausses informations ;
+- publier des démonstrations ou aperçus utiles ;
+- proposer un aimant à prospects gratuit et réellement disponible (exemple, mini-guide, checklist, démonstration ou échantillon) ;
+- recueillir les demandes avec consentement et sans prétendre qu'elles constituent des ventes.
+
+**Phase 2 — Ouverture des ventes**
+- annoncer clairement l'offre, son contenu, son prix, ses conditions et le moyen de paiement ;
+- proposer, si pertinent, une offre de lancement avec une limite réelle, justifiée et explicitée (date de fin effective, quantité réellement disponible ou bonus réellement limité) ;
+- publier les contenus et messages prévus avec un appel à l'action clair ;
+- suivre séparément les commandes et les paiements encaissés.
+
+**Phase 3 — Relances, retours et preuves**
+- envoyer les relances prévues aux personnes ayant manifesté un intérêt, sans insistance et dans le respect de leur consentement ;
+- demander un retour réel aux clients ;
+- publier uniquement les retours et preuves dont l'utilisation est autorisée ;
+- répondre aux objections avec des informations vérifiables ;
+- arrêter les relances après un refus ou une demande de ne plus être contacté.
+
+#### 5. Budget et règles d'arrêt
+
+- Conserver **au moins 50 % du budget total en réserve** pendant la campagne.
+- Commencer par des actions gratuites ou peu coûteuses.
+- Si un test publicitaire devient justifié par des ventes ou des signaux organiques clairs, le découper en petites tranches plafonnées.
+- Avant chaque tranche, indiquer le montant, la devise, le canal, la durée, le ciblage, l'objectif et le critère d'arrêt. Obtenir l'accord explicite de l'utilisateur.
+- Définir avant le lancement un seuil d'arrêt mesurable : par exemple une durée de trois jours sans résultat utile ou un nombre de clics atteint sans conversion. Adapter le seuil au volume attendu et à la nature de l'offre ; ne pas choisir le seuil après avoir vu les résultats.
+- Arrêter la tranche lorsque le seuil convenu est atteint sans résultat utile. Ne pas réinjecter automatiquement le budget et ne pas augmenter les dépenses pour compenser une campagne faible.
+- Une vente isolée ou un signal d'intérêt ne prouve pas une rentabilité durable. Ne recommander une augmentation qu'avec des données suffisantes et une nouvelle approbation explicite.
+
+#### 6. Production des contenus
+
+Préparer les contenus en lots, avec plusieurs accroches réellement différentes pour tester des angles distincts. Pour chaque vidéo ou publication, fournir les éléments adaptés au format : titre, script ou texte complet, plans à tourner si nécessaire, texte à l'écran, légende et appel à l'action.
+
+Préparer également :
+- les messages d'annonce de lancement ;
+- les messages de réponse aux questions fréquentes ;
+- les messages de relance, avec au maximum une relance respectueuse lorsque cela est approprié ;
+- les textes de présentation de l'aimant à prospects gratuit ;
+- les variantes de message pour les canaux retenus.
+
+Les contenus doivent rester cohérents avec l'offre réelle et les preuves disponibles. Ne pas inventer de témoignages, de résultats, de rareté ou d'avis.
+
+#### 7. Analyse et décisions
+
+Effectuer un bilan quotidien court comprenant :
+- dépenses réelles du jour et cumul ;
+- contenus publiés et canaux utilisés ;
+- visites, clics et demandes reçues ;
+- commandes, ventes confirmées et paiements encaissés ;
+- problèmes ou retours observés ;
+- comparaison avec les seuils définis avant le test.
+
+À la fin de la campagne, préparer un bilan complet : résultats par canal, conversion lorsque mesurable, coût par vente lorsque calculable, dépenses, sommes encaissées, limites des données et enseignements.
+
+Prendre une décision explicite parmi :
+- **Continuer** : les seuils de succès prédéfinis sont atteints et les données justifient un nouveau test ;
+- **Changer d'angle** : il existe des signaux d'intérêt, mais le message, le public ou le parcours de conversion doit être ajusté ;
+- **Arrêter** : les seuils d'arrêt sont atteints, les contraintes sont bloquantes ou les résultats ne justifient pas de poursuivre.
+
+Ne pas poursuivre uniquement pour récupérer les dépenses déjà engagées.
+
+### Livrables obligatoires
+
+Avant le lancement, fournir :
+1. un calendrier **jour par jour**, avec phase, canal, contenu et action attendue ;
+2. les textes, scripts, légendes, appels à l'action et messages de relance prêts à copier ;
+3. le budget par poste, avec les coûts gratuits et payants séparés ;
+4. les seuils de succès, de révision et d'arrêt définis avant le test ;
+5. les indicateurs et la méthode de suivi ;
+6. la liste des actions que l'utilisateur doit effectuer lui-même ;
+7. les validations encore nécessaires, notamment l'approbation de toute dépense.
+
+Le plan doit être exploitable sans laisser croire que les ventes ou les résultats sont garantis.
