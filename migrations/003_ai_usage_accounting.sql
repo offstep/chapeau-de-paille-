@@ -54,7 +54,7 @@ BEGIN
   IF NOT (p_model = ANY(a.allowed_models)) THEN RAISE EXCEPTION 'Model is not allowed for this agent'; END IF;
 
   IF g.period_start <> current_period THEN
-    UPDATE ai_usage_global_budget SET monthly_spent_micro_usd=0, monthly_reserved_micro_usd=0, period_start=current_period, updated_at=now() WHERE singleton=true;
+    UPDATE ai_usage_global_budget SET monthly_spent_micro_usd=0, period_start=current_period, updated_at=now() WHERE singleton=true;
     g.monthly_spent_micro_usd := 0; g.monthly_reserved_micro_usd := 0;
   END IF;
   IF a.period_start <> current_period THEN
@@ -90,9 +90,9 @@ BEGIN
   total_cost := p_input_cost_micro_usd + p_output_cost_micro_usd;
   request_ref := COALESCE(NULLIF(p_provider_request_id,''), r.id::text);
   UPDATE ai_usage_global_budget SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
-    monthly_spent_micro_usd=monthly_spent_micro_usd+total_cost, updated_at=now() WHERE singleton=true;
+    monthly_spent_micro_usd=monthly_spent_micro_usd+total_cost, enabled=(monthly_spent_micro_usd+total_cost<=monthly_limit_micro_usd), updated_at=now() WHERE singleton=true;
   UPDATE ai_usage_agent_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
-    monthly_spent_micro_usd=monthly_spent_micro_usd+total_cost, updated_at=now() WHERE agent_id=r.agent_id;
+    monthly_spent_micro_usd=monthly_spent_micro_usd+total_cost, enabled=(monthly_spent_micro_usd+total_cost<=monthly_limit_micro_usd), updated_at=now() WHERE agent_id=r.agent_id;
   INSERT INTO ai_usage_events(provider,model,agent_id,mission_id,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata)
     VALUES('openai',r.model,r.agent_id::text,r.mission_id::text,p_input_tokens,p_output_tokens,total_cost::numeric/1000000,'USD',
       request_ref,jsonb_build_object('reservation_id',r.id,'cost_unit','micro_usd'));
