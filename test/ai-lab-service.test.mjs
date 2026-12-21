@@ -26,12 +26,17 @@ test("keeps missing evaluation scores unknown and rejects false full autonomy",(
 
 test("agent decision proposals are bound to the authenticated agent identity",()=>{
   const proposal=validateDecisionProposal({
-    provider:"xai",model:"grok-test",title:"Choix opérationnel",rationale:"Décision justifiée par les données disponibles.",decisionType:"operational",riskLevel:"high",proposedByAgentId:agentId
+    provider:"xai",model:"grok-test",title:"Choix opérationnel",rationale:"Décision justifiée par les données disponibles.",decisionType:"operational",riskLevel:"high",evidence:["audit:decision-1"],proposedByAgentId:agentId
   },{role:"agent",status:"active",identityType:"service",actorId:agentId});
   assert.equal(proposal.proposedByAgentId,agentId);
   assert.throws(()=>validateDecisionProposal({
     provider:"xai",model:"grok-test",title:"Choix",rationale:"Une justification suffisamment longue.",decisionType:"operational",proposedByAgentId:missionId
   },{role:"agent",status:"active",identityType:"service",actorId:agentId}),/au nom d'un autre agent/);
+});
+
+test("high-risk decisions require evidence and presidential approval",()=>{
+  assert.throws(()=>validateDecisionProposal({provider:"openai",model:"gpt-test",title:"Decision à risque",rationale:"Justification suffisamment détaillée.",decisionType:"financial",riskLevel:"critical"}, {role:"agent",status:"active",identityType:"service",actorId:agentId}),/exige au moins une preuve/);
+  assert.throws(()=>validateDecisionProposal({provider:"openai",model:"gpt-test",title:"Decision à risque",rationale:"Justification suffisamment détaillée.",decisionType:"financial",riskLevel:"high",evidence:["audit:decision-1"],approvalRequired:false}, {role:"president",status:"active",actorId:"president-1"}),/approbation présidentielle/);
 });
 
 test("reserved decisions cannot be marked executed before presidential approval",()=>{
