@@ -2,9 +2,9 @@ name: Chapeau de Paille CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'install-*']
   pull_request:
-    branches: [main]
+    branches: [main, 'install-github-spec-kit']
 
 permissions:
   contents: read
@@ -19,9 +19,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
       - name: Install dependencies
         run: npm install
       - name: Check syntax
         run: npm run check
       - name: Run tests
         run: npm test
+      - name: Validate UI/UX Pro Max local search
+        run: |
+          python .agents/skills/ui-ux-pro-max/scripts/search.py "dashboard mobile responsive" --domain ux
+          python .agents/skills/ui-ux-pro-max/scripts/search.py "dashboard" --stack react
+          python .agents/skills/ui-ux-pro-max/scripts/search.py "SaaS dashboard" --design-system -p "Chapeau de paille"
