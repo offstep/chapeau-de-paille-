@@ -58,7 +58,7 @@ function renderEvaluationSegments(container,rows){
   const thead=el("thead","");thead.append(head);table.append(thead);const tbody=el("tbody","");
   for(const row of rows){
     const tr=el("tr","");
-    const values=[row.provider+"/"+row.model,row.mission_category||"—",row.mission_complexity||"—",String(row.sample_size),row.avg_quality===null?"—":Number(row.avg_quality).toFixed(1)+"/100",row.avg_autonomy===null?"—":Number(row.avg_autonomy).toFixed(1)+" %",row.avg_reliability===null?"—":Number(row.avg_reliability).toFixed(1)+"/100",Number(row.avg_human_interventions||0).toFixed(1),String(row.completed)+ " / "+String(row.failed)];
+    const values=[row.provider+"/"+row.model,row.mission_category||"—",row.mission_complexity||"—",String(row.sample_size),row.avg_quality===null?"—":Number(row.avg_quality).toFixed(1)+"/100",row.avg_autonomy===null?"—":Number(row.avg_autonomy).toFixed(1)+" %",row.avg_reliability===null?"—":Number(row.avg_reliability).toFixed(1)+"/100",row.avg_human_interventions===null?"—":Number(row.avg_human_interventions).toFixed(1),String(row.completed)+ " / "+String(row.failed)];
     for(const value of values)tr.append(el("td","",value));tbody.append(tr);
   }
   table.append(tbody);
