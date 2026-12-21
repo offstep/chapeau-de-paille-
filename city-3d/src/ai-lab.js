@@ -70,7 +70,8 @@ function renderDecisionRows(container,rows,apiRequest,refresh){
   if(!rows.length){container.append(el("p","ai-admin-warning","Aucune décision importante enregistrée sur cette période."));return;}
   for(const row of rows){
     const card=el("article","ai-agent-card");
-    card.append(el("h4","",row.title),el("p","",row.proposed_provider+"/"+row.proposed_model+" · Risque "+row.risk_level),el("small","",row.id+" · "+(row.mission_id||"Sans mission")));
+    card.append(el("h4","",row.title),el("p","",row.proposed_provider+"/"+row.proposed_model+" · Risque "+row.risk_level),el("p","",row.rationale||"Justification non renseignée"),el("small","",row.id+" · "+(row.mission_id||"Sans mission")));
+    if(Array.isArray(row.evidence)&&row.evidence.length)card.append(el("p","ai-admin-warning","Preuves : "+row.evidence.join(" · ")));
     const form=el("form","ai-admin-form");
     const approval=select([["pending","En attente"],["approved","Approuvée"],["rejected","Rejetée"],["not_required","Non requise"]],row.approval_status);
     const execution=select([["proposed","Proposée"],["approved","Approuvée"],["rejected","Rejetée"],["executed","Exécutée"],["failed","Échec"],["not_executed","Non exécutée"]],row.execution_status);
