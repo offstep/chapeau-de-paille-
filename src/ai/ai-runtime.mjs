@@ -33,14 +33,31 @@ async function findRoutingPolicy(database, requestCategory) {
 async function chooseRoutedModel({ database, agentId, policy, requestCategory, env }) {
   if (policy.strategy === "fixed") return { provider:policy.primary_provider,model:policy.primary_model,policy };
   const rows = await database.unsafe(`
+    WITH evaluation_stats AS (
+      SELECT provider,model,AVG(quality_score)::numeric(6,2) AS avg_quality,
+        AVG(reliability_score)::numeric(6,2) AS avg_reliability,
+        AVG(autonomy_score)::numeric(6,2) AS avg_autonomy,COUNT(*)::int AS sample_size
+      FROM ai_model_evaluations
+      WHERE mission_category=$2 AND evaluated_at >= now()-interval '30 days'
+      GROUP BY provider,model
+    ), usage_stats AS (
+      SELECT provider,model,AVG(latency_ms)::numeric(12,2) AS avg_latency_ms,
+        CASE WHEN COUNT(*)>0 THEN
+          ROUND(COUNT(*) FILTER (WHERE status='succeeded')::numeric/COUNT(*)*100,2)
+          ELSE 0 END AS provider_reliability
+      FROM ai_provider_attempts
+      WHERE occurred_at >= now()-interval '30 days'
+      GROUP BY provider,model
+    )
     SELECT m.provider,m.model,m.input_rate_micro_usd_per_million,m.output_rate_micro_usd_per_million,
-      COALESCE(AVG(e.quality_score),0)::numeric(6,2) AS avg_quality,
-      COUNT(e.id)::int AS sample_size
+      COALESCE(e.avg_quality,0) AS avg_quality,COALESCE(e.avg_reliability,0) AS avg_reliability,
+      COALESCE(e.avg_autonomy,0) AS avg_autonomy,COALESCE(e.sample_size,0) AS sample_size,
+      COALESCE(u.avg_latency_ms,0) AS avg_latency_ms,COALESCE(u.provider_reliability,0) AS provider_reliability
     FROM ai_model_catalog m
     JOIN ai_provider_configs p ON p.provider=m.provider
     JOIN ai_usage_agent_budgets b ON b.agent_id=$1 AND b.enabled=true
-    LEFT JOIN ai_model_evaluations e ON e.provider=m.provider AND e.model=m.model
-      AND e.mission_category=$2 AND e.evaluated_at >= now()-interval '30 days'
+    LEFT JOIN evaluation_stats e ON e.provider=m.provider AND e.model=m.model
+    LEFT JOIN usage_stats u ON u.provider=m.provider AND u.model=m.model
     WHERE m.enabled=true AND m.budget_enabled=true AND p.enabled=true AND p.budget_enabled=true
       AND (m.provider || '/' || m.model = ANY(b.allowed_models)
         OR (m.provider='openai' AND m.model=ANY(b.allowed_models)))
@@ -51,14 +68,15 @@ async function chooseRoutedModel({ database, agentId, policy, requestCategory, e
         WHERE am.agent_id=$1 AND am.provider=m.provider AND am.model=m.model
           AND (am.enabled=false OR am.monthly_spent_micro_usd + am.monthly_reserved_micro_usd >= am.monthly_limit_micro_usd)
       )
-    GROUP BY m.provider,m.model,m.input_rate_micro_usd_per_million,m.output_rate_micro_usd_per_million
   `,[agentId,requestCategory]);
   const candidates = rows.filter(row => {
     try { getProviderApiKey(row.provider,env); return true; } catch { return false; }
   }).map(row => ({
     provider:row.provider,model:row.model,
     cost:Number(row.input_rate_micro_usd_per_million)+Number(row.output_rate_micro_usd_per_million),
-    quality:Number(row.avg_quality||0),samples:Number(row.sample_size||0)
+    quality:Number(row.avg_quality||0),reliability:Number(row.avg_reliability||0),
+    autonomy:Number(row.avg_autonomy||0),providerReliability:Number(row.provider_reliability||0),
+    latencyMs:Number(row.avg_latency_ms||0),samples:Number(row.sample_size||0)
   }));
   if (!candidates.length) throw Object.assign(new Error("Aucun modèle activé, autorisé et budgété ne correspond à cette mission."), { statusCode: 403 });
 
@@ -70,7 +88,12 @@ async function chooseRoutedModel({ database, agentId, policy, requestCategory, e
     if (policy.strategy === "best_quality" && evaluated.length) {
       selected = [...evaluated].sort((a,b)=>b.quality-a.quality || a.cost-b.cost)[0];
     } else if (policy.strategy === "best_value" && evaluated.length) {
-      selected = [...evaluated].sort((a,b)=>(b.quality/Math.max(1,b.cost))-(a.quality/Math.max(1,a.cost)))[0];
+      const valueScore=item=>(item.quality*0.6+item.providerReliability*0.4)/Math.max(1,item.cost/1_000_000);
+      selected = [...evaluated].sort((a,b)=>valueScore(b)-valueScore(a))[0];
+    } else if (policy.strategy === "balanced" && evaluated.length) {
+      const balancedScore=item=>item.quality*0.35+item.reliability*0.15+item.autonomy*0.10+item.providerReliability*0.25
+        -Math.min(20,item.latencyMs/1000)-Math.min(20,item.cost/1_000_000);
+      selected = [...evaluated].sort((a,b)=>balancedScore(b)-balancedScore(a))[0];
     }
   }
   if (!selected && policy.primary_provider && policy.primary_model) {
