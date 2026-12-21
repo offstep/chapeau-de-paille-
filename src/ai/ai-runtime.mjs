@@ -133,13 +133,14 @@ export async function runAiForAgent(options) {
     env = process.env, database, fetchImpl = fetch, allowFailover = true
   } = options;
   if (!database || typeof database.unsafe !== "function") throw new Error("Database client unavailable.");
-  if (requestCategory !== null && requestCategory !== undefined && (typeof requestCategory !== "string" || requestCategory.length > 120)) {
+  if (requestCategory !== null && requestCategory !== undefined && (typeof requestCategory !== "string" || requestCategory.trim().length === 0 || requestCategory.length > 120)) {
     throw Object.assign(new Error("Catégorie de requête invalide."), { statusCode: 400 });
   }
-  const route = await resolveRoute({database,agentId,provider:requestedProvider,model:requestedModel,requestCategory,env});
+  const normalizedCategory = requestCategory ? requestCategory.trim().toLowerCase() : null;
+  const route = await resolveRoute({database,agentId,provider:requestedProvider,model:requestedModel,requestCategory:normalizedCategory,env});
   const provider = route.provider;
   const model = route.model;
-  const serialized = validateRequest({ agentId, provider, model, input, maxOutputTokens, missionId, requestCategory });
+  const serialized = validateRequest({ agentId, provider, model, input, maxOutputTokens, missionId, requestCategory:normalizedCategory });
   const catalog = await database.unsafe(`
     SELECT p.enabled AS provider_enabled,m.enabled AS model_enabled,
       m.input_rate_micro_usd_per_million,m.output_rate_micro_usd_per_million,m.pricing_version
@@ -224,7 +225,7 @@ export async function runAiForAgent(options) {
   try {
     await database.unsafe(
       "SELECT public.settle_ai_usage_for_provider($1::uuid,$2::bigint,$3::bigint,$4::bigint,$5::bigint,$6::text,$7::integer,$8::text)",
-      [reservationId, result.inputTokens, result.outputTokens, inputCost, outputCost, result.id, latencyMs, requestCategory]
+      [reservationId, result.inputTokens, result.outputTokens, inputCost, outputCost, result.id, latencyMs, normalizedCategory]
     );
   } catch (error) {
     await recordAttempt(database, {
