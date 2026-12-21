@@ -13,7 +13,7 @@ import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runAiForAgent } from "./ai/ai-runtime.mjs";
 import { getProviderApiKey, validateProviderId } from "./ai/provider-registry.mjs";
 import { validateLabDateRange, validateEvaluation, validateDecisionProposal, validateDecisionOutcome, validateAttribution } from "./ai/lab-service.mjs";
-import { listAiProviderConfiguration, setAiProviderEnabled, upsertAiModel, saveAiEvaluation, createAiDecisionTrace, updateAiDecisionOutcome, saveAiAttribution, getAiLabOverview } from "./repositories/ai-lab-repository.mjs";
+import { listAiProviderConfiguration, setAiProviderEnabled, upsertAiModel, setAiAgentModelBudget, saveAiEvaluation, createAiDecisionTrace, updateAiDecisionOutcome, saveAiAttribution, getAiLabOverview } from "./repositories/ai-lab-repository.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { getDatabase } from "./infrastructure/database.mjs";
 import {
@@ -305,10 +305,12 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const provider = validateProviderId(providerConfigMatch[1]);
         const body = await readJsonBody(request);
-        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
+        if (typeof body.enabled !== "boolean" || typeof body.budgetEnabled !== "boolean") throw Object.assign(new Error("Les champs enabled et budgetEnabled doivent être booléens."), { statusCode: 400 });
+        if (!Number.isSafeInteger(body.monthlyLimitMicroUsd) || body.monthlyLimitMicroUsd < 0 || body.monthlyLimitMicroUsd > 1000000000000) throw Object.assign(new Error("Plafond fournisseur invalide en micro-USD."), { statusCode: 400 });
+        if (body.enabled && (!body.budgetEnabled || body.monthlyLimitMicroUsd < 1)) throw Object.assign(new Error("Un fournisseur activé doit disposer d'un budget positif activé."), { statusCode: 400 });
         if (body.enabled) getProviderApiKey(provider, env);
         const database = getDatabase(env);
-        const result = await setAiProviderEnabled({ database, provider, enabled: body.enabled, actorId: actor.actorId });
+        const result = await setAiProviderEnabled({ database, provider, enabled: body.enabled, budgetEnabled:body.budgetEnabled, monthlyLimitMicroUsd:body.monthlyLimitMicroUsd, actorId: actor.actorId });
         await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_provider.updated','ai_provider',$2,$3::jsonb)", [actor.actorId,provider,JSON.stringify({enabled:body.enabled})]);
         return sendJson(response, 200, { provider: result });
       }
@@ -318,20 +320,38 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const body = await readJsonBody(request);
         const provider = validateProviderId(body.provider);
         if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
-        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
+        if (typeof body.enabled !== "boolean" || typeof body.budgetEnabled !== "boolean") throw Object.assign(new Error("Les champs enabled et budgetEnabled doivent être booléens."), { statusCode: 400 });
+        if (!Number.isSafeInteger(body.monthlyLimitMicroUsd) || body.monthlyLimitMicroUsd < 0 || body.monthlyLimitMicroUsd > 1000000000000) throw Object.assign(new Error("Plafond modèle invalide en micro-USD."), { statusCode: 400 });
+        if (body.enabled && (!body.budgetEnabled || body.monthlyLimitMicroUsd < 1)) throw Object.assign(new Error("Un modèle activé doit disposer d'un budget positif activé."), { statusCode: 400 });
         for (const field of ["inputRateMicroUsdPerMillion","outputRateMicroUsdPerMillion"]) {
           if (!Number.isSafeInteger(body[field]) || body[field] < 0 || body[field] > 1000000000000) throw Object.assign(new Error("Tarification " + field + " invalide; utilisez un entier en micro-USD par million de tokens."), { statusCode: 400 });
         }
         const pricingVersion = typeof body.pricingVersion === "string" && body.pricingVersion.trim() ? body.pricingVersion.trim().slice(0,80) : "1";
         const database = getDatabase(env);
         const result = await upsertAiModel({
-          database,provider,model:body.model.trim(),enabled:body.enabled,
+          database,provider,model:body.model.trim(),enabled:body.enabled,budgetEnabled:body.budgetEnabled,monthlyLimitMicroUsd:body.monthlyLimitMicroUsd,
           inputRateMicroUsdPerMillion:body.inputRateMicroUsdPerMillion,
           outputRateMicroUsdPerMillion:body.outputRateMicroUsdPerMillion,
           pricingVersion,actorId:actor.actorId
         });
         await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_model_catalog.updated','ai_model',$2,$3::jsonb)", [actor.actorId,provider + "/" + body.model.trim(),JSON.stringify({enabled:body.enabled,pricingVersion})]);
         return sendJson(response, 200, { model: result });
+      }
+
+      if (request.method === "PUT" && url.pathname === "/api/ai/budgets/agent-models") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        const provider = validateProviderId(body.provider);
+        if (typeof body.agentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.agentId)) throw Object.assign(new Error("Identifiant d'agent invalide."), { statusCode: 400 });
+        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
+        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
+        if (!Number.isSafeInteger(body.monthlyLimitMicroUsd) || body.monthlyLimitMicroUsd < 0 || body.monthlyLimitMicroUsd > 1000000000000 || (body.enabled && body.monthlyLimitMicroUsd < 1)) throw Object.assign(new Error("Plafond individuel modèle invalide."), { statusCode: 400 });
+        const database = getDatabase(env);
+        const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1",[body.agentId]);
+        if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+        const saved = await setAiAgentModelBudget({database,agentId:body.agentId,provider,model:body.model.trim(),enabled:body.enabled,monthlyLimitMicroUsd:body.monthlyLimitMicroUsd,actorId:actor.actorId});
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_agent_model_budget.updated','agent_ai_model_budget',$2,$3::jsonb)",[actor.actorId,body.agentId,JSON.stringify({provider,model:body.model.trim(),enabled:body.enabled,monthlyLimitMicroUsd:body.monthlyLimitMicroUsd})]);
+        return sendJson(response,200,{budget:saved});
       }
 
       if (request.method === "GET" && url.pathname === "/api/ai/lab/overview") {
