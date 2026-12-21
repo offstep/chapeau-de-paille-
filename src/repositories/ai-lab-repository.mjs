@@ -131,7 +131,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
   const model = optionalFilter(filters.model);
   const agentId = optionalFilter(filters.agentId);
   const category = optionalFilter(filters.category);
-  const [usage, evaluations, decisions, attributions, trend] = await Promise.all([
+  const [usage, evaluations, decisions, decisionRows, attributions, trend] = await Promise.all([
     database.unsafe(`
       WITH calls AS (
         SELECT provider,model,COUNT(*)::int AS successful_calls,
@@ -194,6 +194,14 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       GROUP BY proposed_provider,proposed_model ORDER BY proposed_provider,proposed_model
     `, [range.from,range.to,provider,model]),
     database.unsafe(`
+      SELECT id,title,mission_id,proposed_provider,proposed_model,risk_level,approval_required,
+        approval_status,execution_status,outcome_status,outcome_summary,created_at
+      FROM ai_decision_traces
+      WHERE created_at >= $1 AND created_at < $2
+        AND ($3::text IS NULL OR proposed_provider=$3) AND ($4::text IS NULL OR proposed_model=$4)
+      ORDER BY created_at DESC LIMIT 100
+    `, [range.from,range.to,provider,model]),
+    database.unsafe(`
       WITH revenue AS (
         SELECT mission_id,currency,SUM(amount)::numeric(18,2) AS amount
         FROM revenue_entries WHERE status='received' AND received_at >= $1 AND received_at < $2
@@ -252,5 +260,5 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
     return { ...row, ...calc, allocationShare: share };
   });
 
-  return { range, filters: { provider,model,agentId,category }, usage, evaluations, decisions, financials, trend };
+  return { range, filters: { provider,model,agentId,category }, usage, evaluations, decisions, decisionRows, financials, trend };
 }
