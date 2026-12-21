@@ -66,19 +66,6 @@ function requirePermission(actor, action) {
   if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
 }
 
-function parseOpenAiPricing(env) {
-  if (typeof env.OPENAI_MODEL_PRICING_JSON !== "string" || !env.OPENAI_MODEL_PRICING_JSON) {
-    throw Object.assign(new Error("Tarification des modèles IA non configurée."), { statusCode: 503 });
-  }
-  try {
-    const pricing = JSON.parse(env.OPENAI_MODEL_PRICING_JSON);
-    if (!pricing || typeof pricing !== "object" || Array.isArray(pricing)) throw new Error("invalid");
-    return pricing;
-  } catch {
-    throw Object.assign(new Error("Configuration de tarification IA invalide."), { statusCode: 503 });
-  }
-}
-
 function validateAiUsage(body) {
   const amount = typeof body.costAmount === "number" ? String(body.costAmount) : body.costAmount;
   if (typeof body.provider !== "string" || body.provider.trim().length < 1 || body.provider.length > 100) throw Object.assign(new Error("Fournisseur IA invalide."), { statusCode: 400 });
