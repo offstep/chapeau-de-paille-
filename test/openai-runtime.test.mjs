@@ -29,8 +29,10 @@ test("reserves quota, calls OpenAI once and settles actual usage", async () => {
     return { ok: true, json: async () => ({ id: "resp_123", model: "gpt-test", output_text: "done", usage: { input_tokens: 12, output_tokens: 8 } }) };
   } });
   assert.equal(calls, 1);
+  assert.equal(result.id, "resp_123");
+  assert.equal(result.model, "gpt-test");
   assert.equal(result.text, "done");
-  assert.equal(result.usage.inputTokens, 12);
+  assert.deepEqual(result.usage, { inputTokens: 12, outputTokens: 8, costMicroUsd: 28 });
   assert.equal(db.calls.length, 2);
   assert.match(db.calls[0].query, /reserve_ai_usage/);
   assert.match(db.calls[1].query, /settle_ai_usage_reservation/);
