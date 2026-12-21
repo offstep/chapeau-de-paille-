@@ -212,9 +212,13 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
         FROM revenue_entries WHERE status='received' AND received_at >= $1 AND received_at < $2
         GROUP BY mission_id,currency
       ), expenses AS (
-        SELECT mission_id::text AS mission_id,currency,SUM(amount)::numeric(18,2) AS amount
-        FROM budget_ledger WHERE entry_type='expense' AND status='recorded' AND occurred_at >= $1 AND occurred_at < $2
-        GROUP BY mission_id,currency
+        SELECT t.mission_id::text AS mission_id,w.currency,SUM(t.amount)::numeric(18,2) AS amount
+        FROM wallet_transactions t
+        JOIN wallet_accounts w ON w.id=t.wallet_account_id
+        WHERE t.mission_id IS NOT NULL AND t.transaction_type IN ('expense','payment')
+          AND t.direction='debit' AND t.status='posted' AND t.category <> 'ai_usage'
+          AND t.occurred_at >= $1 AND t.occurred_at < $2
+        GROUP BY t.mission_id,w.currency
       ), ai_costs AS (
         SELECT mission_id,provider,model,SUM(cost_amount)::numeric(18,6) AS amount
         FROM ai_usage_events WHERE occurred_at >= $1 AND occurred_at < $2
