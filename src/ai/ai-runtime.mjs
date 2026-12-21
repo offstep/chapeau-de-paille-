@@ -90,7 +90,7 @@ export async function runAiForAgent({
       httpStatus: error?.httpStatus ?? null,
       providerErrorCode: error?.providerCode ?? "provider_error",
       latencyMs,
-      errorSummary: String(error?.message ?? "Provider error").slice(0,500)
+      errorSummary: "Provider request failed: " + String(error?.providerCode ?? "provider_error").slice(0,120)
     }).catch(() => {});
     throw error;
   }
