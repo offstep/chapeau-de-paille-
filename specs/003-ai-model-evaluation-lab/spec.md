@@ -111,6 +111,8 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 - **FR-020**: Les modèles non configurés, non tarifés ou désactivés doivent être refusés avant toute dépense.
 - **FR-021**: Le système MUST appliquer des plafonds séparés au niveau global, agent, fournisseur, modèle et, lorsqu'il est configuré, agent × modèle.
 
+- **FR-022**: Le système MUST permettre des politiques de routage par catégorie (coût, qualité, valeur, équilibré) et un failover secondaire désactivé par défaut, activable uniquement par la Présidence après erreur HTTP définitive non ambiguë.
+
 ## Security, permissions and governance
 
 - **Présidence**: seule autorité de configuration, activation des fournisseurs, budgets, politiques de routage, failover et approbation finale des attributions financières.
@@ -152,6 +154,7 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 - **SC-006**: Les revenus en attente et les attributions indirectes ne gonflent jamais le bénéfice attribué.
 - **SC-007**: Les tests vérifient l'autorisation présidentielle, l'absence d'exposition de secrets, l'idempotence et la réconciliation des erreurs.
 - **SC-008**: Aucun fournisseur n'est activé et aucune clé réelle n'est nécessaire pour réussir les tests automatisés.
+- **SC-009**: Un agent sans modèle explicite est routé uniquement par une politique de mission active; le failover n'a lieu que si cette politique l'autorise et jamais après un timeout ambigu.
 
 ## Assumptions and unresolved questions
 
@@ -160,3 +163,4 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 - Les évaluations qualité peuvent être saisies par un évaluateur autorisé; l'évaluation automatique ne constitue pas à elle seule une vérité terrain.
 - Les décisions à enregistrer sont les décisions importantes ayant une conséquence opérationnelle, financière, stratégique ou externe; les réponses conversationnelles ordinaires ne sont pas toutes des décisions.
 - Le périmètre n'inclut pas la conversion de devises.
+- Les politiques de routage restent désactivées par défaut; aucun agent ne peut modifier la politique ni autoriser le failover.
