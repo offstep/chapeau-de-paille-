@@ -131,6 +131,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
   const model = optionalFilter(filters.model);
   const agentId = optionalFilter(filters.agentId);
   const category = optionalFilter(filters.category);
+  const complexity = optionalFilter(filters.complexity);
   const [usage, evaluations, decisions, decisionRows, attributions, trend] = await Promise.all([
     database.unsafe(`
       WITH calls AS (
@@ -179,9 +180,10 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       WHERE evaluated_at >= $1 AND evaluated_at < $2
         AND ($3::text IS NULL OR provider=$3) AND ($4::text IS NULL OR model=$4)
         AND ($5::uuid IS NULL OR agent_id=$5) AND ($6::text IS NULL OR mission_category=$6)
+        AND ($7::text IS NULL OR mission_complexity=$7)
       GROUP BY provider,model,mission_category,mission_complexity
       ORDER BY provider,model,mission_category,mission_complexity
-    `, [range.from,range.to,provider,model,agentId,category]),
+    `, [range.from,range.to,provider,model,agentId,category,complexity]),
     database.unsafe(`
       SELECT proposed_provider AS provider,proposed_model AS model,
         COUNT(*)::int AS decisions,
@@ -263,5 +265,5 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
     return { ...row, ...calc, allocationShare: share };
   });
 
-  return { range, filters: { provider,model,agentId,category }, usage, evaluations, decisions, decisionRows, financials, trend };
+  return { range, filters: { provider,model,agentId,category,complexity }, usage, evaluations, decisions, decisionRows, financials, trend };
 }
