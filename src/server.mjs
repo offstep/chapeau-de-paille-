@@ -13,7 +13,7 @@ import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runAiForAgent } from "./ai/ai-runtime.mjs";
 import { getProviderApiKey, validateProviderId } from "./ai/provider-registry.mjs";
 import { validateLabDateRange, validateEvaluation, validateDecisionProposal, validateDecisionOutcome, validateAttribution } from "./ai/lab-service.mjs";
-import { listAiProviderConfiguration, setAiProviderEnabled, upsertAiModel, setAiAgentModelBudget, saveAiEvaluation, createAiDecisionTrace, updateAiDecisionOutcome, saveAiAttribution, getAiLabOverview } from "./repositories/ai-lab-repository.mjs";
+import { listAiProviderConfiguration, setAiProviderEnabled, upsertAiModel, setAiAgentModelBudget, saveAiEvaluation, createAiDecisionTrace, updateAiDecisionOutcome, saveAiAttribution, getAiLabOverview, listAiRoutingPolicies, upsertAiRoutingPolicy } from "./repositories/ai-lab-repository.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { getDatabase } from "./infrastructure/database.mjs";
 import {
@@ -340,6 +340,46 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const saved = await setAiAgentModelBudget({database,agentId:body.agentId,provider,model:body.model.trim(),enabled:body.enabled,monthlyLimitMicroUsd:body.monthlyLimitMicroUsd,actorId:actor.actorId});
         await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_agent_model_budget.updated','agent_ai_model_budget',$2,$3::jsonb)",[actor.actorId,body.agentId,JSON.stringify({provider,model:body.model.trim(),enabled:body.enabled,monthlyLimitMicroUsd:body.monthlyLimitMicroUsd})]);
         return sendJson(response,200,{budget:saved});
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/ai/routing-policies") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        return sendJson(response,200,{policies:await listAiRoutingPolicies({database:getDatabase(env)})});
+      }
+
+      if (request.method === "PUT" && url.pathname === "/api/ai/routing-policies") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (typeof body.missionCategory !== "string" || !body.missionCategory.trim() || body.missionCategory.length > 120) throw Object.assign(new Error("Catégorie de mission invalide."), { statusCode: 400 });
+        if (!["fixed","lowest_cost","best_quality","best_value"].includes(body.strategy)) throw Object.assign(new Error("Stratégie de routage invalide."), { statusCode: 400 });
+        if (typeof body.enabled !== "boolean" || typeof body.failoverEnabled !== "boolean") throw Object.assign(new Error("Les champs enabled et failoverEnabled doivent être booléens."), { statusCode: 400 });
+        if (!Number.isSafeInteger(body.minEvaluationSamples) || body.minEvaluationSamples < 1 || body.minEvaluationSamples > 10000) throw Object.assign(new Error("Seuil d'échantillons invalide."), { statusCode: 400 });
+        const primaryProvider = body.primaryProvider ? validateProviderId(body.primaryProvider) : null;
+        const primaryModel = body.primaryModel ? String(body.primaryModel).trim() : null;
+        const fallbackProvider = body.fallbackProvider ? validateProviderId(body.fallbackProvider) : null;
+        const fallbackModel = body.fallbackModel ? String(body.fallbackModel).trim() : null;
+        if (Boolean(primaryProvider) !== Boolean(primaryModel) || Boolean(fallbackProvider) !== Boolean(fallbackModel)) throw Object.assign(new Error("Fournisseur et modèle doivent être renseignés ensemble."), { statusCode: 400 });
+        if (body.strategy === "fixed" && !primaryProvider) throw Object.assign(new Error("La stratégie fixe exige un modèle principal."), { statusCode: 400 });
+        if (body.failoverEnabled && !fallbackProvider) throw Object.assign(new Error("Le failover exige un modèle de secours."), { statusCode: 400 });
+        if (primaryModel && primaryModel.length > 160 || fallbackModel && fallbackModel.length > 160) throw Object.assign(new Error("Identifiant de modèle trop long."), { statusCode: 400 });
+        const database = getDatabase(env);
+        for (const pair of [[primaryProvider,primaryModel],[fallbackProvider,fallbackModel]]) {
+          if (!pair[0]) continue;
+          const rows = await database.unsafe("SELECT p.enabled AS provider_enabled,p.budget_enabled AS provider_budget_enabled,m.enabled AS model_enabled,m.budget_enabled AS model_budget_enabled FROM ai_provider_configs p JOIN ai_model_catalog m ON m.provider=p.provider WHERE p.provider=$1 AND m.model=$2 LIMIT 1",pair);
+          const row=rows[0];
+          if (!row) throw Object.assign(new Error("Un modèle de la politique n'existe pas dans le catalogue."), { statusCode: 400 });
+          if (body.enabled && (!row.provider_enabled || !row.provider_budget_enabled || !row.model_enabled || !row.model_budget_enabled)) throw Object.assign(new Error("Une politique activée doit référencer des fournisseurs et modèles activés avec leurs budgets."), { statusCode: 400 });
+          if (body.enabled) getProviderApiKey(pair[0],env);
+        }
+        const policy = {
+          missionCategory:body.missionCategory.trim(),strategy:body.strategy,
+          primaryProvider,primaryModel,fallbackProvider,fallbackModel,
+          failoverEnabled:body.failoverEnabled,minEvaluationSamples:body.minEvaluationSamples,
+          enabled:body.enabled,updatedBy:actor.actorId
+        };
+        const saved=await upsertAiRoutingPolicy({database,policy});
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_routing_policy.updated','ai_routing_policy',$2,$3::jsonb)",[actor.actorId,policy.missionCategory,JSON.stringify({strategy:policy.strategy,enabled:policy.enabled,failoverEnabled:policy.failoverEnabled,primary:primaryProvider&&primaryProvider+'/'+primaryModel,fallback:fallbackProvider&&fallbackProvider+'/'+fallbackModel})]);
+        return sendJson(response,200,{policy:saved});
       }
 
       if (request.method === "GET" && url.pathname === "/api/ai/lab/overview") {
