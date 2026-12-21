@@ -12,7 +12,7 @@
 - [x] T005 Validate skill metadata and referenced file paths.
 - [x] T006 Run the README UX, React stack and design-system search examples with Python 3 in GitHub Actions (all passed).
 - [ ] T007 Audit data-family licenses and generated dataset snapshots.
-- [x] T008 Review size/performance impact of the vendored skill — 51 files / 3.48 MB; it is stored under `.agents/` and is not bundled into the application runtime.
+- [x] T008 Review size/performance impact of the vendored skill — 51 files / 3.49 MB; it is stored under `.agents/` and is not bundled into the application runtime.
 
 ## Phase 3 — Adoption
 - [ ] T009 Confirm skill discovery by the target agent runtime.
