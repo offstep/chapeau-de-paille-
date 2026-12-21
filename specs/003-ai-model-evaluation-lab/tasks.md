@@ -66,3 +66,14 @@
 
 - [ ] T027 Add mission-category routing policies with fixed, lowest-cost, best-quality, best-value and balanced strategies — `migrations/011_ai_mission_routing_policies.sql`, `src/ai/ai-runtime.mjs` — tests prove only enabled, allowed and budgeted models can be selected.
 - [x] T028 Add explicit presidential failover configuration; allow fallback only after definitive HTTP 429/5xx responses, never after ambiguous timeouts — `src/server.mjs`, `src/ai/ai-runtime.mjs`, `city-3d/src/ai-lab.js` — tests verify disabled policy, enabled policy and timeout safety.
+
+
+## Phase 6 — Isolated database validation
+
+- [x] T029 Apply migrations 008–011 to the isolated Neon branch `ai-usage-governor-validation`; all 45 SQL statements completed in one transaction.
+- [x] T030 Verify provider/model/routing defaults remain disabled and provider reservation, settlement and release functions exist.
+- [x] T031 Exercise the attribution trigger with a temporary mission: a 60% verified direct allocation was accepted and a second allocation taking the total above 100% was rejected; temporary fixture rows were removed.
+- [ ] T032 Exercise reservation/settlement/release across global, agent, provider, model and agent×model budgets with controlled fixtures, including month rollover and overrun reconciliation.
+- [ ] T033 Run the complete backend suite and provider/model runtime tests on the final PR head after all changes.
+
+**Validation environment:** isolated Neon branch only; no production migration or provider activation. The migration transaction and attribution test passed on 2026-12-22.
