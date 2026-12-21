@@ -160,7 +160,8 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       WITH calls AS (
         SELECT provider,model,COUNT(*)::int AS successful_calls,
           SUM(input_tokens)::bigint AS input_tokens,SUM(output_tokens)::bigint AS output_tokens,
-          SUM(cost_amount)::numeric(18,6) AS cost_usd,AVG(latency_ms)::numeric(12,2) AS avg_latency_ms
+          SUM(cost_amount)::numeric(18,6) AS cost_usd,AVG(latency_ms)::numeric(12,2) AS avg_latency_ms,
+          COUNT(*) FILTER (WHERE metadata->>'budget_overrun'='true')::int AS budget_overruns
         FROM ai_usage_events
         WHERE occurred_at >= $1 AND occurred_at < $2
           AND ($3::text IS NULL OR provider=$3) AND ($4::text IS NULL OR model=$4)
@@ -181,7 +182,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       SELECT COALESCE(c.provider,a.provider) AS provider,COALESCE(c.model,a.model) AS model,
         COALESCE(c.successful_calls,0) AS successful_calls,COALESCE(c.input_tokens,0) AS input_tokens,
         COALESCE(c.output_tokens,0) AS output_tokens,COALESCE(c.cost_usd,0)::numeric(18,6) AS cost_usd,
-        c.avg_latency_ms,COALESCE(a.attempts,c.successful_calls,0) AS attempts,
+        c.avg_latency_ms,COALESCE(c.budget_overruns,0) AS budget_overruns,COALESCE(a.attempts,c.successful_calls,0) AS attempts,
         COALESCE(a.failed,0) AS failed,COALESCE(a.reconciliation_required,0) AS reconciliation_required,
         CASE WHEN COALESCE(a.attempts,c.successful_calls,0)>0
           THEN ROUND((COALESCE(a.succeeded,c.successful_calls,0)::numeric / COALESCE(a.attempts,c.successful_calls,0))*100,2)
