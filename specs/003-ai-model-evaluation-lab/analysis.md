@@ -35,7 +35,7 @@ La spécification, le plan, les tâches, les migrations et les points d'entrée 
 
 ## Vérifications à terminer
 
-- [x] CI backend et tests après le dernier commit : syntaxe, build dashboard et 75 tests réussis.
+- [x] CI backend et tests après le dernier commit : syntaxe, build dashboard et 80 tests réussis (GitHub Actions run 50923045704).
 - [x] Build de la Cité 3D : build du dashboard réussi dans le CI backend et workflow de build 3D réussi.
 - [x] Application et vérification de structure des migrations 008–011 sur une branche Neon isolée ; test du trigger d'attribution >100 % réussi.
 - [ ] Tests complets des réservations multi-niveaux, du règlement, de la libération et du rollover mensuel sur données de test.
