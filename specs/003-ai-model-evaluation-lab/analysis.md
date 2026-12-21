@@ -1,0 +1,45 @@
+# Spec Kit — analyse de cohérence
+
+Date : 2026-12-21
+
+## Résultat
+
+La spécification, le plan, les tâches, les migrations et les points d'entrée du code décrivent la même brique : gateway multi-fournisseurs, budgets gouvernés, routage par mission, laboratoire d'évaluation, décisions et attribution financière.
+
+## Matrice de couverture
+
+| Domaine | Couverture prévue | État de l'implémentation |
+|---|---|---|
+| Fournisseurs | OpenAI, Anthropic, xAI; secrets serveur | Adaptateurs et registre serveur ajoutés; secrets réels absents |
+| Usage | Réservation, tokens, coût réel, latence, erreurs | Runtime provider-aware et journal des tentatives ajoutés |
+| Budgets | Global, agent, fournisseur, modèle, agent × modèle | Migrations et routes ajoutées; désactivés par défaut |
+| Routage | Fixe, coût, qualité, valeur, équilibré | Politiques par catégorie et sélection selon données récentes |
+| Failover | Facultatif, présidentiel, sans timeout ambigu | Garde-fous dans le runtime; désactivé par défaut |
+| Évaluation | Qualité, achèvement, fiabilité, autonomie, interventions, preuve | Service de validation, stockage et segmentation |
+| Décisions | Proposition, risque, approbation, exécution, résultat | Trace agent/Présidence et suivi présidentiel |
+| Rentabilité | Revenus confirmés, dépenses liées à la mission, coût IA réel | Calcul USD, marge, ROI, part non attribuée |
+| Devises | Pas de conversion inventée | EUR/XOF affichés séparément; bénéfice/ROI non calculables sans FX vérifié |
+| Tableau de bord | Périodes, filtres, comparaison, tendances | Interface présidentielle intégrée à la Cité 3D |
+
+## Risques et prérequis avant production
+
+1. **Migrations SQL non appliquées** : 008 à 011 doivent être testées sur une branche Neon isolée, notamment les fonctions PL/pgSQL de réservation/règlement et le trigger de plafond d'attribution. Ne pas appliquer directement à la base principale.
+2. **Secrets absents** : aucun fournisseur ne peut être activé avant configuration sécurisée de ses secrets dans l'hébergement.
+3. **Tarifs non préremplis** : la Présidence doit saisir les identifiants et tarifs exacts des modèles à partir des grilles fournisseurs à jour; aucun prix ou modèle n'est inventé.
+4. **Données économiques** : les dépenses directes doivent être créées avec missionId pour être imputées à une mission. Les anciennes transactions sans mission restent non attribuées.
+5. **Attribution** : le bénéfice est une allocation documentée du résultat d'une mission, pas une preuve que le modèle a généré seul le revenu.
+6. **Évaluations** : les scores restent inconnus tant qu'une évaluation et sa preuve ne sont pas saisies; aucun score automatique par défaut.
+7. **Compatibilité** : un ancien appel qui envoie seulement model reste routé vers OpenAI; un appel sans modèle doit fournir une catégorie disposant d'une politique active.
+8. **Déploiement** : la PR est empilée sur la branche d'identités techniques; elle ne doit être intégrée qu'après ses dépendances.
+
+## Vérifications à terminer
+
+- [ ] CI backend et tests après le dernier commit.
+- [ ] Build de la Cité 3D après le dernier changement UI.
+- [ ] Vérification SQL des migrations 008–011 sur une branche Neon isolée.
+- [ ] Tests d'intégration avec clés factices ou mock HTTP; aucun appel fournisseur facturable.
+- [ ] Revue des transitions de décision, du plafond d'attribution et de la réconciliation des réservations.
+
+## Décision
+
+La conception est suffisamment cohérente pour revue de code. Le déploiement reste bloqué jusqu'à validation des migrations, configuration des secrets et activation explicite par la Présidence.
