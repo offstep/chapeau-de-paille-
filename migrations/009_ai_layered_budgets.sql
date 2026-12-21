@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS ai_usage_agent_model_budgets (
 CREATE INDEX IF NOT EXISTS idx_ai_agent_model_budget_period
   ON ai_usage_agent_model_budgets(provider,model,period_start);
 
+-- Record whether this reservation incremented the optional agent×model ledger.
+-- A President may create that optional budget while a request is already in flight.
+ALTER TABLE ai_usage_reservations
+  ADD COLUMN IF NOT EXISTS agent_model_budget_applied boolean NOT NULL DEFAULT false;
+
 CREATE OR REPLACE FUNCTION public.reserve_ai_usage_for_provider(
   p_agent_id uuid,
   p_provider text,
@@ -109,8 +114,8 @@ BEGIN
       WHERE agent_id=p_agent_id AND provider=p_provider AND model=p_model;
   END IF;
 
-  INSERT INTO ai_usage_reservations(agent_id,mission_id,provider,model,estimated_cost_micro_usd,pricing_snapshot)
-    VALUES(p_agent_id,p_mission_id,p_provider,p_model,p_estimated_cost_micro_usd,COALESCE(p_pricing_snapshot,'{}'::jsonb))
+  INSERT INTO ai_usage_reservations(agent_id,mission_id,provider,model,estimated_cost_micro_usd,pricing_snapshot,agent_model_budget_applied)
+    VALUES(p_agent_id,p_mission_id,p_provider,p_model,p_estimated_cost_micro_usd,COALESCE(p_pricing_snapshot,'{}'::jsonb),has_agent_model_budget)
     RETURNING id INTO rid;
   RETURN rid;
 END;
@@ -151,10 +156,12 @@ BEGIN
   UPDATE ai_model_catalog SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
     monthly_spent_micro_usd=CASE WHEN period_start<>current_period THEN total_cost ELSE monthly_spent_micro_usd+total_cost END,
     period_start=current_period,updated_at=now() WHERE provider=r.provider AND model=r.model;
-  UPDATE ai_usage_agent_model_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
-    monthly_spent_micro_usd=CASE WHEN period_start<>current_period THEN total_cost ELSE monthly_spent_micro_usd+total_cost END,
-    period_start=current_period,updated_at=now()
-    WHERE agent_id=r.agent_id AND provider=r.provider AND model=r.model;
+  IF r.agent_model_budget_applied THEN
+    UPDATE ai_usage_agent_model_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,
+      monthly_spent_micro_usd=CASE WHEN period_start<>current_period THEN total_cost ELSE monthly_spent_micro_usd+total_cost END,
+      period_start=current_period,updated_at=now()
+      WHERE agent_id=r.agent_id AND provider=r.provider AND model=r.model;
+  END IF;
 
   INSERT INTO ai_usage_events(provider,model,agent_id,mission_id,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata,latency_ms,request_category,pricing_snapshot)
     VALUES(r.provider,r.model,r.agent_id::text,r.mission_id::text,p_input_tokens,p_output_tokens,
@@ -176,8 +183,10 @@ BEGIN
   UPDATE ai_usage_agent_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now() WHERE agent_id=r.agent_id;
   UPDATE ai_provider_configs SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now() WHERE provider=r.provider;
   UPDATE ai_model_catalog SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now() WHERE provider=r.provider AND model=r.model;
-  UPDATE ai_usage_agent_model_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now()
-    WHERE agent_id=r.agent_id AND provider=r.provider AND model=r.model;
+  IF r.agent_model_budget_applied THEN
+    UPDATE ai_usage_agent_model_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd-r.estimated_cost_micro_usd,updated_at=now()
+      WHERE agent_id=r.agent_id AND provider=r.provider AND model=r.model;
+  END IF;
   UPDATE ai_usage_reservations SET status='released',settled_at=now() WHERE id=p_reservation_id;
 END;
 $$;
