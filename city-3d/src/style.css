@@ -362,3 +362,29 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .ai-identity-form{display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.65fr) auto;gap:12px;align-items:end;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .ai-identity-form .ai-admin-message{grid-column:1/-1}
 @media(max-width:760px){.ai-admin-panel,.ai-agent-card{padding:15px}.ai-admin-form,.ai-agent-form,.ai-identity-form{grid-template-columns:1fr}.ai-identity-form .ai-admin-message{grid-column:auto}.ai-admin-actions{align-items:stretch}.ai-admin-button{width:100%}.ai-agent-head{gap:8px}.ai-agent-usage{gap:8px;flex-direction:column}}
+
+
+/* Presidential AI model evaluation laboratory */
+.ai-lab-mount{display:grid;gap:18px;margin-top:24px}
+.ai-lab-table{width:100%;border-collapse:collapse;min-width:760px;font-size:12px}
+.ai-lab-table th,.ai-lab-table td{padding:11px 12px;border-bottom:1px solid rgba(213,166,93,.16);text-align:left;vertical-align:top}
+.ai-lab-table th{color:#d5a65d;font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.ai-lab-table td{color:#e6e1d5}
+.ai-lab-table tbody tr:hover{background:rgba(213,166,93,.045)}
+.ai-lab-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));align-items:end;gap:12px}
+.ai-lab-results{display:grid;gap:14px}
+.ai-lab-results .dashboard-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.ai-lab-results .kpi-card{min-width:0}
+.ai-lab-results .ai-admin-panel{margin-top:0}
+.ai-lab-mount .ai-admin-panel{overflow:hidden}
+.ai-lab-mount .ai-admin-form{margin-top:12px}
+.ai-lab-mount .ai-agent-card{margin:12px 0}
+.ai-lab-mount h4{margin:8px 0;color:#e9dfcd}
+.ai-lab-mount small{color:#b9ad9a}
+.ai-lab-mount input[type="date"]{min-height:42px}
+.ai-lab-mount .ai-admin-warning{line-height:1.55}
+@media(max-width:700px){
+  .ai-lab-table{min-width:690px}
+  .ai-lab-results{overflow-x:auto}
+  .ai-lab-filters{grid-template-columns:1fr 1fr}
+}
