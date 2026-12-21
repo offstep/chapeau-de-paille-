@@ -50,6 +50,28 @@ export async function setAiAgentModelBudget({ database, agentId, provider, model
   return rows[0];
 }
 
+export async function listAiRoutingPolicies({ database }) {
+  return database.unsafe("SELECT mission_category,strategy,primary_provider,primary_model,fallback_provider,fallback_model,failover_enabled,min_evaluation_samples,enabled,updated_by,updated_at FROM ai_routing_policies ORDER BY mission_category");
+}
+
+export async function upsertAiRoutingPolicy({ database, policy }) {
+  const rows = await database.unsafe(`
+    INSERT INTO ai_routing_policies(
+      mission_category,strategy,primary_provider,primary_model,fallback_provider,fallback_model,
+      failover_enabled,min_evaluation_samples,enabled,updated_by
+    ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+    ON CONFLICT(mission_category) DO UPDATE SET strategy=EXCLUDED.strategy,
+      primary_provider=EXCLUDED.primary_provider,primary_model=EXCLUDED.primary_model,
+      fallback_provider=EXCLUDED.fallback_provider,fallback_model=EXCLUDED.fallback_model,
+      failover_enabled=EXCLUDED.failover_enabled,min_evaluation_samples=EXCLUDED.min_evaluation_samples,
+      enabled=EXCLUDED.enabled,updated_by=EXCLUDED.updated_by,updated_at=now()
+    RETURNING *
+  `,[policy.missionCategory,policy.strategy,policy.primaryProvider,policy.primaryModel,
+    policy.fallbackProvider,policy.fallbackModel,policy.failoverEnabled,policy.minEvaluationSamples,
+    policy.enabled,policy.updatedBy]);
+  return rows[0];
+}
+
 export async function saveAiEvaluation({ database, evaluation }) {
   const rows = await database.unsafe(`
     INSERT INTO ai_model_evaluations(
