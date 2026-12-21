@@ -100,7 +100,7 @@ function renderFinancialRows(container,rows){
       Number(row.revenue_usd||0)*share,Number(row.revenue_eur||0)*share,Number(row.revenue_xof||0)*share,
       Number(row.expenses_usd||0)*share,Number(row.expenses_eur||0)*share,Number(row.expenses_xof||0)*share,
       usd(row.ai_cost_usd),row.financiallyAttributed?usd(row.attributedProfit):"Non calculable"];
-    values.forEach((value,index)=>tr.append(el("td","",index>=5&&index<=10?Number(value).toFixed(2):String(value)));
+    values.forEach((value,index)=>tr.append(el("td","",index>=5&&index<=10?Number(value).toFixed(2):String(value))));
     tbody.append(tr);
   }
   table.append(tbody);container.append(table);
