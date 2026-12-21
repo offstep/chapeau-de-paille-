@@ -283,7 +283,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const evalForm=el("form","ai-admin-form");
   const mission=textInput("","UUID de la mission");
   const model=makeModelSelect(models);
-  const quality=numberInput("","1"),reliability=numberInput("","1"),autonomy=numberInput("","1"),interventions=numberInput("0","1");
+  const quality=numberInput("","1"),reliability=numberInput("","1"),autonomy=numberInput("","1"),interventions=numberInput("","1");interventions.placeholder="Non renseigné";
   const missionCategory=textInput("","Catégorie de mission");
   const missionComplexity=select([["","Non renseignée"],["low","Faible"],["medium","Moyenne"],["high","Élevée"],["critical","Critique"]],"");
   const completion=select([["unknown","Non évaluée"],["completed","Terminée"],["partial","Partielle"],["failed","Échouée"]],"unknown");
@@ -297,7 +297,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
     try{
       const [provider,modelId]=model.value.split("/");
       const numberOrNull=v=>v.value===""?null:Number(v.value);
-      await apiRequest("/api/ai/lab/evaluations",{method:"POST",body:JSON.stringify({missionId:mission.value.trim(),provider,model:modelId,missionCategory:missionCategory.value.trim()||null,missionComplexity:missionComplexity.value||null,qualityScore:numberOrNull(quality),reliabilityScore:numberOrNull(reliability),autonomyScore:numberOrNull(autonomy),humanInterventionCount:Number(interventions.value),completionStatus:completion.value,evaluationMethod:method.value,evidenceReference:evidence.value.trim()||null,notes:notes.value.trim()||null})});
+      await apiRequest("/api/ai/lab/evaluations",{method:"POST",body:JSON.stringify({missionId:mission.value.trim(),provider,model:modelId,missionCategory:missionCategory.value.trim()||null,missionComplexity:missionComplexity.value||null,qualityScore:numberOrNull(quality),reliabilityScore:numberOrNull(reliability),autonomyScore:numberOrNull(autonomy),humanInterventionCount:interventions.value===""?null:Number(interventions.value),completionStatus:completion.value,evaluationMethod:method.value,evidenceReference:evidence.value.trim()||null,notes:notes.value.trim()||null})});
       msg(evalMsg,"Évaluation enregistrée.");await refresh();
     }catch(error){msg(evalMsg,error.message,true);}finally{save.disabled=false;}
   });
