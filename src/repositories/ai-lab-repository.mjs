@@ -155,7 +155,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
   const category = optionalFilter(filters.category)?.toLowerCase() ?? null;
   const complexity = optionalFilter(filters.complexity);
   const currency = optionalFilter(filters.currency);
-  const [usage, evaluations, decisions, decisionRows, attributions, trend] = await Promise.all([
+  const [usage, evaluations, decisions, decisionRows, attributionRows, attributions, trend] = await Promise.all([
     database.unsafe(`
       WITH calls AS (
         SELECT provider,model,COUNT(*)::int AS successful_calls,
@@ -233,6 +233,14 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       ORDER BY created_at DESC LIMIT 100
     `, [range.from,range.to,provider,model,agentId]),
     database.unsafe(`
+      SELECT id,mission_id,provider,model,attribution_type,allocation_share,status,evidence_reference,created_at,approved_by,approved_at
+      FROM ai_model_mission_attributions
+      WHERE created_at >= $1 AND created_at < $2
+        AND ($3::text IS NULL OR provider=$3) AND ($4::text IS NULL OR model=$4)
+        AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM missions m WHERE m.id=mission_id AND m.lead_agent_id=$5::uuid))
+      ORDER BY created_at DESC LIMIT 100
+    `,[range.from,range.to,provider,model,agentId]),
+    database.unsafe(`
       WITH revenue AS (
         SELECT mission_id,currency,SUM(amount)::numeric(18,2) AS amount
         FROM revenue_entries WHERE status='received' AND received_at >= $1 AND received_at < $2
@@ -299,5 +307,5 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
     return { ...row, ...calc, allocationShare: share, unallocatedShare: Math.max(0,1-Number(row.mission_allocated_share||0)) };
   });
 
-  return { range, filters: { provider,model,agentId,category,complexity,currency }, usage, evaluations, decisions, decisionRows, financials, trend };
+  return { range, filters: { provider,model,agentId,category,complexity,currency }, usage, evaluations, decisions, decisionRows, attributionRows, financials, trend };
 }
