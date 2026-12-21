@@ -56,11 +56,14 @@ async function chooseRoutedModel({ database, agentId, policy, requestCategory, e
     FROM ai_model_catalog m
     JOIN ai_provider_configs p ON p.provider=m.provider
     JOIN ai_usage_agent_budgets b ON b.agent_id=$1 AND b.enabled=true
+    JOIN ai_usage_global_budget g ON g.singleton=true AND g.enabled=true
     LEFT JOIN evaluation_stats e ON e.provider=m.provider AND e.model=m.model
     LEFT JOIN usage_stats u ON u.provider=m.provider AND u.model=m.model
     WHERE m.enabled=true AND m.budget_enabled=true AND p.enabled=true AND p.budget_enabled=true
       AND (m.provider || '/' || m.model = ANY(b.allowed_models)
         OR (m.provider='openai' AND m.model=ANY(b.allowed_models)))
+      AND b.monthly_spent_micro_usd + b.monthly_reserved_micro_usd < b.monthly_limit_micro_usd
+      AND g.monthly_spent_micro_usd + g.monthly_reserved_micro_usd < g.monthly_limit_micro_usd
       AND m.monthly_spent_micro_usd + m.monthly_reserved_micro_usd < m.monthly_limit_micro_usd
       AND p.monthly_spent_micro_usd + p.monthly_reserved_micro_usd < p.monthly_limit_micro_usd
       AND NOT EXISTS (
