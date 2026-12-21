@@ -24,7 +24,7 @@
 - [x] T011 Implement evaluation validation and persistence, including score provenance and human intervention — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — unit tests keep unknown values null and reject self-approval.
 - [x] T012 Implement decision trace creation and President-only outcome / approval recording — `src/repositories/ai-lab-repository.mjs`, `src/server.mjs` — tests cover proposal, pending approval, rejection, execution and outcome transitions.
 - [x] T013 Implement verified direct/influenced attribution with per-mission share ceiling — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — tests reject aggregate direct shares > 1 and exclude influenced rows from profit.
-- [ ] T014 Implement period-based model metrics and financial aggregation by currency — `src/repositories/ai-lab-repository.mjs` — tests use only received revenue, recorded direct expenses and actual AI costs; zero denominator returns null.
+- [x] T014 Implement period-based model metrics and financial aggregation by currency — `src/repositories/ai-lab-repository.mjs`, `test/ai-lab-repository.test.mjs` — verifies received revenue, posted mission-linked debit expenses, actual model costs, separate non-USD handling, influenced-only exclusion and null ROI for zero AI cost.
 - [x] T015 Add President-only laboratory APIs for overview, evaluations, decisions, outcomes and attributions — `src/server.mjs` — API tests verify role enforcement and filter validation.
 
 ## Phase 4 — Presidential dashboard (P1)
@@ -53,13 +53,13 @@
 ## Addendum — Budgets multi-niveaux
 
 - [x] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — migration exists on isolated Neon and defaults remain disabled.
-- [ ] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs` — API and authorization tests.
+- [x] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs`, `test/ai-lab-api.test.mjs` — tests cover role denial, positive-budget requirement, missing provider secret and malformed agent budget identity.
 - [x] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
 
 
 ## Addendum — Traçabilité financière par mission
 
-- [ ] T026 Link wallet funding requests and posted transactions to a mission, then calculate direct expenses only from posted debit transactions linked to that mission — `migrations/010_mission_finance_linkage.sql`, `src/domain/wallet.mjs`, `src/repositories/wallet-repository.mjs` — tests prove invalid mission IDs are rejected and unlinked expenses are excluded.
+- [x] T026 Link wallet funding requests and posted transactions to a mission, then calculate direct expenses only from posted debit transactions linked to that mission — `migrations/010_mission_finance_linkage.sql`, `src/domain/wallet.mjs`, `src/repositories/wallet-repository.mjs`, `test/wallet-mission-linkage.test.mjs`, `test/ai-lab-repository.test.mjs` — tests reject malformed mission references and assert the financial query excludes unlinked, non-debit, unposted and AI-usage transactions.
 
 
 ## Addendum — Routage gouverné par mission
