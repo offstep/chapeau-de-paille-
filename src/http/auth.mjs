@@ -20,6 +20,26 @@ export async function authenticateBearer(authorization, env = process.env) {
   const token = authorization.slice(7).trim();
   if (!token) return null;
 
+  // Machine identities use scoped opaque credentials; no Neon Auth user or email is required.
+  if (token.startsWith("cpa_")) {
+    try {
+      const digest = createHash("sha256").update(token).digest("hex");
+      const rows = await getDatabase().unsafe(`
+        SELECT c.agent_id
+        FROM agent_service_credentials c
+        JOIN agents a ON a.id=c.agent_id
+        WHERE c.token_hash=$1 AND c.revoked_at IS NULL
+          AND (c.expires_at IS NULL OR c.expires_at > now())
+          AND a.status='active'
+        LIMIT 1
+      `, [digest]);
+      if (!rows[0]?.agent_id) return null;
+      return Object.freeze({ role: ROLE.AGENT, actorId: rows[0].agent_id, status: "active", identityType: "service" });
+    } catch {
+      return null;
+    }
+  }
+
   if (env.NEON_AUTH_BASE_URL && env.NEON_AUTH_JWKS_URL) {
     try {
       const { jwks, issuer } = getNeonVerifier(env);
