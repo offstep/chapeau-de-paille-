@@ -101,7 +101,7 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 - **FR-010**: Le système MUST enregistrer les décisions importantes, leur modèle proposant, leur agent exécutant, le contexte probant, le risque, l’approbation, l’exécution et l’issue.
 - **FR-011**: Le système MUST distinguer l’attribution économique directe vérifiée de l’influence indirecte et des estimations provisoires.
 - **FR-012**: Le système MUST empêcher les parts d’attribution directe de dépasser 100 % du revenu et des dépenses d’une mission.
-- **FR-013**: Le système MUST calculer, par devise, revenu attribué, dépenses directes attribuées, coût IA, bénéfice attribué, marge et ROI IA sans double comptage.
+- **FR-013**: Le système MUST calculer, par devise, revenu attribué, dépenses directes attribuées, coût IA, bénéfice attribué, marge et ROI IA sans double comptage; un bénéfice net/ROI n'est calculable que si les montants sont dans la même devise que le coût IA (USD), sinon il doit être marqué non calculable sans taux de change vérifié.
 - **FR-014**: Le système MUST exposer les filtres de dates 7/30/90 jours et dates personnalisées, avec filtres fournisseur, modèle, agent, catégorie, complexité et devise.
 - **FR-015**: Le système MUST présenter le nombre d’échantillons, les données manquantes et les limites de comparaison.
 - **FR-016**: Seul un Président actif peut modifier la gouvernance fournisseur, les budgets globaux et individuels, les règles de routage et les validations d’attribution financière.
@@ -109,6 +109,10 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 - **FR-018**: Les erreurs, délais d’attente, annulations et échecs de comptabilisation doivent être auditables et réconciliables.
 - **FR-019**: Les appels déjà existants OpenAI doivent rester compatibles pendant la migration vers le gateway multi-fournisseurs.
 - **FR-020**: Les modèles non configurés, non tarifés ou désactivés doivent être refusés avant toute dépense.
+- **FR-021**: Le système MUST appliquer des plafonds séparés au niveau global, agent, fournisseur, modèle et, lorsqu'il est configuré, agent × modèle.
+- **FR-019**: Les appels déjà existants OpenAI doivent rester compatibles pendant la migration vers le gateway multi-fournisseurs.
+- **FR-020**: Les modèles non configurés, non tarifés ou désactivés doivent être refusés avant toute dépense.
+- **FR-021**: Le système MUST appliquer des plafonds séparés au niveau global, agent, fournisseur, modèle et, lorsqu'il est configuré, agent × modèle.
 
 ## Security, permissions and governance
 
@@ -123,6 +127,7 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 ## Data and integrations
 
 - Réutiliser le registre existant `ai_usage_events`, les missions, agents, décisions, revenus confirmés, budget ledger et audit events.
+- Les budgets doivent être cumulables : plafond global, plafond de l'agent, plafond fournisseur, plafond modèle et plafond facultatif agent × modèle.
 - Étendre les réservations IA pour inclure le fournisseur sans casser les réservations OpenAI existantes.
 - Ajouter des tables d'évaluation, de décision et d'attribution économique.
 - Les missions et revenus restent reliés par identifiants existants; les preuves financières doivent référencer les écritures réellement enregistrées.
