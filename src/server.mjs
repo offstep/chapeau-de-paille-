@@ -207,17 +207,20 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const expiresInDays = body.expiresInDays ?? 90;
         if (!Number.isSafeInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 365) throw Object.assign(new Error("La durée doit être comprise entre 1 et 365 jours."), { statusCode: 400 });
         const database = getDatabase(env);
-        const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [body.agentId]);
-        if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
         const token = "cpa_" + randomBytes(32).toString("base64url");
         const tokenHash = createHash("sha256").update(token).digest("hex");
-        const rows = await database.unsafe(`
-          INSERT INTO agent_service_credentials(agent_id,token_hash,token_prefix,label,created_by,expires_at)
-          VALUES($1,$2,$3,$4,$5,now()+($6::int * interval '1 day'))
-          RETURNING id,agent_id,label,created_at,expires_at,token_prefix
-        `, [body.agentId,tokenHash,token.slice(0,12),label,actor.actorId,expiresInDays]);
-        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_service_credential.issued','agent_service_credential',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({agentId:body.agentId,label,expiresInDays})]);
-        return sendJson(response, 201, { credential: rows[0], token, warning: "Ce secret ne sera plus affiché. Stockez-le uniquement dans le gestionnaire de secrets du runtime de l'agent." });
+        const credential = await database.begin(async transaction => {
+          const agent = await transaction.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [body.agentId]);
+          if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+          const rows = await transaction.unsafe(`
+            INSERT INTO agent_service_credentials(agent_id,token_hash,token_prefix,label,created_by,expires_at)
+            VALUES($1,$2,$3,$4,$5,now()+($6::int * interval '1 day'))
+            RETURNING id,agent_id,label,created_at,expires_at,token_prefix
+          `, [body.agentId,tokenHash,token.slice(0,12),label,actor.actorId,expiresInDays]);
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_service_credential.issued','agent_service_credential',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({agentId:body.agentId,label,expiresInDays})]);
+          return rows[0];
+        });
+        return sendJson(response, 201, { credential, token, warning: "Ce secret ne sera plus affiché. Stockez-le uniquement dans le gestionnaire de secrets du runtime de l'agent." });
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/credentials/revoke") {
@@ -225,10 +228,13 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const body = await readJsonBody(request);
         if (typeof body.credentialId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.credentialId)) throw Object.assign(new Error("Identifiant de credential invalide."), { statusCode: 400 });
         const database = getDatabase(env);
-        const rows = await database.unsafe("UPDATE agent_service_credentials SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id,agent_id,revoked_at", [body.credentialId]);
-        if (!rows[0]) throw Object.assign(new Error("Credential introuvable ou déjà révoqué."), { statusCode: 404 });
-        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_service_credential.revoked','agent_service_credential',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({agentId:rows[0].agent_id})]);
-        return sendJson(response, 200, { credential: rows[0] });
+        const credential = await database.begin(async transaction => {
+          const rows = await transaction.unsafe("UPDATE agent_service_credentials SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id,agent_id,revoked_at", [body.credentialId]);
+          if (!rows[0]) throw Object.assign(new Error("Credential introuvable ou déjà révoqué."), { statusCode: 404 });
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_service_credential.revoked','agent_service_credential',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({agentId:rows[0].agent_id})]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { credential });
       }
 
       if (request.method === "PUT" && url.pathname === "/api/ai/identities") {
