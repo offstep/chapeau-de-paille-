@@ -15,11 +15,11 @@ function safeRows(value){return Array.isArray(value)?value:[];}
 function modelLabel(model){return model.provider+"/"+model.model;}
 function makeModelSelect(models,selected){return select(models.map(m=>[modelLabel(m),modelLabel(m)]),selected|| (models[0]?modelLabel(models[0]):""));}
 
-async function loadOverview(apiRequest,period,from,to,category){
+async function loadOverview(apiRequest,period,from,to,filters={}){
   let query;
   if(period==="custom")query="?period=custom&from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to);
   else query="?period="+encodeURIComponent(period);
-  if(category)query+="&category="+encodeURIComponent(category);
+  for(const key of ["provider","model","agentId","category","complexity"])if(filters[key])query+="&"+key+"="+encodeURIComponent(filters[key]);
   const response=await apiRequest("/api/ai/lab/overview"+query);
   return response.overview;
 }
@@ -41,6 +41,20 @@ function renderModelComparison(container,overview){
   }
   table.append(tbody);
   if(!rows.length)container.append(el("p","ai-admin-warning","Aucun appel IA enregistré sur cette période. Les modèles ne sont pas classés sans données."));
+  else container.append(table);
+}
+
+function renderEvaluationSegments(container,rows){
+  const table=el("table","ai-lab-table");const head=el("tr","");
+  for(const label of ["Fournisseur / modèle","Catégorie","Complexité","Échantillons","Qualité","Autonomie","Fiabilité évaluée","Interventions humaines","Terminées / échouées"])head.append(el("th","",label));
+  const thead=el("thead","");thead.append(head);table.append(thead);const tbody=el("tbody","");
+  for(const row of rows){
+    const tr=el("tr","");
+    const values=[row.provider+"/"+row.model,row.mission_category||"—",row.mission_complexity||"—",String(row.sample_size),row.avg_quality===null?"—":Number(row.avg_quality).toFixed(1)+"/100",row.avg_autonomy===null?"—":Number(row.avg_autonomy).toFixed(1)+" %",row.avg_reliability===null?"—":Number(row.avg_reliability).toFixed(1)+"/100",Number(row.avg_human_interventions||0).toFixed(1),String(row.completed)+ " / "+String(row.failed)];
+    for(const value of values)tr.append(el("td","",value));tbody.append(tr);
+  }
+  table.append(tbody);
+  if(!rows.length)container.append(el("p","ai-admin-warning","Aucune évaluation enregistrée. Les scores restent inconnus."));
   else container.append(table);
 }
 
@@ -86,7 +100,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   let providerPayload,budgetPayload,overview;
   try{
     [providerPayload,budgetPayload,overview]=await Promise.all([
-      apiRequest("/api/ai/providers"),apiRequest("/api/ai/budgets"),loadOverview(apiRequest,"30",null,null,null)
+      apiRequest("/api/ai/providers"),apiRequest("/api/ai/budgets"),loadOverview(apiRequest,"30",null,null,{})
     ]);
   }catch(error){
     const p=panel(container,"LABORATOIRE IA","Données du laboratoire indisponibles","Appliquez les migrations IA 008 et 009, puis vérifiez la configuration de la base.");
@@ -171,7 +185,11 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const from=document.createElement("input");from.type="date";from.hidden=true;
   const to=document.createElement("input");to.type="date";to.hidden=true;
   const category=textInput("","Catégorie de mission (facultatif)");
-  filters.append(field("Période",period),field("Début",from),field("Fin",to),field("Catégorie",category));
+  const providerFilter=select([["","Tous les fournisseurs"],...providers.map(p=>[p.provider,p.provider])],"");
+  const modelFilter=select([["","Tous les modèles"],...models.map(m=>[modelLabel(m),modelLabel(m)])],"");
+  const agentFilter=select([["","Tous les agents"],...agents.map(a=>[a.id,a.name||a.id])],"");
+  const complexityFilter=select([["","Toutes complexités"],["low","Faible"],["medium","Moyenne"],["high","Élevée"],["critical","Critique"]],"");
+  filters.append(field("Période",period),field("Début",from),field("Fin",to),field("Fournisseur",providerFilter),field("Modèle",modelFilter),field("Agent",agentFilter),field("Catégorie",category),field("Complexité",complexityFilter));
   const filterActions=el("div","ai-admin-actions");filterActions.append(button("Actualiser les résultats","primary"));filters.append(filterActions);
   period.addEventListener("change",()=>{from.hidden=period.value!=="custom";to.hidden=period.value!=="custom";});
   labPanel.append(filters);
@@ -179,7 +197,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   async function refresh(){
     resultArea.replaceChildren(el("p","ai-admin-loading","Actualisation des indicateurs…"));
     try{
-      const next=await loadOverview(apiRequest,period.value,from.value,to.value,category.value.trim());
+      const next=await loadOverview(apiRequest,period.value,from.value,to.value,{provider:providerFilter.value,model:modelFilter.value,agentId:agentFilter.value,category:category.value.trim(),complexity:complexityFilter.value});
       resultArea.replaceChildren();
       const totalCalls=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.successful_calls||0),0);
       const totalCost=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.cost_usd||0),0);
@@ -209,18 +227,20 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const mission=textInput("","UUID de la mission");
   const model=makeModelSelect(models);
   const quality=numberInput("","1"),reliability=numberInput("","1"),autonomy=numberInput("","1"),interventions=numberInput("0","1");
+  const missionCategory=textInput("","Catégorie de mission");
+  const missionComplexity=select([["","Non renseignée"],["low","Faible"],["medium","Moyenne"],["high","Élevée"],["critical","Critique"]],"");
   const completion=select([["unknown","Non évaluée"],["completed","Terminée"],["partial","Partielle"],["failed","Échouée"]],"unknown");
   const method=select([["human_review","Revue humaine"],["automated_rule","Règle automatisée"],["independent_model","Modèle indépendant"],["customer_feedback","Retour client"]],"human_review");
   const evidence=textInput("","Référence de preuve (URL ou identifiant)");
   const notes=textInput("","Notes facultatives");
-  evalForm.append(field("Mission (UUID)",mission),field("Fournisseur / modèle",model),field("Qualité / 100",quality),field("Fiabilité / 100",reliability),field("Autonomie / 100",autonomy),field("Interventions humaines",interventions),field("Achèvement",completion),field("Méthode",method),field("Preuve",evidence),field("Notes",notes));
+  evalForm.append(field("Mission (UUID)",mission),field("Fournisseur / modèle",model),field("Catégorie de mission",missionCategory),field("Complexité",missionComplexity),field("Qualité / 100",quality),field("Fiabilité / 100",reliability),field("Autonomie / 100",autonomy),field("Interventions humaines",interventions),field("Achèvement",completion),field("Méthode",method),field("Preuve",evidence),field("Notes",notes));
   const evalActions=el("div","ai-admin-actions");evalActions.append(button("Enregistrer l’évaluation","primary"));const evalMsg=el("p","ai-admin-message","");evalForm.append(evalActions,evalMsg);
   evalForm.addEventListener("submit",async event=>{
     event.preventDefault();const save=evalForm.querySelector("button");save.disabled=true;
     try{
       const [provider,modelId]=model.value.split("/");
       const numberOrNull=v=>v.value===""?null:Number(v.value);
-      await apiRequest("/api/ai/lab/evaluations",{method:"POST",body:JSON.stringify({missionId:mission.value.trim(),provider,model:modelId,qualityScore:numberOrNull(quality),reliabilityScore:numberOrNull(reliability),autonomyScore:numberOrNull(autonomy),humanInterventionCount:Number(interventions.value),completionStatus:completion.value,evaluationMethod:method.value,evidenceReference:evidence.value.trim()||null,notes:notes.value.trim()||null})});
+      await apiRequest("/api/ai/lab/evaluations",{method:"POST",body:JSON.stringify({missionId:mission.value.trim(),provider,model:modelId,missionCategory:missionCategory.value.trim()||null,missionComplexity:missionComplexity.value||null,qualityScore:numberOrNull(quality),reliabilityScore:numberOrNull(reliability),autonomyScore:numberOrNull(autonomy),humanInterventionCount:Number(interventions.value),completionStatus:completion.value,evaluationMethod:method.value,evidenceReference:evidence.value.trim()||null,notes:notes.value.trim()||null})});
       msg(evalMsg,"Évaluation enregistrée.");await refresh();
     }catch(error){msg(evalMsg,error.message,true);}finally{save.disabled=false;}
   });
