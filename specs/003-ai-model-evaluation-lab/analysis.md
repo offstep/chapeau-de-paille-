@@ -23,7 +23,7 @@ La spécification, le plan, les tâches, les migrations et les points d'entrée 
 
 ## Risques et prérequis avant production
 
-1. **Migrations SQL non appliquées** : 008 à 011 doivent être testées sur une branche Neon isolée, notamment les fonctions PL/pgSQL de réservation/règlement et le trigger de plafond d'attribution. Ne pas appliquer directement à la base principale.
+1. **Migrations SQL** : 008 à 011 ont été appliquées avec succès sur la branche Neon isolée `ai-usage-governor-validation` le 2026-12-22 (45 instructions SQL dans une transaction). Les tables, fonctions de réservation/règlement/libération et valeurs par défaut désactivées ont été vérifiées. Un test du trigger a accepté une attribution directe de 60 %, puis rejeté une seconde allocation dépassant 100 % ; les lignes de test ont été supprimées. Les scénarios de réservation multi-niveaux et de rollover restent à tester. Aucune migration n'a été appliquée à la branche Neon de production.
 2. **Secrets absents** : aucun fournisseur ne peut être activé avant configuration sécurisée de ses secrets dans l'hébergement.
 3. **Tarifs non préremplis** : la Présidence doit saisir les identifiants et tarifs exacts des modèles à partir des grilles fournisseurs à jour; aucun prix ou modèle n'est inventé.
 4. **Données économiques** : les dépenses directes doivent être créées avec missionId pour être imputées à une mission. Les anciennes transactions sans mission restent non attribuées.
@@ -36,7 +36,8 @@ La spécification, le plan, les tâches, les migrations et les points d'entrée 
 
 - [x] CI backend et tests après le dernier commit : syntaxe, build dashboard et 75 tests réussis.
 - [x] Build de la Cité 3D : build du dashboard réussi dans le CI backend et workflow de build 3D réussi.
-- [ ] Vérification SQL des migrations 008–011 sur une branche Neon isolée.
+- [x] Application et vérification de structure des migrations 008–011 sur une branche Neon isolée ; test du trigger d'attribution >100 % réussi.
+- [ ] Tests complets des réservations multi-niveaux, du règlement, de la libération et du rollover mensuel sur données de test.
 - [x] Tests des adaptateurs et du runtime avec HTTP mocké; aucun appel fournisseur facturable.
 - [ ] Revue des transitions de décision, du plafond d'attribution et de la réconciliation des réservations.
 
