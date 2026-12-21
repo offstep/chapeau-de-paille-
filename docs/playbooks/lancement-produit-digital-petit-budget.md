@@ -374,7 +374,7 @@ Construire un calendrier daté, adapté à la durée choisie, en trois phases :
 
 #### 5. Budget et règles d'arrêt
 
-- Conserver **au moins 50 % du budget total en réserve** pendant la campagne.
+- Conserver **au moins 50 % du budget total en réserve** pendant la campagne. Cette règle est le plancher propre à la phase de campagne ; elle ne remplace pas la réserve initiale d'environ **60 %** recommandée au démarrage de l'expérience. Le passage de 60 % à 50 % ne peut se faire que progressivement, sur des tranches approuvées par l'utilisateur.
 - Commencer par des actions gratuites ou peu coûteuses.
 - Si un test publicitaire devient justifié par des ventes ou des signaux organiques clairs, le découper en petites tranches plafonnées.
 - Avant chaque tranche, indiquer le montant, la devise, le canal, la durée, le ciblage, l'objectif et le critère d'arrêt. Obtenir l'accord explicite de l'utilisateur.
