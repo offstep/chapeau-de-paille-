@@ -6,11 +6,13 @@ const agentId="11111111-1111-4111-8111-111111111111";
 const reservationId="22222222-2222-4222-8222-222222222222";
 const env={OPENAI_API_KEY:"openai-secret",ANTHROPIC_API_KEY:"anthropic-secret",XAI_API_KEY:"xai-secret"};
 
-function fakeDb({providerEnabled=true,modelEnabled=true,reserveFails=false,settleFails=false}={}) {
+function fakeDb({providerEnabled=true,modelEnabled=true,reserveFails=false,settleFails=false,policy=null,candidates=[]}={}) {
   const calls=[];
   return {calls,async unsafe(query,params) {
     calls.push({query,params});
-    if(query.includes("FROM ai_provider_configs")) return [{provider_enabled:providerEnabled,model_enabled:modelEnabled,input_rate_micro_usd_per_million:"1000000",output_rate_micro_usd_per_million:"2000000",pricing_version:"test-v1"}];
+    if(query.includes("FROM ai_routing_policies")) return policy?[policy]:[];
+    if(query.includes("FROM ai_model_catalog m")) return candidates;
+    if(query.includes("FROM ai_provider_configs p")) return [{provider_enabled:providerEnabled,model_enabled:modelEnabled,input_rate_micro_usd_per_million:"1000000",output_rate_micro_usd_per_million:"2000000",pricing_version:"test-v1"}];
     if(query.includes("reserve_ai_usage_for_provider")) {
       if(reserveFails) throw new Error("Global AI usage budget exceeded");
       return [{reservation_id:reservationId}];
@@ -68,4 +70,40 @@ test("settlement failure is marked for reconciliation and is not retried",async(
   await assert.rejects(runAiForAgent({...base,database:db,fetchImpl:async()=>{called++;return response({id:"msg_2",model:"claude-test",content:[],usage:{input_tokens:1,output_tokens:1}});}}),e=>e.statusCode===503 && Boolean(e.reservationId));
   assert.equal(called,1);
   assert.ok(db.calls.some(x=>x.query.includes("INSERT INTO ai_provider_attempts") && x.params[5]==="reconciliation_required"));
+});
+
+test("category policy routes an agent to its fixed primary model",async()=>{
+  const policy={mission_category:"commerce",strategy:"fixed",primary_provider:"anthropic",primary_model:"claude-test",failover_enabled:false};
+  const db=fakeDb({policy});
+  const result=await runAiForAgent({...base,provider:null,model:null,requestCategory:"commerce",database:db,fetchImpl:async()=>response({id:"msg_route",model:"claude-test",content:[{type:"text",text:"routed"}],usage:{input_tokens:2,output_tokens:1}})});
+  assert.equal(result.provider,"anthropic");
+  assert.equal(result.model,"claude-test");
+});
+
+test("explicitly enabled presidential failover uses the configured secondary provider after HTTP 429",async()=>{
+  const policy={mission_category:"commerce",strategy:"fixed",primary_provider:"anthropic",primary_model:"claude-test",fallback_provider:"openai",fallback_model:"gpt-fallback",failover_enabled:true};
+  const db=fakeDb({policy});let calls=0;
+  const result=await runAiForAgent({...base,requestCategory:"commerce",database:db,fetchImpl:async(url,init)=>{
+    calls++;
+    if(calls===1)return {ok:false,status:429,json:async()=>({error:{message:"busy",code:"rate_limit_exceeded"}})};
+    assert.equal(url,"https://api.openai.com/v1/responses");
+    return response({id:"resp_fallback",model:"gpt-fallback",output_text:"fallback response",usage:{input_tokens:5,output_tokens:3}});
+  }});
+  assert.equal(calls,2);
+  assert.equal(result.provider,"openai");
+  assert.equal(result.text,"fallback response");
+  assert.equal(db.calls.filter(x=>x.query.includes("reserve_ai_usage_for_provider")).length,2);
+  assert.ok(db.calls.some(x=>x.query.includes("INSERT INTO ai_provider_attempts")&&x.params[5]==="failed"));
+});
+
+test("lowest-cost routing chooses the cheapest allowed configured model",async()=>{
+  const policy={mission_category:"commerce",strategy:"lowest_cost",primary_provider:null,primary_model:null,failover_enabled:false};
+  const candidates=[
+    {provider:"openai",model:"gpt-expensive",input_rate_micro_usd_per_million:2000000,output_rate_micro_usd_per_million:3000000,avg_quality:0,sample_size:0},
+    {provider:"xai",model:"grok-cheap",input_rate_micro_usd_per_million:100000,output_rate_micro_usd_per_million:200000,avg_quality:0,sample_size:0}
+  ];
+  const db=fakeDb({policy,candidates});
+  const result=await runAiForAgent({...base,provider:null,model:null,requestCategory:"commerce",database:db,fetchImpl:async(url)=>{assert.equal(url,"https://api.x.ai/v1/responses");return response({id:"grok_routed",model:"grok-cheap",output:[{content:[{type:"output_text",text:"cheap route"}]}],usage:{input_tokens:2,output_tokens:1}});}});
+  assert.equal(result.provider,"xai");
+  assert.equal(result.model,"grok-cheap");
 });
