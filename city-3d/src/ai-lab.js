@@ -290,7 +290,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const method=select([["human_review","Revue humaine"],["automated_rule","Règle automatisée"],["independent_model","Modèle indépendant"],["customer_feedback","Retour client"]],"human_review");
   const evidence=textInput("","Référence de preuve (URL ou identifiant)");
   const notes=textInput("","Notes facultatives");
-  evalForm.append(field("Mission (UUID)",mission),field("Fournisseur / modèle",model),field("Catégorie de mission",missionCategory),field("Complexité",missionComplexity),field("Qualité / 100",quality),field("Fiabilité / 100",reliability),field("Autonomie / 100",autonomy),field("Interventions humaines",interventions),field("Achèvement",completion),field("Méthode",method),field("Preuve",evidence),field("Notes",notes));
+  evalForm.append(field("Mission (UUID)",mission),field("Fournisseur / modèle",model),field("Catégorie de mission",missionCategory),field("Complexité",missionComplexity),field("Qualité / 100",quality),field("Fiabilité / 100",reliability),field("Autonomie / 100",autonomy),field("Interventions humaines",interventions),field("Achèvement",completion),field("Méthode",method),field("Preuve (obligatoire si score/résultat)",evidence),field("Notes",notes));
   const evalActions=el("div","ai-admin-actions");evalActions.append(button("Enregistrer l’évaluation","primary"));const evalMsg=el("p","ai-admin-message","");evalForm.append(evalActions,evalMsg);
   evalForm.addEventListener("submit",async event=>{
     event.preventDefault();const save=evalForm.querySelector("button");save.disabled=true;
