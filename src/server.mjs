@@ -223,7 +223,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (request.method === "POST" && url.pathname === "/api/ai/credentials/revoke") {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const body = await readJsonBody(request);
-        if (typeof body.credentialId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.credentialId)) throw Object.assign(new Error("Identifiant de credential invalide."), { statusCode: 400 });
+        if (typeof body.credentialId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.credentialId)) throw Object.assign(new Error("Identifiant de credential invalide."), { statusCode: 400 });
         const database = getDatabase(env);
         const rows = await database.unsafe("UPDATE agent_service_credentials SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id,agent_id,revoked_at", [body.credentialId]);
         if (!rows[0]) throw Object.assign(new Error("Credential introuvable ou déjà révoqué."), { statusCode: 404 });
