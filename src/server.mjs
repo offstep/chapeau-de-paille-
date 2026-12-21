@@ -11,6 +11,10 @@ import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
+import { runAiForAgent } from "./ai/ai-runtime.mjs";
+import { getProviderApiKey, validateProviderId } from "./ai/provider-registry.mjs";
+import { validateLabDateRange, validateEvaluation, validateDecisionProposal, validateDecisionOutcome, validateAttribution } from "./ai/lab-service.mjs";
+import { listAiProviderConfiguration, setAiProviderEnabled, upsertAiModel, saveAiEvaluation, createAiDecisionTrace, updateAiDecisionOutcome, saveAiAttribution, getAiLabOverview } from "./repositories/ai-lab-repository.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { getDatabase } from "./infrastructure/database.mjs";
 import {
@@ -155,7 +159,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           WHERE a.status='active'
           ORDER BY a.name
         `);
-        const models = env.OPENAI_MODEL_PRICING_JSON ? Object.keys(parseOpenAiPricing(env)) : [];
+        const modelRows = await database.unsafe("SELECT provider,model FROM ai_model_catalog WHERE enabled=true ORDER BY provider,model");
+        const models = modelRows.map(row => row.provider + "/" + row.model);
         return sendJson(response, 200, { global: globalRows[0] ?? null, agents, models });
       }
 
@@ -177,9 +182,10 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       const agentBudgetMatch = url.pathname.match(/^\/api\/ai\/budgets\/agents\/([0-9a-f-]{36})$/i);
       if (request.method === "PUT" && agentBudgetMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
-        const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
-        const budget = validateAgentAiBudget(await readJsonBody(request), Object.keys(pricing));
         const database = getDatabase(env);
+        const modelRows = await database.unsafe("SELECT provider,model FROM ai_model_catalog WHERE enabled=true");
+        const pricedModels = modelRows.map(row => row.provider + "/" + row.model);
+        const budget = validateAgentAiBudget(await readJsonBody(request), pricedModels);
         const globalBudget = await database.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true");
         if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
           throw Object.assign(new Error("Le plafond de l’agent ne peut pas dépasser le plafond global."), { statusCode: 400 });
@@ -277,20 +283,121 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (!agentId) {
           throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
         }
-        const result = await runOpenAiForAgent({
-          agentId,
-          missionId,
-          model: body.model.trim(),
-          input: body.input,
-          maxOutputTokens,
-          env,
-          database,
-          pricingByModel: parseOpenAiPricing(env)
-        });
+        const result = body.provider
+          ? await runAiForAgent({
+              agentId, missionId, provider: body.provider, model: body.model.trim(),
+              input: body.input, maxOutputTokens, requestCategory: body.requestCategory ?? null,
+              env, database
+            })
+          : await runOpenAiForAgent({
+              agentId, missionId, model: body.model.trim(), input: body.input,
+              maxOutputTokens, env, database, pricingByModel: parseOpenAiPricing(env)
+            });
         return sendJson(response, 200, {
-          response: { id: result.id, model: result.model, outputText: result.text },
+          response: { id: result.id, provider: result.provider ?? "openai", model: result.model, outputText: result.text },
           usage: result.usage
         });
+      }
+
+
+      // Multi-provider configuration and model evaluation are reserved to the President.
+      if (request.method === "GET" && url.pathname === "/api/ai/providers") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        return sendJson(response, 200, await listAiProviderConfiguration({ database: getDatabase(env), env }));
+      }
+
+      const providerConfigMatch = url.pathname.match(/^\\/api\\/ai\\/providers\\/(openai|anthropic|xai)$/);
+      if (request.method === "PUT" && providerConfigMatch) {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const provider = validateProviderId(providerConfigMatch[1]);
+        const body = await readJsonBody(request);
+        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
+        if (body.enabled) getProviderApiKey(provider, env);
+        const database = getDatabase(env);
+        const result = await setAiProviderEnabled({ database, provider, enabled: body.enabled, actorId: actor.actorId });
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_provider.updated','ai_provider',$2,$3::jsonb)", [actor.actorId,provider,JSON.stringify({enabled:body.enabled})]);
+        return sendJson(response, 200, { provider: result });
+      }
+
+      if (request.method === "PUT" && url.pathname === "/api/ai/models") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        const provider = validateProviderId(body.provider);
+        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
+        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
+        for (const field of ["inputRateMicroUsdPerMillion","outputRateMicroUsdPerMillion"]) {
+          if (!Number.isSafeInteger(body[field]) || body[field] < 0 || body[field] > 1000000000000) throw Object.assign(new Error("Tarification " + field + " invalide; utilisez un entier en micro-USD par million de tokens."), { statusCode: 400 });
+        }
+        const pricingVersion = typeof body.pricingVersion === "string" && body.pricingVersion.trim() ? body.pricingVersion.trim().slice(0,80) : "1";
+        const database = getDatabase(env);
+        const result = await upsertAiModel({
+          database,provider,model:body.model.trim(),enabled:body.enabled,
+          inputRateMicroUsdPerMillion:body.inputRateMicroUsdPerMillion,
+          outputRateMicroUsdPerMillion:body.outputRateMicroUsdPerMillion,
+          pricingVersion,actorId:actor.actorId
+        });
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_model_catalog.updated','ai_model',$2,$3::jsonb)", [actor.actorId,provider + "/" + body.model.trim(),JSON.stringify({enabled:body.enabled,pricingVersion})]);
+        return sendJson(response, 200, { model: result });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/ai/lab/overview") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const params = Object.fromEntries(url.searchParams.entries());
+        if (params.agentId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.agentId)) throw Object.assign(new Error("Identifiant d'agent invalide."), { statusCode: 400 });
+        const range = validateLabDateRange({ period:params.period ?? (params.from || params.to ? "custom" : "30"), from:params.from, to:params.to });
+        const overview = await getAiLabOverview({ database:getDatabase(env),range,filters:{provider:params.provider,model:params.model,agentId:params.agentId,category:params.category} });
+        return sendJson(response, 200, { overview });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai/lab/evaluations") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Seul un Président actif peut valider une évaluation."), { statusCode: 403 });
+        const evaluation = validateEvaluation(await readJsonBody(request), actor.actorId);
+        const database = getDatabase(env);
+        const saved = await saveAiEvaluation({ database,evaluation });
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_model.evaluated','ai_model_evaluation',$2,$3::jsonb)", [actor.actorId,saved.id,JSON.stringify({provider:evaluation.provider,model:evaluation.model,missionId:evaluation.missionId,qualityScore:evaluation.qualityScore,completionStatus:evaluation.completionStatus})]);
+        return sendJson(response, 201, { evaluation:saved });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai/lab/decisions") {
+        if (![ROLE.AGENT,ROLE.PRESIDENT].includes(actor.role) || actor.status !== "active") throw Object.assign(new Error("Un agent ou le Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        let proposalActor = actor;
+        let proposalBody = body;
+        if (actor.role === ROLE.AGENT) {
+          const database = getDatabase(env);
+          let agentId = actor.identityType === "service" ? actor.actorId : null;
+          if (!agentId) {
+            const rows = await database.unsafe("SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",[actor.actorId]);
+            agentId = rows[0]?.agent_id ?? null;
+          }
+          if (!agentId) throw Object.assign(new Error("Aucune identité technique active n'est associée à cet agent."), { statusCode: 403 });
+          proposalActor = { ...actor, identityType:"service", actorId:agentId };
+          proposalBody = { ...body, proposedByAgentId:agentId };
+        }
+        const decision = validateDecisionProposal(proposalBody,proposalActor);
+        const database = getDatabase(env);
+        const saved = await createAiDecisionTrace({database,decision});
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES($1,$2,'ai_model_decision.proposed','ai_decision_trace',$3,$4::jsonb)", [actor.role===ROLE.PRESIDENT?"president":"agent",actor.actorId,saved.id,JSON.stringify({provider:decision.provider,model:decision.model,missionId:decision.missionId,riskLevel:decision.riskLevel,approvalRequired:decision.approvalRequired})]);
+        return sendJson(response, 201, { decision:saved });
+      }
+
+      const aiDecisionOutcomeMatch = url.pathname.match(/^\\/api\\/ai\\/lab\\/decisions\\/([0-9a-f-]{36})\\/outcome$/i);
+      if (request.method === "PUT" && aiDecisionOutcomeMatch) {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Seul un Président actif peut valider l'issue d'une décision."), { statusCode: 403 });
+        const database = getDatabase(env);
+        const currentRows = await database.unsafe("SELECT * FROM ai_decision_traces WHERE id=$1 LIMIT 1",[aiDecisionOutcomeMatch[1]]);
+        const update = validateDecisionOutcome(currentRows[0],await readJsonBody(request),actor);
+        const saved = await updateAiDecisionOutcome({database,id:aiDecisionOutcomeMatch[1],update});
+        return sendJson(response, 200, { decision:saved });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai/lab/attributions") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Seul un Président actif peut valider une attribution financière."), { statusCode: 403 });
+        const attribution = validateAttribution(await readJsonBody(request),actor);
+        const database = getDatabase(env);
+        const saved = await saveAiAttribution({database,attribution});
+        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_model.attribution_updated','ai_model_mission_attribution',$2,$3::jsonb)", [actor.actorId,saved.id,JSON.stringify({missionId:attribution.missionId,provider:attribution.provider,model:attribution.model,type:attribution.attributionType,share:attribution.allocationShare,status:attribution.status})]);
+        return sendJson(response, 201, { attribution:saved });
       }
 
       if (request.method === "GET" && url.pathname === "/api/users") {
