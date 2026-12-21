@@ -73,10 +73,12 @@
 - [x] T029 Apply migrations 008–011 to the isolated Neon branch `ai-usage-governor-validation`; all 45 SQL statements completed in one transaction.
 - [x] T030 Verify provider/model/routing defaults remain disabled and provider reservation, settlement and release functions exist.
 - [x] T031 Exercise the attribution trigger with a temporary mission: a 60% verified direct allocation was accepted and a second allocation taking the total above 100% was rejected; temporary fixture rows were removed.
-- [ ] T032 Exercise reservation/settlement/release across global, agent, provider, model and agent×model budgets with controlled fixtures, including month rollover and overrun reconciliation.
+- [ ] T032 Exercise reservation/settlement/release across global, agent, provider, model and agent×model budgets with controlled fixtures, including month rollover, overrun reconciliation, and creating an optional agent×model budget while a reservation is already in flight.
 - [x] T033 Run the complete backend suite and provider/model runtime tests on the final PR head after all changes — GitHub Actions run 50921347517 succeeded; 75 tests passed, 0 failed, build and syntax checks passed.
 
 **Validation environment:** isolated Neon branch only; no production migration or provider activation. The migration transaction and attribution test passed on 2026-12-22.
 
 
 - [x] T034 Perform read-only post-migration inspection of isolated branch `ai-usage-governor-validation`: OpenAI/Anthropic/xAI are disabled; no model catalog or routing policies are enabled; all 3 existing reservations are settled/released (0 open); 2 usage events remain as test evidence; no evaluation, decision, attribution or provider-attempt rows exist.
+
+- [x] T035 Snapshot whether the optional agent×model ledger was charged at reservation time; settlement/release update that ledger only when the reservation flag is true, preventing a budget created mid-flight from decrementing a ledger it never reserved against.
