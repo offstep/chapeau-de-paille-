@@ -15,7 +15,7 @@ function getNeonVerifier(env) {
   return { jwks: remoteJwks, issuer };
 }
 
-export async function authenticateBearer(authorization, env = process.env) {
+export async function authenticateBearer(authorization, env = process.env, { database } = {}) {
   if (typeof authorization !== "string" || !authorization.toLowerCase().startsWith("bearer ")) return null;
   const token = authorization.slice(7).trim();
   if (!token) return null;
@@ -23,7 +23,7 @@ export async function authenticateBearer(authorization, env = process.env) {
   // Machine identities use scoped opaque credentials; no Neon Auth user or email is required.
   if (token.startsWith("cpa_")) {
     const digest = createHash("sha256").update(token).digest("hex");
-    const rows = await getDatabase(env).unsafe(`
+    const rows = await (database ?? getDatabase(env)).unsafe(`
       UPDATE agent_service_credentials c SET last_used_at=now()
       WHERE c.id=(
         SELECT c2.id FROM agent_service_credentials c2
