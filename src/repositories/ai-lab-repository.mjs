@@ -4,8 +4,8 @@ function optionalFilter(value) { return typeof value === "string" && value.trim(
 
 export async function listAiProviderConfiguration({ database, env = process.env }) {
   const [providers, models] = await Promise.all([
-    database.unsafe("SELECT provider,enabled,updated_by,updated_at FROM ai_provider_configs ORDER BY provider"),
-    database.unsafe("SELECT provider,model,enabled,input_rate_micro_usd_per_million,output_rate_micro_usd_per_million,pricing_version,updated_by,updated_at FROM ai_model_catalog ORDER BY provider,model")
+    database.unsafe("SELECT provider,enabled,budget_enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,period_start,updated_by,updated_at FROM ai_provider_configs ORDER BY provider"),
+    database.unsafe("SELECT provider,model,enabled,budget_enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,input_rate_micro_usd_per_million,output_rate_micro_usd_per_million,pricing_version,updated_by,updated_at FROM ai_model_catalog ORDER BY provider,model")
   ]);
   return {
     providers: providers.map(row => ({
