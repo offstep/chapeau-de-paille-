@@ -301,7 +301,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, await listAiProviderConfiguration({ database: getDatabase(env), env }));
       }
 
-      const providerConfigMatch = url.pathname.match(/^\\/api\\/ai\\/providers\\/(openai|anthropic|xai)$/);
+      const providerConfigMatch = url.pathname.match(/^\/api\/ai\/providers\/(openai|anthropic|xai)$/);
       if (request.method === "PUT" && providerConfigMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const provider = validateProviderId(providerConfigMatch[1]);
@@ -396,7 +396,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 201, { decision:saved });
       }
 
-      const aiDecisionOutcomeMatch = url.pathname.match(/^\\/api\\/ai\\/lab\\/decisions\\/([0-9a-f-]{36})\\/outcome$/i);
+      const aiDecisionOutcomeMatch = url.pathname.match(/^\/api\/ai\/lab\/decisions\/([0-9a-f-]{36})\/outcome$/i);
       if (request.method === "PUT" && aiDecisionOutcomeMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Seul un Président actif peut valider l'issue d'une décision."), { statusCode: 403 });
         const database = getDatabase(env);
