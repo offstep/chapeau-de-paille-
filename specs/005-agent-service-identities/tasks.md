@@ -32,3 +32,5 @@ Implementation is present in the PR. The checklist deliberately leaves tests, se
 - Migration 007 is present on the isolated Neon branch `ai-usage-governor-validation`; the credential table and unique token-hash index were confirmed.
 - Issuance and revocation write audit events in the same database transaction as the credential mutation.
 - Remaining gap: database-backed authentication tests for valid, expired, revoked, unknown credentials and deactivated agents. Do not treat this as fully verified until those cases are exercised.
+
+- [ ] T014 Add database-backed service credential integration tests for valid, expired, revoked, unknown tokens and inactive agents; API/unit coverage currently verifies hash lookup and SQL predicates with an injected database.
