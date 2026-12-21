@@ -250,8 +250,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
         }
         const body = await readJsonBody(request);
-        const requestedProvider = body.provider ?? null;
         const requestedModel = typeof body.model === "string" && body.model.trim() ? body.model.trim() : null;
+        const requestedProvider = body.provider ?? (requestedModel ? "openai" : null);
         if (Boolean(requestedProvider) !== Boolean(requestedModel)) throw Object.assign(new Error("Fournisseur et modèle doivent être indiqués ensemble."), { statusCode: 400 });
         if (!requestedProvider && !body.requestCategory) throw Object.assign(new Error("Indiquez un modèle ou une catégorie disposant d'une politique de routage."), { statusCode: 400 });
         if (requestedProvider) validateProviderId(requestedProvider);
