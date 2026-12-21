@@ -123,7 +123,7 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 
 ## Data and integrations
 
-- Réutiliser le registre existant `ai_usage_events`, les missions, agents, décisions, revenus confirmés, budget ledger et audit events.
+- Réutiliser le registre existant `ai_usage_events`, les missions, agents, décisions, revenus confirmés, transactions du portefeuille et audit events.
 - Les budgets doivent être cumulables : plafond global, plafond de l'agent, plafond fournisseur, plafond modèle et plafond facultatif agent × modèle.
 - Étendre les réservations IA pour inclure le fournisseur sans casser les réservations OpenAI existantes.
 - Ajouter des tables d'évaluation, de décision et d'attribution économique.
