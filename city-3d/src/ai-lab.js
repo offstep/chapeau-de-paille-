@@ -38,13 +38,13 @@ function renderModelComparison(container,overview){
   const evalMap=new Map();
   for(const e of evalRows){const key=e.provider+"/"+e.model;const item=evalMap.get(key)||{samples:0,quality:0,autonomy:0,reliability:0,qualityCount:0,autonomyCount:0,reliabilityCount:0,completed:0,failed:0};const n=Number(e.sample_size||0);item.samples+=n;if(e.avg_quality!==null){item.quality+=Number(e.avg_quality)*n;item.qualityCount+=n;}if(e.avg_autonomy!==null){item.autonomy+=Number(e.avg_autonomy)*n;item.autonomyCount+=n;}if(e.avg_reliability!==null){item.reliability+=Number(e.avg_reliability)*n;item.reliabilityCount+=n;}item.completed+=Number(e.completed||0);item.failed+=Number(e.failed||0);evalMap.set(key,item);}
   const table=el("table","ai-lab-table");
-  const head=el("tr","");for(const label of ["Fournisseur / modèle","Appels","Coût IA","Latence moyenne","Fiabilité","Qualité","Autonomie","Échantillons"])head.append(el("th","",label));
+  const head=el("tr","");for(const label of ["Fournisseur / modèle","Appels","Coût IA","Latence moyenne","Fiabilité","Dépassements","Qualité","Autonomie","Échantillons"])head.append(el("th","",label));
   const thead=el("thead","");thead.append(head);table.append(thead);
   const tbody=el("tbody","");
   for(const row of rows){
     const key=row.provider+"/"+row.model;const ev=evalMap.get(key)||{};
     const tr=el("tr","");
-    const values=[key,String(row.successful_calls??0),usd(row.cost_usd),row.avg_latency_ms===null?"—":Math.round(Number(row.avg_latency_ms))+" ms",row.reliability_rate===null?"—":Number(row.reliability_rate).toFixed(1)+" %",ev.qualityCount? (ev.quality/ev.qualityCount).toFixed(1)+" / 100":"Non évalué",ev.autonomyCount?(ev.autonomy/ev.autonomyCount).toFixed(1)+" %":"Non évalué",String(ev.samples??0)];
+    const values=[key,String(row.successful_calls??0),usd(row.cost_usd),row.avg_latency_ms===null?"—":Math.round(Number(row.avg_latency_ms))+" ms",row.reliability_rate===null?"—":Number(row.reliability_rate).toFixed(1)+" %",String(row.budget_overruns||0),ev.qualityCount? (ev.quality/ev.qualityCount).toFixed(1)+" / 100":"Non évalué",ev.autonomyCount?(ev.autonomy/ev.autonomyCount).toFixed(1)+" %":"Non évalué",String(ev.samples??0)];
     for(const v of values)tr.append(el("td","",v));tbody.append(tr);
   }
   table.append(tbody);
@@ -259,9 +259,10 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
       const sample=evals.reduce((sum,row)=>sum+Number(row.sample_size||0),0);
       const quality=evals.reduce((sum,row)=>sum+(row.avg_quality===null?0:Number(row.avg_quality)*Number(row.sample_size||0)),0);
       const decisions=safeRows(next.decisions).reduce((sum,row)=>sum+Number(row.decisions||0),0);
+      const overruns=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.budget_overruns||0),0);
       const profit=safeRows(next.financials).filter(row=>row.financiallyAttributed).reduce((sum,row)=>sum+Number(row.attributedProfit||0),0);
       const cards=el("div","dashboard-kpis");
-      for(const item of [["TENTATIVES",String(totalCalls),successfulCalls+" appels réussis"],["COÛT IA",usd(totalCost),"Coût réel USD"],["QUALITÉ",sample?(quality/sample).toFixed(1)+"/100":"—",sample+" évaluations"],["DÉCISIONS",String(decisions),"Décisions tracées"],["BÉNÉFICE ATTRIBUÉ USD",usd(profit),"Attribution directe vérifiée"]]){
+      for(const item of [["TENTATIVES",String(totalCalls),successfulCalls+" appels réussis"],["COÛT IA",usd(totalCost),"Coût réel USD"],["QUALITÉ",sample?(quality/sample).toFixed(1)+"/100":"—",sample+" évaluations"],["DÉCISIONS",String(decisions),"Décisions tracées"],["DÉPASSEMENTS",String(overruns),"Coût réel supérieur à la réservation"],["BÉNÉFICE ATTRIBUÉ USD",usd(profit),"Attribution directe vérifiée"]]){
         const card=el("article","kpi-card");card.append(el("span","",item[0]),el("strong","",item[1]),el("small","",item[2]));cards.append(card);
       }
       resultArea.append(cards);
