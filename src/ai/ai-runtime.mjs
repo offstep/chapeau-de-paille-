@@ -194,17 +194,21 @@ export async function runAiForAgent(options) {
       } catch {}
     }
     const needsReconciliation = ambiguous || !reservationReleased;
-    await recordAttempt(database, {
-      agentId, missionId, provider, model,
-      requestReference: `${provider}:${reservationId}`,
-      status: needsReconciliation ? "reconciliation_required" : "failed",
-      httpStatus: error?.httpStatus ?? null,
-      providerErrorCode: error?.providerCode ?? "provider_error",
-      latencyMs,
-      errorSummary: "Provider request failed: " + String(error?.providerCode ?? "provider_error").slice(0,120)
-    }).catch(() => {});
+    let attemptLogged = false;
+    try {
+      await recordAttempt(database, {
+        agentId, missionId, provider, model,
+        requestReference: `${provider}:${reservationId}`,
+        status: needsReconciliation ? "reconciliation_required" : "failed",
+        httpStatus: error?.httpStatus ?? null,
+        providerErrorCode: error?.providerCode ?? "provider_error",
+        latencyMs,
+        errorSummary: "Provider request failed: " + String(error?.providerCode ?? "provider_error").slice(0,120)
+      });
+      attemptLogged = true;
+    } catch {}
     const retryable = error?.httpStatus === 429 || (Number(error?.httpStatus) >= 500 && Number(error?.httpStatus) !== 504);
-    if (!needsReconciliation && retryable && allowFailover && route.policy?.failover_enabled && route.policy.fallback_provider && route.policy.fallback_model) {
+    if (!needsReconciliation && attemptLogged && retryable && allowFailover && route.policy?.failover_enabled && route.policy.fallback_provider && route.policy.fallback_model) {
       return runAiForAgent({
         ...options,provider:route.policy.fallback_provider,model:route.policy.fallback_model,
         allowFailover:false
