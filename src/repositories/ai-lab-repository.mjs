@@ -233,12 +233,12 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       ORDER BY created_at DESC LIMIT 100
     `, [range.from,range.to,provider,model,agentId]),
     database.unsafe(`
-      SELECT id,mission_id,provider,model,attribution_type,allocation_share,status,evidence_reference,created_at,approved_by,approved_at
-      FROM ai_model_mission_attributions
-      WHERE created_at >= $1 AND created_at < $2
-        AND ($3::text IS NULL OR provider=$3) AND ($4::text IS NULL OR model=$4)
-        AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM missions m WHERE m.id=mission_id AND m.lead_agent_id=$5::uuid))
-      ORDER BY created_at DESC LIMIT 100
+      SELECT a.id,a.mission_id,a.provider,a.model,a.attribution_type,a.allocation_share,a.status,a.evidence_reference,a.created_at,a.approved_by,a.approved_at
+      FROM ai_model_mission_attributions a
+      WHERE a.created_at >= $1 AND a.created_at < $2
+        AND ($3::text IS NULL OR a.provider=$3) AND ($4::text IS NULL OR a.model=$4)
+        AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM missions m WHERE m.id=a.mission_id AND m.lead_agent_id=$5::uuid))
+      ORDER BY a.created_at DESC LIMIT 100
     `,[range.from,range.to,provider,model,agentId]),
     database.unsafe(`
       WITH revenue AS (
