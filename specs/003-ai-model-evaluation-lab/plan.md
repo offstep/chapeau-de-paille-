@@ -58,7 +58,8 @@ The implementation must normalize only documented usage fields and preserve prov
 - `src/ai/ai-runtime.mjs`: identity-bound entrypoint; validates request, resolves active provider/model and server price, reserves budget, invokes one adapter, settles actual usage and latency, releases reservation on safe failure; leaves unsettled reservations open for reconciliation when provider success is ambiguous.
 - `src/ai/usage-governor.mjs`: retain micro-USD arithmetic and add provider/model namespacing helpers.
 - `src/ai/lab-service.mjs`: deterministic aggregation, date validation, quality/evaluation validation, decision and attribution business rules.
-- `src/repositories/ai-lab-repository.mjs`: parameterized PostgreSQL persistence and read queries.
+- `src/repositories/ai-lab-repository.mjs`
+- `src/ai/lab-service.mjs`: parameterized PostgreSQL persistence and read queries.
 - Existing `runOpenAiForAgent` remains as a compatibility wrapper around the new gateway.
 
 ### Database migration 008
@@ -67,10 +68,11 @@ The implementation must normalize only documented usage fields and preserve prov
 2. Add provider configuration table (only provider status and safe metadata; no credentials).
 3. Add model catalog table with server-side rates in integer micro-USD per million tokens; disabled by default.
 4. Add provider-aware reservation and settlement functions while retaining old OpenAI function signatures.
-5. Add per-mission/model evaluation rows with quality, completion, reliability, human intervention, autonomy, evaluator and evidence.
-6. Add decision trace rows with proposing provider/model, executing agent, mission, rationale, evidence, risk, approval state, execution and outcome.
-7. Add mission/model attribution rows with direct/influenced classification, evidence, share, status and President approval.
-8. Add indexes for period, provider/model, agent, mission and decision queries.
+5. Add layered caps for global, agent, provider, model and optional agent × model; all new caps remain disabled until the President configures them.
+6. Add per-mission/model evaluation rows with quality, completion, reliability, human intervention, autonomy, evaluator and evidence.
+7. Add decision trace rows with proposing provider/model, executing agent, mission, rationale, evidence, risk, approval state, execution and outcome.
+8. Add mission/model attribution rows with direct/influenced classification, evidence, share, status and President approval.
+9. Add indexes for period, provider/model, agent, mission and decision queries.
 
 ### Financial formulas
 
@@ -82,7 +84,7 @@ For each mission and currency:
 - AI ROI = attributed profit / that model's actual AI cost. If AI cost = 0, ROI is null.
 - Margin = attributed profit / attributed revenue. If attributed revenue = 0, margin is null.
 - Influenced participation is reported separately and contributes zero attributed revenue/profit.
-- Each mission is calculated separately by currency. No implicit currency conversion.
+- Each mission is calculated separately by currency. AI provider usage is billed in USD; attributed net profit, margin and ROI are calculated only when mission revenue/direct costs are all USD. EUR/XOF amounts remain visible but net profit/ROI are marked non-calculable until a verified exchange rate exists.
 - The dashboard must also show unallocated mission share and missing financial evidence.
 
 ### HTTP contracts
@@ -110,6 +112,7 @@ Extend the existing presidential AI administration workspace with:
 ## Files affected
 
 - `migrations/008_ai_model_evaluation_lab.sql`
+- `migrations/009_ai_layered_budgets.sql`
 - `src/ai/provider-registry.mjs`
 - `src/ai/provider-adapters.mjs`
 - `src/ai/ai-runtime.mjs`
