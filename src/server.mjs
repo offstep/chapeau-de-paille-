@@ -151,6 +151,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
             b.enabled AS budget_enabled, b.monthly_limit_micro_usd,
             b.monthly_spent_micro_usd, b.monthly_reserved_micro_usd,
             b.allowed_models, i.auth_user_id, i.status AS identity_status,
+            COALESCE((SELECT json_agg(json_build_object('provider',mb.provider,'model',mb.model,'enabled',mb.enabled,'monthly_limit_micro_usd',mb.monthly_limit_micro_usd,'monthly_spent_micro_usd',mb.monthly_spent_micro_usd,'monthly_reserved_micro_usd',mb.monthly_reserved_micro_usd) ORDER BY mb.provider,mb.model) FROM ai_usage_agent_model_budgets mb WHERE mb.agent_id=a.id),'[]'::json) AS model_budgets,
             EXISTS(SELECT 1 FROM agent_service_credentials sc WHERE sc.agent_id=a.id AND sc.revoked_at IS NULL AND (sc.expires_at IS NULL OR sc.expires_at>now())) AS service_credential_active
           FROM agents a
           LEFT JOIN ai_usage_agent_budgets b ON b.agent_id=a.id
