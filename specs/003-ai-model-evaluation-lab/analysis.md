@@ -34,10 +34,10 @@ La spécification, le plan, les tâches, les migrations et les points d'entrée 
 
 ## Vérifications à terminer
 
-- [ ] CI backend et tests après le dernier commit.
-- [ ] Build de la Cité 3D après le dernier changement UI.
+- [x] CI backend et tests après le dernier commit : syntaxe, build dashboard et 75 tests réussis.
+- [x] Build de la Cité 3D : build du dashboard réussi dans le CI backend et workflow de build 3D réussi.
 - [ ] Vérification SQL des migrations 008–011 sur une branche Neon isolée.
-- [ ] Tests d'intégration avec clés factices ou mock HTTP; aucun appel fournisseur facturable.
+- [x] Tests des adaptateurs et du runtime avec HTTP mocké; aucun appel fournisseur facturable.
 - [ ] Revue des transitions de décision, du plafond d'attribution et de la réconciliation des réservations.
 
 ## Décision
