@@ -159,7 +159,7 @@ BEGIN
   INSERT INTO ai_usage_events(provider,model,agent_id,mission_id,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata,latency_ms,request_category,pricing_snapshot)
     VALUES(r.provider,r.model,r.agent_id::text,r.mission_id::text,p_input_tokens,p_output_tokens,
       total_cost::numeric/1000000,'USD',request_ref,
-      jsonb_build_object('reservation_id',r.id,'cost_unit','micro_usd','provider_request_id',p_provider_request_id),
+      jsonb_build_object('reservation_id',r.id,'cost_unit','micro_usd','provider_request_id',p_provider_request_id,'budget_overrun',total_cost>r.estimated_cost_micro_usd),
       p_latency_ms,p_request_category,r.pricing_snapshot);
   UPDATE ai_usage_reservations SET actual_cost_micro_usd=total_cost,status='settled',
     provider_request_id=p_provider_request_id,settled_at=now() WHERE id=p_reservation_id;
