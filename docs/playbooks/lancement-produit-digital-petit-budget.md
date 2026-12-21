@@ -7,7 +7,7 @@
 - **Aucune promesse de revenu.** Présenter les revenus comme des hypothèses ou des objectifs de test, jamais comme des garanties.
 - **Partir des compétences réelles de l'utilisateur.** Identifier et exploiter ce qu'il sait déjà faire (par exemple : montage vidéo, impression 3D, rédaction, design ou développement) plutôt que choisir une tendance sans rapport avec ses capacités.
 - **Valider les moyens d'encaissement avant de construire.** Vérifier dans le pays de l'utilisateur les moyens réellement disponibles pour recevoir, conserver et retirer les paiements (Mobile Money, PayPal ou plateforme compatible). Vérifier les frais, les conditions d'éligibilité, les délais et les éventuelles restrictions locales. **Ne rien construire avant cette vérification.**
-- **Contrôle humain absolu sur l'argent.** Claude et les agents ne touchent jamais à l'argent : ils ne paient pas, ne publient pas d'offre payante, ne transfèrent pas de fonds et ne retirent pas de revenus. L'utilisateur effectue lui-même les paiements, les publications et l'encaissement.
+- **Contrôle humain absolu sur l'argent.** Les agents ne touchent jamais à l'argent : ils ne paient pas, ne publient pas d'offre payante, ne transfèrent pas de fonds et ne retirent pas de revenus. L'utilisateur effectue lui-même les paiements, les publications et l'encaissement.
 - **Validation préalable des dépenses.** Avant toute dépense envisagée, présenter à l'utilisateur le montant exact, la devise, le bénéficiaire ou service, l'objet et la raison. Attendre son accord explicite. Ne jamais engager la dépense à sa place.
 
 ## Processus obligatoire
@@ -183,7 +183,7 @@ Interdictions : fausses promesses, faux témoignages, fausse familiarité, perso
 
 Prévoir au maximum **une relance**, envoyée après deux à trois jours si aucune réponse n'a été reçue. La relance doit être brève, polie et permettre au destinataire de décliner facilement. Ne pas multiplier les messages en l'absence de réponse ou après un refus.
 
-L'utilisateur reste responsable de l'envoi des messages. Claude prépare les textes, adapte les variantes et analyse les réponses ; aucun message n'est envoyé sans action explicite de l'utilisateur.
+L'utilisateur reste responsable de l'envoi des messages. L'agent prépare les textes, adapte les variantes et analyse les réponses ; aucun message n'est envoyé sans action explicite de l'utilisateur.
 
 ### Tableau de suivi de prospection
 
