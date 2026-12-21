@@ -154,13 +154,16 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
           AND ($5::uuid IS NULL OR agent_id=$5)
         GROUP BY provider,model
       )
-      SELECT c.*,COALESCE(a.attempts,c.successful_calls) AS attempts,
+      SELECT COALESCE(c.provider,a.provider) AS provider,COALESCE(c.model,a.model) AS model,
+        COALESCE(c.successful_calls,0) AS successful_calls,COALESCE(c.input_tokens,0) AS input_tokens,
+        COALESCE(c.output_tokens,0) AS output_tokens,COALESCE(c.cost_usd,0)::numeric(18,6) AS cost_usd,
+        c.avg_latency_ms,COALESCE(a.attempts,c.successful_calls,0) AS attempts,
         COALESCE(a.failed,0) AS failed,COALESCE(a.reconciliation_required,0) AS reconciliation_required,
-        CASE WHEN COALESCE(a.attempts,c.successful_calls)>0
-          THEN ROUND((COALESCE(a.succeeded,c.successful_calls)::numeric / COALESCE(a.attempts,c.successful_calls))*100,2)
+        CASE WHEN COALESCE(a.attempts,c.successful_calls,0)>0
+          THEN ROUND((COALESCE(a.succeeded,c.successful_calls,0)::numeric / COALESCE(a.attempts,c.successful_calls,0))*100,2)
           ELSE NULL END AS reliability_rate
-      FROM calls c LEFT JOIN attempts a USING(provider,model)
-      ORDER BY c.provider,c.model
+      FROM calls c FULL OUTER JOIN attempts a USING(provider,model)
+      ORDER BY provider,model
     `, [range.from,range.to,provider,model,agentId,category]),
     database.unsafe(`
       SELECT provider,model,mission_category,mission_complexity,COUNT(*)::int AS sample_size,
