@@ -78,7 +78,7 @@ The implementation must normalize only documented usage fields and preserve prov
 
 For each mission and currency:
 - Confirmed mission revenue = sum of `revenue_entries.amount` where status = `received`.
-- Direct mission expenses = sum of `budget_ledger.amount` where entry_type = `expense` and status = `recorded`.
+- Direct mission expenses = sum of `wallet_transactions.amount` joined to `wallet_accounts.currency`, where `mission_id` matches, `status='posted'`, `direction='debit'`, `transaction_type IN ('expense','payment')`, and `category <> 'ai_usage'`.
 - AI costs = actual `ai_usage_events.cost_amount` by provider/model for that mission.
 - For a verified direct allocation with share (s): attributed revenue = mission revenue × (s); attributed direct expense = mission expense × (s); attributed profit = attributed revenue − attributed direct expense − that model's actual AI cost.
 - AI ROI = attributed profit / that model's actual AI cost. If AI cost = 0, ROI is null.
