@@ -56,7 +56,7 @@ export async function saveAiEvaluation({ database, evaluation }) {
       mission_id,agent_id,provider,model,mission_category,mission_complexity,quality_score,
       completion_status,reliability_score,human_intervention_count,autonomy_score,
       evaluator_id,evaluation_method,evidence_reference,notes
-    ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+    ) VALUES($1,COALESCE($2,(SELECT lead_agent_id FROM missions WHERE id=$1)),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
     ON CONFLICT(mission_id,provider,model,evaluator_id) DO UPDATE SET
       agent_id=EXCLUDED.agent_id,mission_category=EXCLUDED.mission_category,
       mission_complexity=EXCLUDED.mission_complexity,quality_score=EXCLUDED.quality_score,
