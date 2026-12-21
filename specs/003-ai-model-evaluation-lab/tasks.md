@@ -60,3 +60,9 @@
 ## Addendum — Traçabilité financière par mission
 
 - [ ] T026 Link wallet funding requests and posted transactions to a mission, then calculate direct expenses only from posted debit transactions linked to that mission — `migrations/010_mission_finance_linkage.sql`, `src/domain/wallet.mjs`, `src/repositories/wallet-repository.mjs` — tests prove invalid mission IDs are rejected and unlinked expenses are excluded.
+
+
+## Addendum — Routage gouverné par mission
+
+- [ ] T027 Add mission-category routing policies with fixed, lowest-cost, best-quality, best-value and balanced strategies — `migrations/011_ai_mission_routing_policies.sql`, `src/ai/ai-runtime.mjs` — tests prove only enabled, allowed and budgeted models can be selected.
+- [ ] T028 Add explicit presidential failover configuration; allow fallback only after definitive HTTP 429/5xx responses, never after ambiguous timeouts — `src/server.mjs`, `src/ai/ai-runtime.mjs`, `city-3d/src/ai-lab.js` — tests verify disabled policy, enabled policy and timeout safety.
