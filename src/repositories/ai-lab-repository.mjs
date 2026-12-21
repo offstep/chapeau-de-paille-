@@ -154,6 +154,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
   const agentId = optionalFilter(filters.agentId);
   const category = optionalFilter(filters.category);
   const complexity = optionalFilter(filters.complexity);
+  const currency = optionalFilter(filters.currency);
   const [usage, evaluations, decisions, decisionRows, attributions, trend] = await Promise.all([
     database.unsafe(`
       WITH calls AS (
@@ -282,7 +283,11 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
     `, [range.from,range.to,provider,model,agentId])
   ]);
 
-  const financials = attributions.map(row => {
+  const financialRows = currency ? attributions.filter(row => {
+    const suffix = currency.toLowerCase();
+    return Number(row[`revenue_${suffix}`] || 0) > 0 || Number(row[`expenses_${suffix}`] || 0) > 0 || (currency === 'USD' && Number(row.ai_cost_usd || 0) > 0);
+  }) : attributions;
+  const financials = financialRows.map(row => {
     const share = Number(row.allocation_share);
     const nonUsd = Number(row.revenue_eur) > 0 || Number(row.expenses_eur) > 0 || Number(row.revenue_xof) > 0 || Number(row.expenses_xof) > 0;
     const calc = calculateAttributedFinancials({
@@ -293,5 +298,5 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
     return { ...row, ...calc, allocationShare: share, unallocatedShare: Math.max(0,1-Number(row.mission_allocated_share||0)) };
   });
 
-  return { range, filters: { provider,model,agentId,category,complexity }, usage, evaluations, decisions, decisionRows, financials, trend };
+  return { range, filters: { provider,model,agentId,category,complexity,currency }, usage, evaluations, decisions, decisionRows, financials, trend };
 }
