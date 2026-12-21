@@ -18,7 +18,7 @@
 ## Phase 4 — Verification
 - [x] T008 Add API tests for President-only issuance/revocation, agent denial and malformed identifier rejection; database-backed valid/expired/revoked token cases remain open.
 - [x] T009 Verify raw token is returned only once, the database stores SHA-256 only, and no server log path prints the Authorization header or raw token.
-- [ ] T010 Run full backend suite and isolated migration test (backend CI is green; isolated migration verification remains open).
+- [x] T010 Run full backend suite and isolated migration test — latest GitHub Actions CI passed (54 tests, 0 failures); migration 007 table exists on `ai-usage-governor-validation`; read-only check found zero credentials issued.
 - [x] T011 Review endpoint authorization; issuance and revocation now write audit events in the same database transaction as the credential change.
 - [x] T012 Propagate service-identity database failures to the server's 503 path instead of disguising outages as invalid credentials; pass the injected environment to database initialization.
 - [x] T013 Enforce strict UUID shape for credential revocation.
