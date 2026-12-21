@@ -77,7 +77,7 @@ test("settlement failure is marked for reconciliation and is not retried",async(
 test("category policy routes an agent to its fixed primary model",async()=>{
   const policy={mission_category:"commerce",strategy:"fixed",primary_provider:"anthropic",primary_model:"claude-test",failover_enabled:false};
   const db=fakeDb({policy});
-  const result=await runAiForAgent({...base,provider:null,model:null,requestCategory:"commerce",database:db,fetchImpl:async()=>response({id:"msg_route",model:"claude-test",content:[{type:"text",text:"routed"}],usage:{input_tokens:2,output_tokens:1}})});
+  const result=await runAiForAgent({...base,provider:null,model:null,requestCategory:"Commerce",database:db,fetchImpl:async()=>response({id:"msg_route",model:"claude-test",content:[{type:"text",text:"routed"}],usage:{input_tokens:2,output_tokens:1}})});
   assert.equal(result.provider,"anthropic");
   assert.equal(result.model,"claude-test");
 });
