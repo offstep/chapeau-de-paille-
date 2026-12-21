@@ -19,7 +19,15 @@ async function loadOverview(apiRequest,period,from,to,filters={}){
   let query;
   if(period==="custom")query="?period=custom&from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to);
   else query="?period="+encodeURIComponent(period);
-  for(const key of ["provider","model","agentId","category","complexity"])if(filters[key])query+="&"+key+"="+encodeURIComponent(filters[key]);
+  let provider=filters.provider||"";
+  let model=filters.model||"";
+  if(model.includes("/")){
+    const separator=model.indexOf("/");
+    if(!provider)provider=model.slice(0,separator);
+    model=model.slice(separator+1);
+  }
+  const params={provider,model,agentId:filters.agentId,category:filters.category,complexity:filters.complexity};
+  for(const key of Object.keys(params))if(params[key])query+="&"+key+"="+encodeURIComponent(params[key]);
   const response=await apiRequest("/api/ai/lab/overview"+query);
   return response.overview;
 }
