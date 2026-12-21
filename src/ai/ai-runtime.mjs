@@ -62,14 +62,14 @@ async function chooseRoutedModel({ database, agentId, policy, requestCategory, e
     WHERE m.enabled=true AND m.budget_enabled=true AND p.enabled=true AND p.budget_enabled=true
       AND (m.provider || '/' || m.model = ANY(b.allowed_models)
         OR (m.provider='openai' AND m.model=ANY(b.allowed_models)))
-      AND b.monthly_spent_micro_usd + b.monthly_reserved_micro_usd < b.monthly_limit_micro_usd
-      AND g.monthly_spent_micro_usd + g.monthly_reserved_micro_usd < g.monthly_limit_micro_usd
-      AND m.monthly_spent_micro_usd + m.monthly_reserved_micro_usd < m.monthly_limit_micro_usd
-      AND p.monthly_spent_micro_usd + p.monthly_reserved_micro_usd < p.monthly_limit_micro_usd
+      AND (CASE WHEN b.period_start=date_trunc('month',current_date)::date THEN b.monthly_spent_micro_usd ELSE 0 END) + b.monthly_reserved_micro_usd < b.monthly_limit_micro_usd
+      AND (CASE WHEN g.period_start=date_trunc('month',current_date)::date THEN g.monthly_spent_micro_usd ELSE 0 END) + g.monthly_reserved_micro_usd < g.monthly_limit_micro_usd
+      AND (CASE WHEN m.period_start=date_trunc('month',current_date)::date THEN m.monthly_spent_micro_usd ELSE 0 END) + m.monthly_reserved_micro_usd < m.monthly_limit_micro_usd
+      AND (CASE WHEN p.period_start=date_trunc('month',current_date)::date THEN p.monthly_spent_micro_usd ELSE 0 END) + p.monthly_reserved_micro_usd < p.monthly_limit_micro_usd
       AND NOT EXISTS (
         SELECT 1 FROM ai_usage_agent_model_budgets am
         WHERE am.agent_id=$1 AND am.provider=m.provider AND am.model=m.model
-          AND (am.enabled=false OR am.monthly_spent_micro_usd + am.monthly_reserved_micro_usd >= am.monthly_limit_micro_usd)
+          AND (am.enabled=false OR (CASE WHEN am.period_start=date_trunc('month',current_date)::date THEN am.monthly_spent_micro_usd ELSE 0 END) + am.monthly_reserved_micro_usd >= am.monthly_limit_micro_usd)
       )
   `,[agentId,requestCategory]);
   const candidates = rows.filter(row => {
