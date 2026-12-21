@@ -110,13 +110,13 @@ function renderFinancialRows(container,rows){
 export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   if(identity?.role!=="president")return;
   container.replaceChildren();
-  let providerPayload,budgetPayload,overview;
+  let providerPayload,budgetPayload,overview,routingPayload;
   try{
     [providerPayload,budgetPayload,overview]=await Promise.all([
       apiRequest("/api/ai/providers"),apiRequest("/api/ai/budgets"),loadOverview(apiRequest,"30",null,null,{})
     ]);
   }catch(error){
-    const p=panel(container,"LABORATOIRE IA","Données du laboratoire indisponibles","Appliquez les migrations IA 008 et 009, puis vérifiez la configuration de la base.");
+    const p=panel(container,"LABORATOIRE IA","Données du laboratoire indisponibles","Appliquez les migrations IA 008 à 011, puis vérifiez la configuration de la base.");
     p.append(el("p","ai-admin-warning",error.message));return;
   }
 
@@ -192,7 +192,34 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
     agentModelPanel.append(form);
   }
 
-  const labPanel=panel(container,"04 · PERFORMANCE","Comparaison des modèles","Les scores non évalués restent inconnus. Les classements doivent être lus par catégorie et complexité, avec le volume d’échantillons.");
+  const routingPanel=panel(container,"04 · ROUTAGE","Politiques par mission","Le routage automatique respecte les modèles autorisés et les plafonds. Le basculement n’est possible que si la Présidence active explicitement le failover.");
+  const modelOptions=[["","Aucun modèle"],...models.map(m=>[modelLabel(m),modelLabel(m)])];
+  const parseModel=value=>{if(!value)return {provider:null,model:null};const i=value.indexOf("/");return {provider:value.slice(0,i),model:value.slice(i+1)};};
+  const renderPolicyForm=policy=>{
+    const form=el("form","ai-admin-form");
+    const category=textInput(policy?.mission_category||"","Catégorie de mission (ex. commerce) ou *");
+    const strategy=select([["fixed","Modèle fixe"],["lowest_cost","Coût le plus bas"],["best_quality","Meilleure qualité"],["best_value","Meilleur rapport qualité / coût"]],policy?.strategy||"best_quality");
+    const primary=select(modelOptions,policy?.primary_provider?policy.primary_provider+"/"+policy.primary_model:"");
+    const fallback=select(modelOptions,policy?.fallback_provider?policy.fallback_provider+"/"+policy.fallback_model:"");
+    const failover=toggle("Autoriser le failover vers le modèle de secours",policy?.failover_enabled);
+    const enabled=toggle("Politique active",policy?.enabled);
+    const minSamples=numberInput(String(policy?.min_evaluation_samples??5),"1");minSamples.max="10000";
+    form.append(el("h4","",policy?"Politique · "+policy.mission_category:"Nouvelle politique"),field("Catégorie",category),field("Stratégie",strategy),field("Modèle principal / repli si données insuffisantes",primary),field("Modèle de secours",fallback),failover.wrap,enabled.wrap,field("Échantillons minimum pour qualité",minSamples));
+    const actions=el("div","ai-admin-actions");actions.append(button("Enregistrer la politique","primary"));const note=el("p","ai-admin-message","");form.append(actions,note);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();const save=form.querySelector("button");save.disabled=true;
+      try{
+        const p=parseModel(primary.value),fb=parseModel(fallback.value);
+        await apiRequest("/api/ai/routing-policies",{method:"PUT",body:JSON.stringify({missionCategory:category.value.trim(),strategy:strategy.value,primaryProvider:p.provider,primaryModel:p.model,fallbackProvider:fb.provider,fallbackModel:fb.model,failoverEnabled:failover.input.checked,enabled:enabled.input.checked,minEvaluationSamples:Number(minSamples.value)})});
+        msg(note,"Politique enregistrée.");await renderAiModelLab({apiRequest,identity,container,kpis});
+      }catch(error){msg(note,error.message,true);}finally{save.disabled=false;}
+    });
+    routingPanel.append(form);
+  };
+  for(const policy of safeRows(routingPayload.policies))renderPolicyForm(policy);
+  renderPolicyForm(null);
+
+  const labPanel=panel(container,"05 · PERFORMANCE","Comparaison des modèles","Les scores non évalués restent inconnus. Les classements doivent être lus par catégorie et complexité, avec le volume d’échantillons.");
   const filters=el("form","ai-admin-form ai-lab-filters");
   const period=select([["7","7 jours"],["30","30 jours"],["90","90 jours"],["custom","Dates personnalisées"]],"30");
   const from=document.createElement("input");from.type="date";from.hidden=true;
@@ -237,7 +264,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   filters.addEventListener("submit",event=>{event.preventDefault();refresh();});
   await refresh();
 
-  const evalPanel=panel(container,"05 · ÉVALUATION","Enregistrer une évaluation de mission","Seul le Président valide les scores et leur preuve. Une mission non évaluée ne reçoit aucun score implicite.");
+  const evalPanel=panel(container,"06 · ÉVALUATION","Enregistrer une évaluation de mission","Seul le Président valide les scores et leur preuve. Une mission non évaluée ne reçoit aucun score implicite.");
   const evalForm=el("form","ai-admin-form");
   const mission=textInput("","UUID de la mission");
   const model=makeModelSelect(models);
@@ -261,7 +288,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   });
   evalPanel.append(evalForm);
 
-  const attributionPanel=panel(container,"06 · RENTABILITÉ","Valider une attribution par mission","Une attribution directe répartit le revenu et les dépenses. Les influences indirectes ne reçoivent aucune part de bénéfice.");
+  const attributionPanel=panel(container,"07 · RENTABILITÉ","Valider une attribution par mission","Une attribution directe répartit le revenu et les dépenses. Les influences indirectes ne reçoivent aucune part de bénéfice.");
   const attributionForm=el("form","ai-admin-form");
   const attrMission=textInput("","UUID de la mission");
   const attrModel=makeModelSelect(models);
