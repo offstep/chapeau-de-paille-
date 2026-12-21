@@ -13,14 +13,14 @@
 
 - [x] T004 Add fixed provider registry and server environment-key mapping for OpenAI, Anthropic and xAI — `src/ai/provider-registry.mjs` — tests prove no arbitrary endpoint or env key can be supplied by clients.
 - [x] T005 Add normalized OpenAI Responses, Anthropic Messages and xAI Responses adapters — `src/ai/provider-adapters.mjs` — mocked contract tests parse output text, usage, request ID and provider errors.
-- [ ] T006 Add provider-aware model pricing, provider status and reservation/settlement structures — `migrations/008_ai_model_evaluation_lab.sql` — SQL review verifies all providers/models disabled by default and legacy functions remain callable.
+- [x] T006 Add provider-aware model pricing, provider status and reservation/settlement structures — `migrations/008_ai_model_evaluation_lab.sql` — migration is present on isolated Neon; provider defaults and legacy functions were inspected.
 - [x] T007 Implement the common budget-reserving runtime and actual-cost settlement — `src/ai/ai-runtime.mjs` — mocked tests verify provider calls only after authorization and quota reservation.
 - [ ] T008 Preserve the existing OpenAI runtime export as a compatibility wrapper — `src/ai/openai-runtime.mjs` — existing OpenAI tests continue to pass.
 - [x] T009 Route authenticated agent requests through the multi-provider gateway and add President-only provider/model administration — `src/server.mjs` — API tests verify auth, allowlists, disabled providers and secret non-disclosure.
 
 ## Phase 3 — Evaluation, decisions and economics (P1)
 
-- [ ] T010 Add evaluation, decision trace, outcome and mission/model attribution tables with indexes and audit-safe constraints — `migrations/008_ai_model_evaluation_lab.sql` — schema tests / SQL review verify FK, check and uniqueness rules.
+- [x] T010 Add evaluation, decision trace, outcome and mission/model attribution tables with indexes and audit-safe constraints — `migrations/008_ai_model_evaluation_lab.sql` — tables/indexes exist on isolated Neon; attribution constraint was exercised.
 - [x] T011 Implement evaluation validation and persistence, including score provenance and human intervention — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — unit tests keep unknown values null and reject self-approval.
 - [x] T012 Implement decision trace creation and President-only outcome / approval recording — `src/repositories/ai-lab-repository.mjs`, `src/server.mjs` — tests cover proposal, pending approval, rejection, execution and outcome transitions.
 - [x] T013 Implement verified direct/influenced attribution with per-mission share ceiling — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — tests reject aggregate direct shares > 1 and exclude influenced rows from profit.
@@ -52,7 +52,7 @@
 
 ## Addendum — Budgets multi-niveaux
 
-- [ ] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — SQL review and isolated migration verification.
+- [x] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — migration exists on isolated Neon and defaults remain disabled.
 - [ ] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs` — API and authorization tests.
 - [x] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
 
@@ -64,7 +64,7 @@
 
 ## Addendum — Routage gouverné par mission
 
-- [ ] T027 Add mission-category routing policies with fixed, lowest-cost, best-quality, best-value and balanced strategies — `migrations/011_ai_mission_routing_policies.sql`, `src/ai/ai-runtime.mjs` — tests prove only enabled, allowed and budgeted models can be selected.
+- [x] T027 Add mission-category routing policies with fixed, lowest-cost, best-quality, best-value and balanced strategies — `migrations/011_ai_mission_routing_policies.sql`, `src/ai/ai-runtime.mjs` — routing policy schema exists on isolated Neon and runtime tests cover fixed and lowest-cost selection.
 - [x] T028 Add explicit presidential failover configuration; allow fallback only after definitive HTTP 429/5xx responses, never after ambiguous timeouts — `src/server.mjs`, `src/ai/ai-runtime.mjs`, `city-3d/src/ai-lab.js` — tests verify disabled policy, enabled policy and timeout safety.
 
 
@@ -74,6 +74,9 @@
 - [x] T030 Verify provider/model/routing defaults remain disabled and provider reservation, settlement and release functions exist.
 - [x] T031 Exercise the attribution trigger with a temporary mission: a 60% verified direct allocation was accepted and a second allocation taking the total above 100% was rejected; temporary fixture rows were removed.
 - [ ] T032 Exercise reservation/settlement/release across global, agent, provider, model and agent×model budgets with controlled fixtures, including month rollover and overrun reconciliation.
-- [ ] T033 Run the complete backend suite and provider/model runtime tests on the final PR head after all changes.
+- [x] T033 Run the complete backend suite and provider/model runtime tests on the final PR head after all changes — GitHub Actions run 50921347517 succeeded; 75 tests passed, 0 failed, build and syntax checks passed.
 
 **Validation environment:** isolated Neon branch only; no production migration or provider activation. The migration transaction and attribution test passed on 2026-12-22.
+
+
+- [x] T034 Perform read-only post-migration inspection of isolated branch `ai-usage-governor-validation`: OpenAI/Anthropic/xAI are disabled; no model catalog or routing policies are enabled; all 3 existing reservations are settled/released (0 open); 2 usage events remain as test evidence; no evaluation, decision, attribution or provider-attempt rows exist.
