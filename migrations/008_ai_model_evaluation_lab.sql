@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS ai_model_evaluations (
   quality_score numeric(5,2) CHECK (quality_score IS NULL OR quality_score BETWEEN 0 AND 100),
   completion_status text NOT NULL CHECK (completion_status IN ('completed','partial','failed','unknown')),
   reliability_score numeric(5,2) CHECK (reliability_score IS NULL OR reliability_score BETWEEN 0 AND 100),
-  human_intervention_count integer NOT NULL DEFAULT 0 CHECK (human_intervention_count >= 0),
+  human_intervention_count integer CHECK (human_intervention_count IS NULL OR human_intervention_count >= 0),
   autonomy_score numeric(5,2) CHECK (autonomy_score IS NULL OR autonomy_score BETWEEN 0 AND 100),
   evaluator_id text NOT NULL,
   evaluation_method text NOT NULL CHECK (evaluation_method IN ('human_review','automated_rule','independent_model','customer_feedback')),
