@@ -107,3 +107,12 @@ test("lowest-cost routing chooses the cheapest allowed configured model",async()
   assert.equal(result.provider,"xai");
   assert.equal(result.model,"grok-cheap");
 });
+
+test("presidential failover never follows an ambiguous timeout",async()=>{
+  const policy={mission_category:"commerce",strategy:"fixed",primary_provider:"anthropic",primary_model:"claude-test",fallback_provider:"openai",fallback_model:"gpt-fallback",failover_enabled:true};
+  const db=fakeDb({policy});let calls=0;
+  await assert.rejects(runAiForAgent({...base,requestCategory:"commerce",database:db,fetchImpl:async()=>{calls++;throw new Error("network timeout");}}),e=>e.statusCode===504);
+  assert.equal(calls,1);
+  assert.equal(db.calls.filter(x=>x.query.includes("release_ai_usage_reservation")).length,0);
+  assert.ok(db.calls.some(x=>x.query.includes("INSERT INTO ai_provider_attempts")&&x.params[5]==="reconciliation_required"));
+});
