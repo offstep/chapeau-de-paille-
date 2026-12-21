@@ -15,10 +15,12 @@ test("agents cannot read provider governance or the model evaluation lab",async(
   const token="agent-token-for-ai-lab-tests-123456789";
   const env={AUTH_TOKENS_JSON:JSON.stringify([{token,role:ROLE.AGENT,actorId:"agent-1"}])};
   await withServer(env,async base=>{
-    for(const path of ["/api/ai/providers","/api/ai/lab/overview","/api/ai/lab/evaluations"]){
+    for(const path of ["/api/ai/providers","/api/ai/lab/overview"]){
       const response=await fetch(base+path,{headers:{authorization:"Bearer "+token}});
       assert.equal(response.status,403,path);
     }
+    const evaluation=await fetch(base+"/api/ai/lab/evaluations",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({})});
+    assert.equal(evaluation.status,403,"evaluation submission");
   });
 });
 
