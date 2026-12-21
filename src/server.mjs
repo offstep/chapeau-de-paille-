@@ -357,10 +357,12 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (!["fixed","lowest_cost","best_quality","best_value","balanced"].includes(body.strategy)) throw Object.assign(new Error("Stratégie de routage invalide."), { statusCode: 400 });
         if (typeof body.enabled !== "boolean" || typeof body.failoverEnabled !== "boolean") throw Object.assign(new Error("Les champs enabled et failoverEnabled doivent être booléens."), { statusCode: 400 });
         if (!Number.isSafeInteger(body.minEvaluationSamples) || body.minEvaluationSamples < 1 || body.minEvaluationSamples > 10000) throw Object.assign(new Error("Seuil d'échantillons invalide."), { statusCode: 400 });
+        if (body.primaryModel !== undefined && body.primaryModel !== null && typeof body.primaryModel !== "string") throw Object.assign(new Error("Modèle principal invalide."), { statusCode: 400 });
+        if (body.fallbackModel !== undefined && body.fallbackModel !== null && typeof body.fallbackModel !== "string") throw Object.assign(new Error("Modèle de secours invalide."), { statusCode: 400 });
         const primaryProvider = body.primaryProvider ? validateProviderId(body.primaryProvider) : null;
-        const primaryModel = body.primaryModel ? String(body.primaryModel).trim() : null;
+        const primaryModel = body.primaryModel ? body.primaryModel.trim() : null;
         const fallbackProvider = body.fallbackProvider ? validateProviderId(body.fallbackProvider) : null;
-        const fallbackModel = body.fallbackModel ? String(body.fallbackModel).trim() : null;
+        const fallbackModel = body.fallbackModel ? body.fallbackModel.trim() : null;
         if (Boolean(primaryProvider) !== Boolean(primaryModel) || Boolean(fallbackProvider) !== Boolean(fallbackModel)) throw Object.assign(new Error("Fournisseur et modèle doivent être renseignés ensemble."), { statusCode: 400 });
         if (body.strategy === "fixed" && !primaryProvider) throw Object.assign(new Error("La stratégie fixe exige un modèle principal."), { statusCode: 400 });
         if (body.failoverEnabled && !fallbackProvider) throw Object.assign(new Error("Le failover exige un modèle de secours."), { statusCode: 400 });
