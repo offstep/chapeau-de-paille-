@@ -250,9 +250,12 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
         }
         const body = await readJsonBody(request);
-        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) {
-          throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
-        }
+        const requestedProvider = body.provider ?? null;
+        const requestedModel = typeof body.model === "string" && body.model.trim() ? body.model.trim() : null;
+        if (Boolean(requestedProvider) !== Boolean(requestedModel)) throw Object.assign(new Error("Fournisseur et modèle doivent être indiqués ensemble."), { statusCode: 400 });
+        if (!requestedProvider && !body.requestCategory) throw Object.assign(new Error("Indiquez un modèle ou une catégorie disposant d'une politique de routage."), { statusCode: 400 });
+        if (requestedProvider) validateProviderId(requestedProvider);
+        if (requestedModel && requestedModel.length > 160) throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
         if (!(typeof body.input === "string" || Array.isArray(body.input) || (body.input && typeof body.input === "object"))) {
           throw Object.assign(new Error("Entrée IA invalide."), { statusCode: 400 });
         }
@@ -271,7 +274,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
         }
         const result = await runAiForAgent({
-          agentId, missionId, provider: body.provider ?? "openai", model: body.model.trim(),
+          agentId, missionId, provider: requestedProvider, model: requestedModel,
           input: body.input, maxOutputTokens, requestCategory: body.requestCategory ?? null,
           env, database
         });
