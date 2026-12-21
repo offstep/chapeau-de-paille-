@@ -23,7 +23,7 @@
 
 ## Phase 5 — Verification and rollout
 - [x] T012 Run backend tests and build CI on PR head.
-- [ ] T013 Validate migration on isolated Neon branch.
+- [x] T013 Validate migration on isolated Neon branch `ai-usage-governor-validation`: identity/budget tables and reserve/settle/release functions are present; global and agent budgets remain disabled; no reservation is open. Existing 600 micro-USD usage/spend is isolated test evidence, not production usage.
 - [ ] T014 Configure production secret/pricing and perform approved live smoke test.
 - [ ] T015 Obtain review before merge; do not merge automatically.
 
