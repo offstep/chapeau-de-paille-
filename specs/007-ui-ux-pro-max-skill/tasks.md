@@ -9,10 +9,10 @@
 
 ## Phase 2 — Verification
 - [ ] T004 Verify exact upstream commit/version and provenance.
-- [ ] T005 Validate skill metadata and referenced file paths.
-- [ ] T006 Run all README search examples with Python 3.
+- [x] T005 Validate skill metadata and referenced file paths.
+- [x] T006 Run the README UX, React stack and design-system search examples with Python 3 in GitHub Actions (all passed).
 - [ ] T007 Audit data-family licenses and generated dataset snapshots.
-- [ ] T008 Review size/performance impact of 52-file vendored skill.
+- [ ] T008 Review size/performance impact of the vendored skill (55 PR files including Spec Kit/CI; dataset footprint still needs review).
 
 ## Phase 3 — Adoption
 - [ ] T009 Confirm skill discovery by the target agent runtime.
