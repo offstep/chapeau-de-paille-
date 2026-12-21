@@ -101,7 +101,7 @@ export async function updateAiDecisionOutcome({ database, id, update }) {
       JSON.stringify(update.outcomeMetrics),update.approvedBy,update.approvedAt,update.executedAt]);
     await tx.unsafe(
       "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,before_state,after_state) VALUES('president',$1,'ai_model_decision.outcome_updated','ai_decision_trace',$2,$3::jsonb,$4::jsonb)",
-      [update.approvedBy ?? current.approved_by ?? "president",id,
+      [update.updatedBy,id,
         JSON.stringify({approvalStatus:current.approval_status,executionStatus:current.execution_status,outcomeStatus:current.outcome_status}),
         JSON.stringify({approvalStatus:rows[0].approval_status,executionStatus:rows[0].execution_status,outcomeStatus:rows[0].outcome_status})]
     );
