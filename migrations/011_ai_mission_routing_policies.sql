@@ -1,7 +1,7 @@
 -- Mission-category routing policies. Policies are disabled until the President enables them.
 CREATE TABLE IF NOT EXISTS ai_routing_policies (
   mission_category text PRIMARY KEY CHECK (length(trim(mission_category)) BETWEEN 1 AND 120),
-  strategy text NOT NULL DEFAULT 'fixed' CHECK (strategy IN ('fixed','lowest_cost','best_quality','best_value')),
+  strategy text NOT NULL DEFAULT 'fixed' CHECK (strategy IN ('fixed','lowest_cost','best_quality','best_value','balanced')),
   primary_provider text,
   primary_model text,
   fallback_provider text,
