@@ -266,15 +266,19 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const maxOutputTokens = body.maxOutputTokens ?? 2048;
         const missionId = body.missionId ?? null;
         const database = getDatabase(env);
-        const identities = await database.unsafe(
-          "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
-          [actor.actorId]
-        );
-        if (!identities[0]?.agent_id) {
-          throw Object.assign(new Error("Aucun agent actif n'est associé à ce compte."), { statusCode: 403 });
+        let agentId = actor.identityType === "service" ? actor.actorId : null;
+        if (!agentId) {
+          const identities = await database.unsafe(
+            "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
+            [actor.actorId]
+          );
+          agentId = identities[0]?.agent_id ?? null;
+        }
+        if (!agentId) {
+          throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
         }
         const result = await runOpenAiForAgent({
-          agentId: identities[0].agent_id,
+          agentId,
           missionId,
           model: body.model.trim(),
           input: body.input,
