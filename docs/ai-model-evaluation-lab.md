@@ -44,7 +44,7 @@ Le Président utilise **Gouvernance IA** dans la Cité 3D :
 
 Les tarifs sont saisis comme entiers en micro-USD par million de tokens. Exemple : 2,50 USD / million = 2 500 000 micro-USD. La version du prix est conservée avec l'événement pour permettre un audit historique. Ne pas copier un tarif sans vérifier le modèle, le contexte, le palier et la date chez le fournisseur.
 
-Les plafonds appliqués à chaque appel sont : global, agent, fournisseur, modèle et, si configuré, agent × modèle. Une réservation est créée avant l'appel réseau. Le coût réel est réglé à partir des tokens renvoyés par le fournisseur.
+Les plafonds appliqués à chaque appel sont : global, agent, fournisseur, modèle et, si configuré, agent × modèle. Une réservation est créée avant l'appel réseau avec une marge de sécurité de 20 % sur l'estimation. Le coût réel est réglé à partir des tokens renvoyés par le fournisseur; tout dépassement de la réservation est marqué dans les métadonnées et bloque ensuite les appels qui dépasseraient les plafonds.
 
 Les agents envoient `input`, et éventuellement `provider`, `model`, `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Si seul le modèle est indiqué, OpenAI est choisi pour compatibilité avec les anciens clients. Si fournisseur et modèle sont omis ensemble, le gateway applique la politique active de la catégorie de mission. Les demandes de dépense du portefeuille doivent aussi inclure `missionId` pour relier la dépense exécutée à la mission. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
 
