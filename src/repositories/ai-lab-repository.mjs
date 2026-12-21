@@ -16,25 +16,37 @@ export async function listAiProviderConfiguration({ database, env = process.env 
   };
 }
 
-export async function setAiProviderEnabled({ database, provider, enabled, actorId }) {
+export async function setAiProviderEnabled({ database, provider, enabled, budgetEnabled, monthlyLimitMicroUsd, actorId }) {
   const rows = await database.unsafe(
-    "UPDATE ai_provider_configs SET enabled=$2,updated_by=$3,updated_at=now() WHERE provider=$1 RETURNING provider,enabled,updated_by,updated_at",
-    [provider,enabled,actorId]
+    "UPDATE ai_provider_configs SET enabled=$2,budget_enabled=$3,monthly_limit_micro_usd=$4,updated_by=$5,updated_at=now() WHERE provider=$1 RETURNING provider,enabled,budget_enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,updated_by,updated_at",
+    [provider,enabled,budgetEnabled,monthlyLimitMicroUsd,actorId]
   );
   if (!rows[0]) throw Object.assign(new Error("Fournisseur IA introuvable."), { statusCode: 404 });
   return rows[0];
 }
 
-export async function upsertAiModel({ database, provider, model, enabled, inputRateMicroUsdPerMillion, outputRateMicroUsdPerMillion, pricingVersion, actorId }) {
+export async function upsertAiModel({ database, provider, model, enabled, budgetEnabled, monthlyLimitMicroUsd, inputRateMicroUsdPerMillion, outputRateMicroUsdPerMillion, pricingVersion, actorId }) {
   const rows = await database.unsafe(`
-    INSERT INTO ai_model_catalog(provider,model,enabled,input_rate_micro_usd_per_million,output_rate_micro_usd_per_million,pricing_version,updated_by)
-    VALUES($1,$2,$3,$4,$5,$6,$7)
+    INSERT INTO ai_model_catalog(provider,model,enabled,budget_enabled,monthly_limit_micro_usd,input_rate_micro_usd_per_million,output_rate_micro_usd_per_million,pricing_version,updated_by)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
     ON CONFLICT(provider,model) DO UPDATE SET enabled=EXCLUDED.enabled,
+      budget_enabled=EXCLUDED.budget_enabled,monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd,
       input_rate_micro_usd_per_million=EXCLUDED.input_rate_micro_usd_per_million,
       output_rate_micro_usd_per_million=EXCLUDED.output_rate_micro_usd_per_million,
       pricing_version=EXCLUDED.pricing_version,updated_by=EXCLUDED.updated_by,updated_at=now()
-    RETURNING provider,model,enabled,input_rate_micro_usd_per_million,output_rate_micro_usd_per_million,pricing_version,updated_by,updated_at
-  `, [provider,model,enabled,inputRateMicroUsdPerMillion,outputRateMicroUsdPerMillion,pricingVersion,actorId]);
+    RETURNING provider,model,enabled,budget_enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,input_rate_micro_usd_per_million,output_rate_micro_usd_per_million,pricing_version,updated_by,updated_at
+  `, [provider,model,enabled,budgetEnabled,monthlyLimitMicroUsd,inputRateMicroUsdPerMillion,outputRateMicroUsdPerMillion,pricingVersion,actorId]);
+  return rows[0];
+}
+
+export async function setAiAgentModelBudget({ database, agentId, provider, model, enabled, monthlyLimitMicroUsd, actorId }) {
+  const rows = await database.unsafe(`
+    INSERT INTO ai_usage_agent_model_budgets(agent_id,provider,model,enabled,monthly_limit_micro_usd,updated_by)
+    VALUES($1,$2,$3,$4,$5,$6)
+    ON CONFLICT(agent_id,provider,model) DO UPDATE SET enabled=EXCLUDED.enabled,
+      monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd,updated_by=EXCLUDED.updated_by,updated_at=now()
+    RETURNING agent_id,provider,model,enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,period_start
+  `,[agentId,provider,model,enabled,monthlyLimitMicroUsd,actorId]);
   return rows[0];
 }
 
