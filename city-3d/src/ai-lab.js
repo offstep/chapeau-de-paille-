@@ -91,16 +91,16 @@ function renderDecisionRows(container,rows,apiRequest,refresh){
 function renderFinancialRows(container,rows){
   if(!rows.length){container.append(el("p","ai-admin-warning","Aucune attribution financière vérifiée sur cette période."));return;}
   const table=el("table","ai-lab-table");const thead=el("thead","");const trh=el("tr","");
-  for(const label of ["Mission","Modèle","Type","Part","Revenu USD","Revenu EUR","Revenu XOF","Dépenses USD","Dépenses EUR","Dépenses XOF","Coût IA USD","Bénéfice USD"])trh.append(el("th","",label));
+  for(const label of ["Mission","Modèle","Type","Part","Non attribuée","Revenu USD","Revenu EUR","Revenu XOF","Dépenses USD","Dépenses EUR","Dépenses XOF","Coût IA USD","Bénéfice USD"])trh.append(el("th","",label));
   thead.append(trh);table.append(thead);const tbody=el("tbody","");
   for(const row of rows){
     const share=Number(row.allocation_share);
     const tr=el("tr","");
-    const values=[row.mission_id,row.provider+"/"+row.model,row.attribution_type,Math.round(share*100)+" %",
+    const values=[row.mission_id,row.provider+"/"+row.model,row.attribution_type,Math.round(share*100)+" %",Math.round(Number(row.unallocatedShare||0)*100)+" %",
       Number(row.revenue_usd||0)*share,Number(row.revenue_eur||0)*share,Number(row.revenue_xof||0)*share,
       Number(row.expenses_usd||0)*share,Number(row.expenses_eur||0)*share,Number(row.expenses_xof||0)*share,
       usd(row.ai_cost_usd),row.financiallyAttributed?usd(row.attributedProfit):"Non calculable"];
-    values.forEach((value,index)=>tr.append(el("td","",index>=4&&index<=9?Number(value).toFixed(2):String(value)));
+    values.forEach((value,index)=>tr.append(el("td","",index>=5&&index<=10?Number(value).toFixed(2):String(value)));
     tbody.append(tr);
   }
   table.append(tbody);container.append(table);
