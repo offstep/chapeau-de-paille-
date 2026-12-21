@@ -198,7 +198,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const renderPolicyForm=policy=>{
     const form=el("form","ai-admin-form");
     const category=textInput(policy?.mission_category||"","Catégorie de mission (ex. commerce) ou *");
-    const strategy=select([["fixed","Modèle fixe"],["lowest_cost","Coût le plus bas"],["best_quality","Meilleure qualité"],["best_value","Meilleur rapport qualité / coût"]],policy?.strategy||"best_quality");
+    const strategy=select([["fixed","Modèle fixe"],["lowest_cost","Coût le plus bas"],["best_quality","Meilleure qualité"],["best_value","Meilleur rapport qualité / coût"],["balanced","Équilibré : qualité, fiabilité, vitesse, coût"]],policy?.strategy||"best_quality");
     const primary=select(modelOptions,policy?.primary_provider?policy.primary_provider+"/"+policy.primary_model:"");
     const fallback=select(modelOptions,policy?.fallback_provider?policy.fallback_provider+"/"+policy.fallback_model:"");
     const failover=toggle("Autoriser le failover vers le modèle de secours",policy?.failover_enabled);
