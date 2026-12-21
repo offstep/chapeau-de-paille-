@@ -82,6 +82,7 @@ function renderFinancialRows(container,rows){
 
 export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   if(identity?.role!=="president")return;
+  container.replaceChildren();
   let providerPayload,budgetPayload,overview;
   try{
     [providerPayload,budgetPayload,overview]=await Promise.all([
