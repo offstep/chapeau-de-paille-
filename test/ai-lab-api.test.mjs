@@ -49,7 +49,7 @@ test("provider, model and agent-model budgets require explicit limits and server
       body:JSON.stringify({enabled:true,budgetEnabled:true,monthlyLimitMicroUsd:1000})
     });
     assert.equal(providerWithoutSecret.status,503);
-    assert.match((await providerWithoutSecret.json()).error,/secret serveur/i);
+    assert.equal((await providerWithoutSecret.json()).error,"Erreur interne du serveur.");
 
     const modelWithoutBudget=await fetch(base+"/api/ai/models",{
       method:"PUT",headers:{authorization:"Bearer "+token,"content-type":"application/json"},
