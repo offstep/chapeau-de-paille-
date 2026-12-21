@@ -91,15 +91,20 @@ function renderDecisionRows(container,rows,apiRequest,refresh){
 function renderFinancialRows(container,rows){
   if(!rows.length){container.append(el("p","ai-admin-warning","Aucune attribution financière vérifiée sur cette période."));return;}
   const table=el("table","ai-lab-table");const thead=el("thead","");const trh=el("tr","");
-  for(const label of ["Mission","Modèle","Type","Part","Revenu attribué","Dépenses directes","Coût IA USD","Bénéfice attribué"])trh.append(el("th","",label));
+  for(const label of ["Mission","Modèle","Type","Part","Revenu USD","Revenu EUR","Revenu XOF","Dépenses USD","Dépenses EUR","Dépenses XOF","Coût IA USD","Bénéfice USD"])trh.append(el("th","",label));
   thead.append(trh);table.append(thead);const tbody=el("tbody","");
   for(const row of rows){
+    const share=Number(row.allocation_share);
     const tr=el("tr","");
-    const values=[row.mission_id,row.provider+"/"+row.model,row.attribution_type,Math.round(Number(row.allocation_share)*100)+" %",Number(row.revenueAttributed||0).toFixed(2)+" "+(row.currency==="MIXED"?"multi":row.currency),Number(row.directExpensesAttributed||0).toFixed(2),usd(row.ai_cost_usd),row.financiallyAttributed?usd(row.attributedProfit):"Non calculable"];
-    for(const v of values)tr.append(el("td","",String(v)));tbody.append(tr);
+    const values=[row.mission_id,row.provider+"/"+row.model,row.attribution_type,Math.round(share*100)+" %",
+      Number(row.revenue_usd||0)*share,Number(row.revenue_eur||0)*share,Number(row.revenue_xof||0)*share,
+      Number(row.expenses_usd||0)*share,Number(row.expenses_eur||0)*share,Number(row.expenses_xof||0)*share,
+      usd(row.ai_cost_usd),row.financiallyAttributed?usd(row.attributedProfit):"Non calculable"];
+    values.forEach((value,index)=>tr.append(el("td","",index>=4&&index<=9?Number(value).toFixed(2):String(value)));
+    tbody.append(tr);
   }
   table.append(tbody);container.append(table);
-  container.append(el("p","ai-admin-warning","Les missions avec revenus/dépenses EUR ou XOF restent hors bénéfice net tant qu’un taux de change vérifié n’est pas configuré. Les influences indirectes ne reçoivent aucune part de bénéfice."));
+  container.append(el("p","ai-admin-warning","Les montants EUR et XOF restent séparés. Le bénéfice USD n’est calculé que si la mission ne contient aucun revenu ou coût direct non-USD. Les influences indirectes ne reçoivent aucune part de bénéfice."));
 }
 
 export async function renderAiModelLab({apiRequest,identity,container,kpis}){
