@@ -87,6 +87,7 @@ export function validateDecisionProposal(body, actor) {
   const proposedByAgentId = optionalUuid(body.proposedByAgentId, "Agent proposant");
   const executedByAgentId = optionalUuid(body.executedByAgentId, "Agent exécutant");
   if (actor?.identityType === "service" && proposedByAgentId && proposedByAgentId !== actor.actorId) invalid("Un agent ne peut pas proposer au nom d'un autre agent.", 403);
+  if (actor?.role !== "president" && body.approvalRequired === false) invalid("Seul le Président peut déclarer une décision dispensée d'approbation.",403);
   return Object.freeze({
     missionId, linkedDecisionId, provider, model,
     proposedByAgentId: proposedByAgentId ?? (actor?.identityType === "service" ? actor.actorId : null),
@@ -108,16 +109,19 @@ export function validateDecisionOutcome(current, body, actor) {
   if (!["pending","approved","rejected","not_required"].includes(approvalStatus)) invalid("Statut d'approbation invalide.");
   if (!["proposed","approved","rejected","executed","failed","not_executed"].includes(executionStatus)) invalid("Statut d'exécution invalide.");
   if (!["unknown","success","partial","failure"].includes(outcomeStatus)) invalid("Issue de décision invalide.");
-  if (current.approval_required && executionStatus === "executed" && approvalStatus !== "approved") invalid("Une décision réservée ne peut être exécutée sans approbation présidentielle.");
+  if (current.approval_required && ["approved","executed"].includes(executionStatus) && approvalStatus !== "approved") invalid("Une décision réservée ne peut être approuvée ou exécutée sans approbation présidentielle.");
   if (!current.approval_required && approvalStatus !== "not_required") invalid("Cette décision ne requiert pas d'approbation.");
   if (executionStatus === "executed" && outcomeStatus === "unknown") invalid("Une décision exécutée doit avoir une issue renseignée.");
+  if (["success","partial","failure"].includes(outcomeStatus) && !["executed","failed"].includes(executionStatus)) invalid("Une issue ne peut être enregistrée qu'après exécution ou échec.");
+  if (current.execution_status === "executed" && executionStatus !== "executed") invalid("Une exécution confirmée ne peut pas être annulée dans le registre; créez une nouvelle décision corrective.");
   return Object.freeze({
     approvalStatus, executionStatus, outcomeStatus,
     outcomeSummary: body.outcomeSummary ? boundedText(body.outcomeSummary, "Résumé du résultat", 1, 4000) : null,
     outcomeMetrics: body.outcomeMetrics && typeof body.outcomeMetrics === "object" && !Array.isArray(body.outcomeMetrics) ? body.outcomeMetrics : {},
     approvedBy: approvalStatus === "approved" ? boundedText(actor.actorId, "Président", 1, 200) : current.approved_by,
     approvedAt: approvalStatus === "approved" ? new Date().toISOString() : current.approved_at,
-    executedAt: executionStatus === "executed" ? new Date().toISOString() : current.executed_at
+    executedAt: executionStatus === "executed" ? new Date().toISOString() : current.executed_at,
+    updatedBy: boundedText(actor.actorId, "Président", 1, 200)
   });
 }
 
