@@ -112,8 +112,8 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   container.replaceChildren();
   let providerPayload,budgetPayload,overview,routingPayload;
   try{
-    [providerPayload,budgetPayload,overview]=await Promise.all([
-      apiRequest("/api/ai/providers"),apiRequest("/api/ai/budgets"),loadOverview(apiRequest,"30",null,null,{})
+    [providerPayload,budgetPayload,overview,routingPayload]=await Promise.all([
+      apiRequest("/api/ai/providers"),apiRequest("/api/ai/budgets"),loadOverview(apiRequest,"30",null,null,{}),apiRequest("/api/ai/routing-policies")
     ]);
   }catch(error){
     const p=panel(container,"LABORATOIRE IA","Données du laboratoire indisponibles","Appliquez les migrations IA 008 à 011, puis vérifiez la configuration de la base.");
