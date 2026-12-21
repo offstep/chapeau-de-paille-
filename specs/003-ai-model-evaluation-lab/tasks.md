@@ -5,40 +5,40 @@
 
 ## Phase 1 — Baseline and contracts
 
-- [ ] T001 Confirm current branch ancestry, PR #9 / #12 compatibility, package scripts and baseline tests — repository state — record SHA and CI state.
-- [ ] T002 Add deterministic validation helpers for provider/model identifiers, date ranges, evaluation payloads, decision transitions and attribution shares — `src/ai/lab-service.mjs` — unit tests reject malformed and unauthorized states.
+- [x] T001 Confirm current branch ancestry, PR #9 / #12 compatibility, package scripts and baseline tests — repository state — record SHA and CI state.
+- [x] T002 Add deterministic validation helpers for provider/model identifiers, date ranges, evaluation payloads, decision transitions and attribution shares — `src/ai/lab-service.mjs` — unit tests reject malformed and unauthorized states.
 - [ ] T003 Add regression tests for existing OpenAI call compatibility and namespaced provider/model allowlists — `test/ai-runtime.test.mjs` — legacy request defaults to OpenAI and preserves the old response shape.
 
 ## Phase 2 — Provider-aware gateway (P1)
 
-- [ ] T004 Add fixed provider registry and server environment-key mapping for OpenAI, Anthropic and xAI — `src/ai/provider-registry.mjs` — tests prove no arbitrary endpoint or env key can be supplied by clients.
-- [ ] T005 Add normalized OpenAI Responses, Anthropic Messages and xAI Responses adapters — `src/ai/provider-adapters.mjs` — mocked contract tests parse output text, usage, request ID and provider errors.
+- [x] T004 Add fixed provider registry and server environment-key mapping for OpenAI, Anthropic and xAI — `src/ai/provider-registry.mjs` — tests prove no arbitrary endpoint or env key can be supplied by clients.
+- [x] T005 Add normalized OpenAI Responses, Anthropic Messages and xAI Responses adapters — `src/ai/provider-adapters.mjs` — mocked contract tests parse output text, usage, request ID and provider errors.
 - [ ] T006 Add provider-aware model pricing, provider status and reservation/settlement structures — `migrations/008_ai_model_evaluation_lab.sql` — SQL review verifies all providers/models disabled by default and legacy functions remain callable.
-- [ ] T007 Implement the common budget-reserving runtime and actual-cost settlement — `src/ai/ai-runtime.mjs` — mocked tests verify provider calls only after authorization and quota reservation.
+- [x] T007 Implement the common budget-reserving runtime and actual-cost settlement — `src/ai/ai-runtime.mjs` — mocked tests verify provider calls only after authorization and quota reservation.
 - [ ] T008 Preserve the existing OpenAI runtime export as a compatibility wrapper — `src/ai/openai-runtime.mjs` — existing OpenAI tests continue to pass.
-- [ ] T009 Route authenticated agent requests through the multi-provider gateway and add President-only provider/model administration — `src/server.mjs` — API tests verify auth, allowlists, disabled providers and secret non-disclosure.
+- [x] T009 Route authenticated agent requests through the multi-provider gateway and add President-only provider/model administration — `src/server.mjs` — API tests verify auth, allowlists, disabled providers and secret non-disclosure.
 
 ## Phase 3 — Evaluation, decisions and economics (P1)
 
 - [ ] T010 Add evaluation, decision trace, outcome and mission/model attribution tables with indexes and audit-safe constraints — `migrations/008_ai_model_evaluation_lab.sql` — schema tests / SQL review verify FK, check and uniqueness rules.
-- [ ] T011 Implement evaluation validation and persistence, including score provenance and human intervention — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — unit tests keep unknown values null and reject self-approval.
-- [ ] T012 Implement decision trace creation and President-only outcome / approval recording — `src/repositories/ai-lab-repository.mjs`, `src/server.mjs` — tests cover proposal, pending approval, rejection, execution and outcome transitions.
-- [ ] T013 Implement verified direct/influenced attribution with per-mission share ceiling — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — tests reject aggregate direct shares > 1 and exclude influenced rows from profit.
+- [x] T011 Implement evaluation validation and persistence, including score provenance and human intervention — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — unit tests keep unknown values null and reject self-approval.
+- [x] T012 Implement decision trace creation and President-only outcome / approval recording — `src/repositories/ai-lab-repository.mjs`, `src/server.mjs` — tests cover proposal, pending approval, rejection, execution and outcome transitions.
+- [x] T013 Implement verified direct/influenced attribution with per-mission share ceiling — `src/ai/lab-service.mjs`, `src/repositories/ai-lab-repository.mjs` — tests reject aggregate direct shares > 1 and exclude influenced rows from profit.
 - [ ] T014 Implement period-based model metrics and financial aggregation by currency — `src/repositories/ai-lab-repository.mjs` — tests use only received revenue, recorded direct expenses and actual AI costs; zero denominator returns null.
-- [ ] T015 Add President-only laboratory APIs for overview, evaluations, decisions, outcomes and attributions — `src/server.mjs` — API tests verify role enforcement and filter validation.
+- [x] T015 Add President-only laboratory APIs for overview, evaluations, decisions, outcomes and attributions — `src/server.mjs` — API tests verify role enforcement and filter validation.
 
 ## Phase 4 — Presidential dashboard (P1)
 
-- [ ] T016 Add provider/model governance controls with safe disabled defaults — `city-3d/src/ai-admin.js` — UI renders active/disabled state and saves only through President APIs.
-- [ ] T017 Add period and category filters, model comparison, quality/autonomy/reliability/latency and sample sizes — `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — empty, loading, error and insufficient-sample states are handled.
-- [ ] T018 Add decision trace and financial attribution views with verified/provisional/influenced distinctions — `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — pending decisions and unverified economics cannot display as verified profit.
+- [x] T016 Add provider/model governance controls with safe disabled defaults — `city-3d/src/ai-admin.js` — UI renders active/disabled state and saves only through President APIs.
+- [x] T017 Add period and category filters, model comparison, quality/autonomy/reliability/latency and sample sizes — `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — empty, loading, error and insufficient-sample states are handled.
+- [x] T018 Add decision trace and financial attribution views with verified/provisional/influenced distinctions — `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — pending decisions and unverified economics cannot display as verified profit.
 
 ## Phase 5 — Documentation and final verification
 
-- [ ] T019 Document provider configuration, price updates, evaluation methodology, attribution rules, migration and safe activation — `docs/ai-model-evaluation-lab.md` — docs match actual contracts and no production activation is implied.
-- [ ] T020 Update syntax check list and run targeted provider/lab tests — `package.json`, `test/` — targeted tests pass.
-- [ ] T021 Run `npm run check`, `npm test` and the city dashboard production build — repository — record actual command outputs.
-- [ ] T022 Run convergence review against every functional requirement and record remaining gaps — `specs/003-ai-model-evaluation-lab/` — no requirement marked complete without evidence.
+- [x] T019 Document provider configuration, price updates, evaluation methodology, attribution rules, migration and safe activation — `docs/ai-model-evaluation-lab.md` — docs match actual contracts and no production activation is implied.
+- [x] T020 Update syntax check list and run targeted provider/lab tests — `package.json`, `test/` — targeted tests pass.
+- [x] T021 Run `npm run check`, `npm test` and the city dashboard production build — repository — record actual command outputs.
+- [x] T022 Run convergence review against every functional requirement and record remaining gaps — `specs/003-ai-model-evaluation-lab/` — no requirement marked complete without evidence.
 
 ## Dependencies and completion
 
@@ -54,7 +54,7 @@
 
 - [ ] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — SQL review and isolated migration verification.
 - [ ] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs` — API and authorization tests.
-- [ ] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
+- [x] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
 
 
 ## Addendum — Traçabilité financière par mission
@@ -65,4 +65,4 @@
 ## Addendum — Routage gouverné par mission
 
 - [ ] T027 Add mission-category routing policies with fixed, lowest-cost, best-quality, best-value and balanced strategies — `migrations/011_ai_mission_routing_policies.sql`, `src/ai/ai-runtime.mjs` — tests prove only enabled, allowed and budgeted models can be selected.
-- [ ] T028 Add explicit presidential failover configuration; allow fallback only after definitive HTTP 429/5xx responses, never after ambiguous timeouts — `src/server.mjs`, `src/ai/ai-runtime.mjs`, `city-3d/src/ai-lab.js` — tests verify disabled policy, enabled policy and timeout safety.
+- [x] T028 Add explicit presidential failover configuration; allow fallback only after definitive HTTP 429/5xx responses, never after ambiguous timeouts — `src/server.mjs`, `src/ai/ai-runtime.mjs`, `city-3d/src/ai-lab.js` — tests verify disabled policy, enabled policy and timeout safety.
