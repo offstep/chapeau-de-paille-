@@ -110,9 +110,6 @@ En tant que Président, je veux activer ou suspendre chaque fournisseur, contrô
 - **FR-019**: Les appels déjà existants OpenAI doivent rester compatibles pendant la migration vers le gateway multi-fournisseurs.
 - **FR-020**: Les modèles non configurés, non tarifés ou désactivés doivent être refusés avant toute dépense.
 - **FR-021**: Le système MUST appliquer des plafonds séparés au niveau global, agent, fournisseur, modèle et, lorsqu'il est configuré, agent × modèle.
-- **FR-019**: Les appels déjà existants OpenAI doivent rester compatibles pendant la migration vers le gateway multi-fournisseurs.
-- **FR-020**: Les modèles non configurés, non tarifés ou désactivés doivent être refusés avant toute dépense.
-- **FR-021**: Le système MUST appliquer des plafonds séparés au niveau global, agent, fournisseur, modèle et, lorsqu'il est configuré, agent × modèle.
 
 ## Security, permissions and governance
 
