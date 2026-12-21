@@ -99,7 +99,7 @@ Le failover est désactivé par défaut. Il ne se produit que si la politique co
 
 Une trace de décision conserve le modèle proposant, l'agent proposant, l'agent exécutant, la mission, la justification, les preuves, le risque, l'approbation présidentielle requise, l'exécution et l'issue.
 
-Les états sont distincts : proposée, approuvée/rejetée, exécutée/échouée/non exécutée, puis résultat inconnu/succès/partiel/échec. Une décision réservée ne peut pas être marquée exécutée sans approbation présidentielle. Une proposition n'est jamais comptée comme une décision réussie.
+Les états sont distincts : proposée, approuvée/rejetée, exécutée/échouée/non exécutée, puis résultat inconnu/succès/partiel/échec. Une décision réservée ne peut pas être marquée exécutée sans approbation présidentielle. Les décisions à risque élevé ou critique exigent une preuve et une approbation présidentielle. Un agent ne peut pas proposer au nom d'un autre agent ni se désigner comme exécutant d'un autre agent. Une proposition n'est jamais comptée comme une décision réussie.
 
 ## Rentabilité et attribution
 
