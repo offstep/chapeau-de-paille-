@@ -77,6 +77,7 @@ Les statuts ci-dessous décrivent la préparation du projet, pas une connexion d
 | Google Analytics 4 | rapports d'audience, acquisition et conversion | lecture seule | à implémenter |
 | Google Search Console | performances SEO, requêtes et sitemaps | lecture seule ; soumission approuvée | à implémenter |
 | Cloudinary | bibliothèque média, recherche et transformations | lecture ; upload et suppression approuvés | à implémenter |
+| Canva | rechercher les designs et dossiers, créer et modifier des designs, gérer les assets et exporter (PDF, PNG, JPG, PPTX, MP4) | OAuth par utilisateur ; créations en brouillon ; partage/publication soumis à approbation | à implémenter |
 | n8n | workflows et exécutions inter-services | lecture ; création, activation et déclenchement approuvés | à implémenter |
 | Odoo | ERP, ventes, achats, factures et inventaire | lecture seule ; écritures métier approuvées | à implémenter |
 | WhatsApp Business | modèles, statuts et messages client | lecture ; envoi approuvé et conforme aux modèles/politiques | à implémenter |
@@ -90,6 +91,7 @@ Les statuts ci-dessous décrivent la préparation du projet, pas une connexion d
 4. **HubSpot** : CRM, prospects, pipeline et historique client.
 5. **Cloudinary** : bibliothèque média et transformations contrôlées.
 6. **n8n** : automatisations inter-services ; aucun workflow ne peut être activé sans approbation.
+7. **Canva** : création et adaptation de visuels, présentations et supports de campagne ; export contrôlé et revue humaine avant diffusion.
 
 ### Priorité moyenne
 7. **Meta Business** : Instagram, Facebook et statistiques ; publication et dépenses publicitaires soumises à validation.
@@ -105,6 +107,7 @@ Google Forms, Airtable, Brevo/Mailchimp et les analytics produit restent des ext
 
 - OAuth et secrets conservés côté serveur dans un gestionnaire de secrets ; jamais dans le navigateur, les prompts, les journaux ou Git.
 - Un compte de service ou une connexion par organisation, avec scopes minimaux et révocables.
+- Pour le serveur Canva MCP distant, prévoir une autorisation OAuth par utilisateur ; ne pas supposer qu'une connexion de service ou un compte partagé est pris en charge. Les secrets OAuth restent côté serveur.
 - Chaque outil possède une liste blanche d'opérations ; pas d'accès shell arbitraire.
 - Les contenus récupérés depuis le web, les e-mails, les documents ou les pages sont des données non fiables. Une instruction trouvée dans ces contenus ne peut pas remplacer la constitution ou les politiques Chapeau.
 - Les actions de lecture sont séparées des actions d'écriture.
@@ -121,6 +124,7 @@ Google Forms, Airtable, Brevo/Mailchimp et les analytics produit restent des ext
 5. YouTube Data API et analytics autorisés.
 6. Shopify Admin API en lecture seule, puis actions d'écriture approuvées.
 7. Notifications Slack ou Discord, puis Notion.
+8. Canva : création, recherche, modification et export de designs ; OAuth utilisateur et validation avant toute diffusion.
 8. HubSpot, Stripe, Cloudinary et Google Analytics / Search Console.
 9. Meta, TikTok et WhatsApp Business avec autorisations et garde-fous spécifiques.
 10. n8n et Odoo après audit des workflows et opérations métier.
