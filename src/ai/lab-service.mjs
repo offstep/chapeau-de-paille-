@@ -55,19 +55,24 @@ export function validateEvaluation(body, evaluatorId) {
   if (!METHODS.has(method)) invalid("Méthode d'évaluation invalide.");
   const humanInterventionCount = body.humanInterventionCount === undefined || body.humanInterventionCount === null ? null : body.humanInterventionCount;
   if (humanInterventionCount !== null && (!Number.isSafeInteger(humanInterventionCount) || humanInterventionCount < 0 || humanInterventionCount > 10000)) invalid("Nombre d'interventions humaines invalide.");
-  let autonomyScore = numericScore(body.autonomyScore, "Score d'autonomie");
+  const autonomyScore = numericScore(body.autonomyScore, "Score d'autonomie");
+  const qualityScore = numericScore(body.qualityScore, "Score qualité");
+  const reliabilityScore = numericScore(body.reliabilityScore, "Score fiabilité");
   if (autonomyScore === 100 && humanInterventionCount !== 0) invalid("Une autonomie de 100 % exige la confirmation de zéro intervention humaine.");
+  const evidenceReference = body.evidenceReference ? boundedText(body.evidenceReference, "Référence de preuve", 4, 1000) : null;
+  const hasEvaluationData = qualityScore !== null || reliabilityScore !== null || autonomyScore !== null || completionStatus !== "unknown" || humanInterventionCount !== null;
+  if (hasEvaluationData && !evidenceReference) invalid("Une référence de preuve est obligatoire dès qu'une évaluation contient un score ou un résultat.");
   return Object.freeze({
     missionId, agentId: optionalUuid(body.agentId, "Agent"), provider, model,
     missionCategory: body.missionCategory ? boundedText(body.missionCategory, "Catégorie", 1, 120).toLowerCase() : null,
     missionComplexity: complexity,
-    qualityScore: numericScore(body.qualityScore, "Score qualité"),
+    qualityScore,
     completionStatus,
-    reliabilityScore: numericScore(body.reliabilityScore, "Score fiabilité"),
+    reliabilityScore,
     humanInterventionCount, autonomyScore,
     evaluatorId: boundedText(evaluatorId, "Évaluateur", 1, 200),
     evaluationMethod: method,
-    evidenceReference: body.evidenceReference ? boundedText(body.evidenceReference, "Référence de preuve", 4, 1000) : null,
+    evidenceReference,
     notes: body.notes ? boundedText(body.notes, "Notes", 1, 4000) : null
   });
 }
