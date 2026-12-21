@@ -59,7 +59,7 @@ export function validateEvaluation(body, evaluatorId) {
   if (humanInterventionCount > 0 && autonomyScore === 100) invalid("Une mission avec intervention humaine ne peut pas être évaluée à 100 % d'autonomie.");
   return Object.freeze({
     missionId, agentId: optionalUuid(body.agentId, "Agent"), provider, model,
-    missionCategory: body.missionCategory ? boundedText(body.missionCategory, "Catégorie", 1, 120) : null,
+    missionCategory: body.missionCategory ? boundedText(body.missionCategory, "Catégorie", 1, 120).toLowerCase() : null,
     missionComplexity: complexity,
     qualityScore: numericScore(body.qualityScore, "Score qualité"),
     completionStatus,
