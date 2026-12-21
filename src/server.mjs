@@ -10,7 +10,6 @@ import {
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
-import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
 import { runAiForAgent } from "./ai/ai-runtime.mjs";
 import { getProviderApiKey, validateProviderId } from "./ai/provider-registry.mjs";
 import { validateLabDateRange, validateEvaluation, validateDecisionProposal, validateDecisionOutcome, validateAttribution } from "./ai/lab-service.mjs";
@@ -159,8 +158,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           WHERE a.status='active'
           ORDER BY a.name
         `);
-        const modelRows = await database.unsafe("SELECT provider,model FROM ai_model_catalog WHERE enabled=true ORDER BY provider,model");
-        const models = modelRows.map(row => row.provider + "/" + row.model);
+        const modelRows = await database.unsafe("SELECT m.provider,m.model FROM ai_model_catalog m JOIN ai_provider_configs p ON p.provider=m.provider WHERE m.enabled=true AND p.enabled=true ORDER BY m.provider,m.model");
+        const models = modelRows.flatMap(row => row.provider === "openai" ? [row.provider + "/" + row.model,row.model] : [row.provider + "/" + row.model]);
         return sendJson(response, 200, { global: globalRows[0] ?? null, agents, models });
       }
 
@@ -183,8 +182,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (request.method === "PUT" && agentBudgetMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const database = getDatabase(env);
-        const modelRows = await database.unsafe("SELECT provider,model FROM ai_model_catalog WHERE enabled=true");
-        const pricedModels = modelRows.map(row => row.provider + "/" + row.model);
+        const modelRows = await database.unsafe("SELECT m.provider,m.model FROM ai_model_catalog m JOIN ai_provider_configs p ON p.provider=m.provider WHERE m.enabled=true AND p.enabled=true");
+        const pricedModels = modelRows.flatMap(row => row.provider === "openai" ? [row.provider + "/" + row.model,row.model] : [row.provider + "/" + row.model]);
         const budget = validateAgentAiBudget(await readJsonBody(request), pricedModels);
         const globalBudget = await database.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true");
         if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
@@ -283,16 +282,11 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (!agentId) {
           throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
         }
-        const result = body.provider
-          ? await runAiForAgent({
-              agentId, missionId, provider: body.provider, model: body.model.trim(),
-              input: body.input, maxOutputTokens, requestCategory: body.requestCategory ?? null,
-              env, database
-            })
-          : await runOpenAiForAgent({
-              agentId, missionId, model: body.model.trim(), input: body.input,
-              maxOutputTokens, env, database, pricingByModel: parseOpenAiPricing(env)
-            });
+        const result = await runAiForAgent({
+          agentId, missionId, provider: body.provider ?? "openai", model: body.model.trim(),
+          input: body.input, maxOutputTokens, requestCategory: body.requestCategory ?? null,
+          env, database
+        });
         return sendJson(response, 200, {
           response: { id: result.id, provider: result.provider ?? "openai", model: result.model, outputText: result.text },
           usage: result.usage
