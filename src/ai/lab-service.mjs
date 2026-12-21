@@ -84,15 +84,19 @@ export function validateDecisionProposal(body, actor) {
   const rationale = boundedText(body?.rationale, "Justification", 8, 5000);
   const riskLevel = body.riskLevel ?? "medium";
   if (!["low","medium","high","critical"].includes(riskLevel)) invalid("Niveau de risque invalide.");
-  const evidence = body.evidence ?? [];
-  if (!Array.isArray(evidence) || evidence.length > 30) invalid("Les preuves doivent être une liste de 30 éléments maximum.");
+  const rawEvidence = body.evidence ?? [];
+  if (!Array.isArray(rawEvidence) || rawEvidence.length > 30) invalid("Les preuves doivent être une liste de 30 éléments maximum.");
+  const evidence = rawEvidence.map((item,index)=>boundedText(item,"Preuve "+(index+1),4,1000));
+  if (["high","critical"].includes(riskLevel) && evidence.length===0) invalid("Une décision à risque élevé ou critique exige au moins une preuve.");
   const decisionType = boundedText(body.decisionType, "Type de décision", 1, 120);
   const missionId = optionalUuid(body.missionId, "Mission");
   const linkedDecisionId = optionalUuid(body.linkedDecisionId, "Décision liée");
   const proposedByAgentId = optionalUuid(body.proposedByAgentId, "Agent proposant");
   const executedByAgentId = optionalUuid(body.executedByAgentId, "Agent exécutant");
   if (actor?.identityType === "service" && proposedByAgentId && proposedByAgentId !== actor.actorId) invalid("Un agent ne peut pas proposer au nom d'un autre agent.", 403);
+  if (actor?.identityType === "service" && executedByAgentId && executedByAgentId !== actor.actorId) invalid("Un agent ne peut pas désigner un autre agent comme exécutant.",403);
   if (actor?.role !== "president" && body.approvalRequired === false) invalid("Seul le Président peut déclarer une décision dispensée d'approbation.",403);
+  if (["high","critical"].includes(riskLevel) && body.approvalRequired === false) invalid("Une décision à risque élevé ou critique exige une approbation présidentielle.",403);
   return Object.freeze({
     missionId, linkedDecisionId, provider, model,
     proposedByAgentId: proposedByAgentId ?? (actor?.identityType === "service" ? actor.actorId : null),
