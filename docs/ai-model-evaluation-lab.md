@@ -79,7 +79,7 @@ Chaque évaluation doit préciser :
 
 Une valeur absente reste `null`, jamais zéro. Un appel HTTP réussi n'est pas une mission réussie. Un score automatique ou un auto-rapport d'agent n'est pas une validation indépendante.
 
-Les comparaisons doivent être segmentées par catégorie et complexité, et lues avec le volume d'échantillons. Les résultats globaux ne suffisent pas à choisir un modèle pour toutes les missions.
+Les comparaisons doivent être segmentées par catégorie et complexité, et lues avec le volume d'échantillons. Les filtres permettent aussi de limiter l'analyse par fournisseur, modèle, agent et devise financière; le filtre de devise n'altère pas les coûts IA, toujours comptabilisés en USD. Les résultats globaux ne suffisent pas à choisir un modèle pour toutes les missions.
 
 ## Routage par mission
 
