@@ -28,7 +28,7 @@ La spécification, le plan, les tâches, les migrations et les points d'entrée 
 3. **Tarifs non préremplis** : la Présidence doit saisir les identifiants et tarifs exacts des modèles à partir des grilles fournisseurs à jour; aucun prix ou modèle n'est inventé.
 4. **Données économiques** : les dépenses directes doivent être créées avec missionId pour être imputées à une mission. Les anciennes transactions sans mission restent non attribuées.
 5. **Attribution** : le bénéfice est une allocation documentée du résultat d'une mission, pas une preuve que le modèle a généré seul le revenu.
-6. **Budget agent×modèle ajouté pendant un appel** : migration 009 mémorise sur chaque réservation si ce ledger optionnel a effectivement été débité. Le règlement/libération ne touche ce ledger que si le flag de réservation le confirme. Le scénario concurrent reste à vérifier sur Neon.
+6. **Budget agent×modèle ajouté pendant un appel** : migration 009 mémorise sur chaque réservation si ce ledger optionnel a effectivement été débité. Le règlement/libération ne touche ce ledger que si le flag de réservation le confirme. Le scénario concurrent et la version amendée de la migration 009 restent à vérifier sur Neon.
 6. **Évaluations** : les scores restent inconnus tant qu'une évaluation et sa preuve ne sont pas saisies; aucun score automatique par défaut.
 7. **Compatibilité** : un ancien appel qui envoie seulement model reste routé vers OpenAI; un appel sans modèle doit fournir une catégorie disposant d'une politique active.
 8. **Déploiement** : la PR est empilée sur la branche d'identités techniques; elle ne doit être intégrée qu'après ses dépendances.
