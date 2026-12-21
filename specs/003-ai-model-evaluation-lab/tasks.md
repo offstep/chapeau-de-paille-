@@ -7,7 +7,7 @@
 
 - [x] T001 Confirm current branch ancestry, PR #9 / #12 compatibility, package scripts and baseline tests — repository state — record SHA and CI state.
 - [x] T002 Add deterministic validation helpers for provider/model identifiers, date ranges, evaluation payloads, decision transitions and attribution shares — `src/ai/lab-service.mjs` — unit tests reject malformed and unauthorized states.
-- [ ] T003 Add regression tests for existing OpenAI call compatibility and namespaced provider/model allowlists — `test/ai-runtime.test.mjs` — legacy request defaults to OpenAI and preserves the old response shape.
+- [x] T003 Add regression tests for existing OpenAI call compatibility and namespaced provider/model allowlists — `test/ai-provider-adapters.test.mjs`, `test/openai-runtime.test.mjs` — legacy model-only requests default to OpenAI; incomplete/unknown provider selections are rejected; legacy response fields are asserted.
 
 ## Phase 2 — Provider-aware gateway (P1)
 
@@ -15,7 +15,7 @@
 - [x] T005 Add normalized OpenAI Responses, Anthropic Messages and xAI Responses adapters — `src/ai/provider-adapters.mjs` — mocked contract tests parse output text, usage, request ID and provider errors.
 - [x] T006 Add provider-aware model pricing, provider status and reservation/settlement structures — `migrations/008_ai_model_evaluation_lab.sql` — migration is present on isolated Neon; provider defaults and legacy functions were inspected.
 - [x] T007 Implement the common budget-reserving runtime and actual-cost settlement — `src/ai/ai-runtime.mjs` — mocked tests verify provider calls only after authorization and quota reservation.
-- [ ] T008 Preserve the existing OpenAI runtime export as a compatibility wrapper — `src/ai/openai-runtime.mjs` — existing OpenAI tests continue to pass.
+- [x] T008 Preserve the existing `runOpenAiForAgent` export and legacy response contract — `src/ai/openai-runtime.mjs` — the original export remains available and tests assert id, model, text and usage fields.
 - [x] T009 Route authenticated agent requests through the multi-provider gateway and add President-only provider/model administration — `src/server.mjs` — API tests verify auth, allowlists, disabled providers and secret non-disclosure.
 
 ## Phase 3 — Evaluation, decisions and economics (P1)
