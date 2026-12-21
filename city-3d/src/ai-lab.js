@@ -98,6 +98,21 @@ function renderTrend(container,rows){
   table.append(tbody);container.append(table);
 }
 
+function renderAttributionRows(container,rows){
+  if(!rows.length){container.append(el("p","ai-admin-warning","Aucune attribution créée sur cette période."));return;}
+  const table=el("table","ai-lab-table");const head=el("tr","");
+  for(const label of ["Mission","Fournisseur / modèle","Type","Part","Statut","Preuve","Validée par"])head.append(el("th","",label));
+  const thead=el("thead","");thead.append(head);table.append(thead);const tbody=el("tbody","");
+  const statusLabel={proposed:"À vérifier",verified:"Vérifiée",rejected:"Rejetée"};
+  const typeLabel={direct:"Attribution directe",influenced:"Influence indirecte"};
+  for(const row of rows){
+    const tr=el("tr","");
+    const values=[row.mission_id,row.provider+"/"+row.model,typeLabel[row.attribution_type]||row.attribution_type,(Number(row.allocation_share)*100).toFixed(1)+" %",statusLabel[row.status]||row.status,row.evidence_reference||"—",row.approved_by||"—"];
+    for(const value of values)tr.append(el("td","",String(value)));tbody.append(tr);
+  }
+  table.append(tbody);container.append(table);
+}
+
 function renderFinancialRows(container,rows){
   if(!rows.length){container.append(el("p","ai-admin-warning","Aucune attribution financière vérifiée sur cette période."));return;}
   const table=el("table","ai-lab-table");const thead=el("thead","");const trh=el("tr","");
@@ -274,7 +289,9 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
       renderTrend(trendPanel,safeRows(next.trend));
       const decisionPanel=panel(resultArea,"DÉCISIONS","Décisions et conséquences","");
       renderDecisionRows(decisionPanel,safeRows(next.decisionRows),apiRequest,refresh);
-      const financePanel=panel(resultArea,"RENTABILITÉ","Attribution financière vérifiée","");
+      const attributionStatusPanel=panel(resultArea,"ATTRIBUTIONS","Attributions proposées, vérifiées et influentes","Seules les attributions directes vérifiées entrent dans le calcul du bénéfice. Les influences indirectes restent visibles sans part de profit.");
+      renderAttributionRows(attributionStatusPanel,safeRows(next.attributionRows));
+      const financePanel=panel(resultArea,"RENTABILITÉ","Attribution financière vérifiée","Les montants EUR et XOF restent séparés; le bénéfice USD est calculé uniquement sur les montants USD.");
       renderFinancialRows(financePanel,safeRows(next.financials));
     }catch(error){resultArea.replaceChildren(el("p","ai-admin-warning",error.message));}
   }
