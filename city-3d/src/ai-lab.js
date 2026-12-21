@@ -251,7 +251,8 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
     try{
       const next=await loadOverview(apiRequest,period.value,from.value,to.value,{provider:providerFilter.value,model:modelFilter.value,agentId:agentFilter.value,category:category.value.trim(),complexity:complexityFilter.value,currency:currencyFilter.value});
       resultArea.replaceChildren();
-      const totalCalls=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.successful_calls||0),0);
+      const totalCalls=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.attempts||0),0);
+      const successfulCalls=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.successful_calls||0),0);
       const totalCost=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.cost_usd||0),0);
       const evals=safeRows(next.evaluations);
       const sample=evals.reduce((sum,row)=>sum+Number(row.sample_size||0),0);
@@ -259,7 +260,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
       const decisions=safeRows(next.decisions).reduce((sum,row)=>sum+Number(row.decisions||0),0);
       const profit=safeRows(next.financials).filter(row=>row.financiallyAttributed).reduce((sum,row)=>sum+Number(row.attributedProfit||0),0);
       const cards=el("div","dashboard-kpis");
-      for(const item of [["APPELS",String(totalCalls),"Appels réussis"],["COÛT IA",usd(totalCost),"Coût réel USD"],["QUALITÉ",sample?(quality/sample).toFixed(1)+"/100":"—",sample+" évaluations"],["DÉCISIONS",String(decisions),"Décisions tracées"],["BÉNÉFICE ATTRIBUÉ USD",usd(profit),"Attribution directe vérifiée"]]){
+      for(const item of [["TENTATIVES",String(totalCalls),successfulCalls+" appels réussis"],["COÛT IA",usd(totalCost),"Coût réel USD"],["QUALITÉ",sample?(quality/sample).toFixed(1)+"/100":"—",sample+" évaluations"],["DÉCISIONS",String(decisions),"Décisions tracées"],["BÉNÉFICE ATTRIBUÉ USD",usd(profit),"Attribution directe vérifiée"]]){
         const card=el("article","kpi-card");card.append(el("span","",item[0]),el("strong","",item[1]),el("small","",item[2]));cards.append(card);
       }
       resultArea.append(cards);
