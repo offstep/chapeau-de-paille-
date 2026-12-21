@@ -159,8 +159,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           WHERE a.status='active'
           ORDER BY a.name
         `);
-        const modelRows = await database.unsafe("SELECT m.provider,m.model FROM ai_model_catalog m JOIN ai_provider_configs p ON p.provider=m.provider WHERE m.enabled=true AND p.enabled=true ORDER BY m.provider,m.model");
-        const models = modelRows.flatMap(row => row.provider === "openai" ? [row.provider + "/" + row.model,row.model] : [row.provider + "/" + row.model]);
+        const modelRows = await database.unsafe("SELECT m.provider,m.model FROM ai_model_catalog m JOIN ai_provider_configs p ON p.provider=m.provider WHERE m.enabled=true AND m.budget_enabled=true AND p.enabled=true AND p.budget_enabled=true ORDER BY m.provider,m.model");
+        const models = modelRows.map(row => row.provider + "/" + row.model);
         return sendJson(response, 200, { global: globalRows[0] ?? null, agents, models });
       }
 
@@ -183,7 +183,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (request.method === "PUT" && agentBudgetMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const database = getDatabase(env);
-        const modelRows = await database.unsafe("SELECT m.provider,m.model FROM ai_model_catalog m JOIN ai_provider_configs p ON p.provider=m.provider WHERE m.enabled=true AND p.enabled=true");
+        const modelRows = await database.unsafe("SELECT m.provider,m.model FROM ai_model_catalog m JOIN ai_provider_configs p ON p.provider=m.provider WHERE m.enabled=true AND m.budget_enabled=true AND p.enabled=true AND p.budget_enabled=true");
         const pricedModels = modelRows.flatMap(row => row.provider === "openai" ? [row.provider + "/" + row.model,row.model] : [row.provider + "/" + row.model]);
         const budget = validateAgentAiBudget(await readJsonBody(request), pricedModels);
         const globalBudget = await database.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true");
