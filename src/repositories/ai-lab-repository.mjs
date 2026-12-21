@@ -266,7 +266,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       LEFT JOIN expenses ex ON ex.mission_id=a.mission_id::text AND ex.currency='XOF'
       LEFT JOIN ai_costs ac ON ac.mission_id=a.mission_id::text AND ac.provider=a.provider AND ac.model=a.model
       WHERE a.status='verified'
-        AND a.approved_at >= $1 AND a.approved_at < $2
+        AND a.approved_at < $2
         AND ($3::text IS NULL OR a.provider=$3) AND ($4::text IS NULL OR a.model=$4)
         AND ($5::text IS NULL OR EXISTS(SELECT 1 FROM missions m WHERE m.id=a.mission_id AND m.lead_agent_id=$5::uuid))
       ORDER BY a.approved_at DESC
