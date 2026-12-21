@@ -55,3 +55,8 @@
 - [ ] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — SQL review and isolated migration verification.
 - [ ] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs` — API and authorization tests.
 - [ ] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
+
+
+## Addendum — Traçabilité financière par mission
+
+- [ ] T026 Link wallet funding requests and posted transactions to a mission, then calculate direct expenses only from posted debit transactions linked to that mission — `migrations/010_mission_finance_linkage.sql`, `src/domain/wallet.mjs`, `src/repositories/wallet-repository.mjs` — tests prove invalid mission IDs are rejected and unlinked expenses are excluded.
