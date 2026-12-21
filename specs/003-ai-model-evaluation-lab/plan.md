@@ -14,7 +14,7 @@
 - HTTP layer: `src/server.mjs`
 - Authentication: `authenticateBearer`, credentials `cpa_...` et rôles existants
 - Existing AI gateway: `src/ai/openai-runtime.mjs`, `src/ai/usage-governor.mjs`, migration 006
-- Existing financial sources: `ai_usage_events`, `revenue_entries`, `wallet_transactions`, `wallet_transactions`
+- Existing financial sources: `ai_usage_events`, `revenue_entries`, `wallet_transactions` (mission-linked via migration 010), `wallet_transactions`
 - Mission and decision sources: `missions`, `decisions`, `audit_events`
 - UI: `city-3d/src/ai-admin.js`, `city-3d/src/main.js`, `city-3d/index.html`, `city-3d/src/style.css`
 - Tests: Node.js built-in test runner (`node --test`)
@@ -113,6 +113,7 @@ Extend the existing presidential AI administration workspace with:
 
 - `migrations/008_ai_model_evaluation_lab.sql`
 - `migrations/009_ai_layered_budgets.sql`
+- `migrations/010_mission_finance_linkage.sql`
 - `src/ai/provider-registry.mjs`
 - `src/ai/provider-adapters.mjs`
 - `src/ai/ai-runtime.mjs`
