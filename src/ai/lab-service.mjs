@@ -53,10 +53,10 @@ export function validateEvaluation(body, evaluatorId) {
   if (complexity !== null && !COMPLEXITIES.has(complexity)) invalid("Complexité de mission invalide.");
   const method = body.evaluationMethod;
   if (!METHODS.has(method)) invalid("Méthode d'évaluation invalide.");
-  const humanInterventionCount = body.humanInterventionCount ?? 0;
-  if (!Number.isSafeInteger(humanInterventionCount) || humanInterventionCount < 0 || humanInterventionCount > 10000) invalid("Nombre d'interventions humaines invalide.");
+  const humanInterventionCount = body.humanInterventionCount === undefined || body.humanInterventionCount === null ? null : body.humanInterventionCount;
+  if (humanInterventionCount !== null && (!Number.isSafeInteger(humanInterventionCount) || humanInterventionCount < 0 || humanInterventionCount > 10000)) invalid("Nombre d'interventions humaines invalide.");
   let autonomyScore = numericScore(body.autonomyScore, "Score d'autonomie");
-  if (humanInterventionCount > 0 && autonomyScore === 100) invalid("Une mission avec intervention humaine ne peut pas être évaluée à 100 % d'autonomie.");
+  if (autonomyScore === 100 && humanInterventionCount !== 0) invalid("Une autonomie de 100 % exige la confirmation de zéro intervention humaine.");
   return Object.freeze({
     missionId, agentId: optionalUuid(body.agentId, "Agent"), provider, model,
     missionCategory: body.missionCategory ? boundedText(body.missionCategory, "Catégorie", 1, 120).toLowerCase() : null,
