@@ -14,8 +14,9 @@ Appliquer dans l'ordre, après les migrations précédentes :
 2. `007_agent_service_identities.sql` — identités techniques des agents.
 3. `008_ai_model_evaluation_lab.sql` — fournisseurs, catalogue, évaluations, décisions, attributions et fonctions provider-aware.
 4. `009_ai_layered_budgets.sql` — plafonds fournisseur, modèle et agent × modèle.
+5. `010_mission_finance_linkage.sql` — rattachement explicite des dépenses du portefeuille à une mission.
 
-Les migrations 008 et 009 sont additives. Elles ne créent aucune clé fournisseur et n'activent aucun fournisseur, modèle ou budget. Vérifier le SQL sur une branche Neon isolée avant toute application à l'environnement principal. Aucune migration de production n'est exécutée par cette livraison.
+Les migrations 008, 009 et 010 sont additives. Elles ne créent aucune clé fournisseur et n'activent aucun fournisseur, modèle ou budget. Vérifier le SQL sur une branche Neon isolée avant toute application à l'environnement principal. Aucune migration de production n'est exécutée par cette livraison.
 
 ## Secrets serveur
 
@@ -44,7 +45,7 @@ Les tarifs sont saisis comme entiers en micro-USD par million de tokens. Exemple
 
 Les plafonds appliqués à chaque appel sont : global, agent, fournisseur, modèle et, si configuré, agent × modèle. Une réservation est créée avant l'appel réseau. Le coût réel est réglé à partir des tokens renvoyés par le fournisseur.
 
-Les agents envoient `provider`, `model`, `input`, et éventuellement `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
+Les agents envoient `provider`, `model`, `input`, et éventuellement `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Les demandes de dépense du portefeuille doivent aussi inclure `missionId` pour relier la dépense exécutée à la mission. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
 
 ## API du laboratoire
 
@@ -88,7 +89,7 @@ Les états sont distincts : proposée, approuvée/rejetée, exécutée/échouée
 Le laboratoire utilise les sources existantes :
 
 - revenus uniquement quand `revenue_entries.status='received'` ;
-- dépenses directes uniquement quand `budget_ledger.entry_type='expense'` et `status='recorded'` ;
+- dépenses directes uniquement quand une transaction du portefeuille est publiée (`wallet_transactions.status='posted'`), débitrice, de type `expense` ou `payment`, hors catégorie `ai_usage`, et liée explicitement à la mission ;
 - coûts IA réels issus de `ai_usage_events` et des tokens renvoyés par le fournisseur ;
 - attributions directes seulement quand elles sont `verified` par la Présidence.
 
