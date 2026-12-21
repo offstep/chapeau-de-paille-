@@ -90,3 +90,55 @@ test("invalid wallet request payload returns 400 instead of an internal error", 
     assert.match((await response.json()).error, /Type de demande invalide|montant|motif/i);
   });
 });
+
+
+test("agent cannot issue or revoke internal service credentials", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const issue = await fetch(`${baseUrl}/api/ai/credentials`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "11111111-1111-4111-8111-111111111111" })
+    });
+    assert.equal(issue.status, 403);
+
+    const revoke = await fetch(`${baseUrl}/api/ai/credentials/revoke`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ credentialId: "11111111-1111-4111-8111-111111111111" })
+    });
+    assert.equal(revoke.status, 403);
+  });
+});
+
+test("President credential issuance validates payload before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/ai/credentials`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${presidentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "not-a-uuid", expiresInDays: 90 })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Identifiant d'agent invalide/);
+  });
+});
+
+test("President credential revocation validates credential ID before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/ai/credentials/revoke`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${presidentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ credentialId: "not-a-uuid" })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Identifiant de credential invalide/);
+  });
+});
