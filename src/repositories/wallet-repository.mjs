@@ -5,8 +5,8 @@ export async function getWalletOverview() {
   const sql = getDatabase();
   const [balances, requests, transactions, paymentMethods] = await Promise.all([
     sql`SELECT wallet_account_id, currency, label, status, balance FROM wallet_balances ORDER BY currency`,
-    sql`SELECT id, requested_by, request_type, amount, currency, reason, beneficiary, status, reviewed_by, review_note, reviewed_at, created_at FROM wallet_funding_requests ORDER BY created_at DESC LIMIT 100`,
-    sql`SELECT id, transaction_type, direction, amount, description, status, external_reference, recorded_by, approved_by, occurred_at FROM wallet_transactions ORDER BY occurred_at DESC LIMIT 100`,
+    sql`SELECT id, requested_by, request_type, amount, currency, reason, beneficiary, mission_id, status, reviewed_by, review_note, reviewed_at, created_at FROM wallet_funding_requests ORDER BY created_at DESC LIMIT 100`,
+    sql`SELECT id, transaction_type, direction, amount, description, mission_id, status, external_reference, recorded_by, approved_by, occurred_at FROM wallet_transactions ORDER BY occurred_at DESC LIMIT 100`,
     sql`SELECT id, method_type, provider, display_name, status, supported_currencies FROM wallet_payment_methods ORDER BY created_at DESC`
   ]);
   return { balances, requests, transactions, paymentMethods };
@@ -18,11 +18,11 @@ export async function createWalletRequest({ actorId, request }) {
   return sql.begin(async tx => {
     const [created] = await tx`
       INSERT INTO wallet_funding_requests
-        (requested_by, request_type, amount, currency, reason, beneficiary, payment_method_id, metadata)
+        (requested_by, request_type, amount, currency, reason, beneficiary, payment_method_id, mission_id, metadata)
       VALUES
         (${actorId}, ${request.requestType}, ${request.amount}, ${request.currency},
-         ${request.reason}, ${request.beneficiary}, ${request.paymentMethodId},
-         ${tx.json({ source: "api" })})
+         ${request.reason}, ${request.beneficiary}, ${request.paymentMethodId}, ${request.missionId},
+         ${tx.json({ source: "api", missionId: request.missionId })})
       RETURNING *
     `;
     await tx`
@@ -83,13 +83,13 @@ export async function executeWalletRequest({ requestId, presidentId, externalRef
     const [transaction] = await tx`
       INSERT INTO wallet_transactions
         (wallet_account_id, transaction_type, direction, amount, description, status,
-         payment_method_id, external_reference, idempotency_key, related_request_id,
+         payment_method_id, external_reference, idempotency_key, related_request_id, mission_id,
          recorded_by, approved_by, metadata)
       VALUES
         (${account.id}, ${request.request_type}, ${direction}, ${request.amount},
          ${request.reason}, 'posted', ${request.payment_method_id}, ${externalReference.trim()},
-         ${"wallet-request:" + request.id}, ${request.id}, ${request.requested_by},
-         ${presidentId}, ${tx.json({ confirmation: "presidentially_recorded" })})
+         ${"wallet-request:" + request.id}, ${request.id}, ${request.mission_id},
+         ${request.requested_by}, ${presidentId}, ${tx.json({ confirmation: "presidentially_recorded", missionId: request.mission_id })})
       RETURNING *
     `;
     const [updated] = await tx`
