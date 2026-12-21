@@ -15,6 +15,7 @@ Appliquer dans l'ordre, après les migrations précédentes :
 3. `008_ai_model_evaluation_lab.sql` — fournisseurs, catalogue, évaluations, décisions, attributions et fonctions provider-aware.
 4. `009_ai_layered_budgets.sql` — plafonds fournisseur, modèle et agent × modèle.
 5. `010_mission_finance_linkage.sql` — rattachement explicite des dépenses du portefeuille à une mission.
+6. `011_ai_mission_routing_policies.sql` — politiques de routage par catégorie et failover présidentiel.
 
 Les migrations 008, 009 et 010 sont additives. Elles ne créent aucune clé fournisseur et n'activent aucun fournisseur, modèle ou budget. Vérifier le SQL sur une branche Neon isolée avant toute application à l'environnement principal. Aucune migration de production n'est exécutée par cette livraison.
 
@@ -45,7 +46,7 @@ Les tarifs sont saisis comme entiers en micro-USD par million de tokens. Exemple
 
 Les plafonds appliqués à chaque appel sont : global, agent, fournisseur, modèle et, si configuré, agent × modèle. Une réservation est créée avant l'appel réseau. Le coût réel est réglé à partir des tokens renvoyés par le fournisseur.
 
-Les agents envoient `provider`, `model`, `input`, et éventuellement `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Les demandes de dépense du portefeuille doivent aussi inclure `missionId` pour relier la dépense exécutée à la mission. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
+Les agents envoient `input`, et éventuellement `provider`, `model`, `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Si le fournisseur et le modèle sont omis ensemble, le gateway applique la politique active de la catégorie de mission. Les demandes de dépense du portefeuille doivent aussi inclure `missionId` pour relier la dépense exécutée à la mission. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
 
 ## API du laboratoire
 
@@ -55,6 +56,8 @@ Toutes les routes de gouvernance, d'évaluation et de rentabilité sont réserv�
 - `PUT /api/ai/providers/:provider` — activation et plafond fournisseur.
 - `PUT /api/ai/models` — activation, tarification et plafond du modèle.
 - `PUT /api/ai/budgets/agent-models` — plafond facultatif par agent et modèle.
+- `GET /api/ai/routing-policies` — politiques de routage par catégorie.
+- `PUT /api/ai/routing-policies` — stratégie primaire, secours et failover contrôlés par la Présidence.
 - `GET /api/ai/lab/overview?period=7|30|90` — synthèse filtrable.
 - `GET /api/ai/lab/overview?period=custom&from=ISO&to=ISO` — période personnalisée, fin exclusive.
 - `POST /api/ai/lab/evaluations` — évaluation qualité / autonomie / réussite avec provenance et preuve.
@@ -77,6 +80,20 @@ Chaque évaluation doit préciser :
 Une valeur absente reste `null`, jamais zéro. Un appel HTTP réussi n'est pas une mission réussie. Un score automatique ou un auto-rapport d'agent n'est pas une validation indépendante.
 
 Les comparaisons doivent être segmentées par catégorie et complexité, et lues avec le volume d'échantillons. Les résultats globaux ne suffisent pas à choisir un modèle pour toutes les missions.
+
+## Routage par mission
+
+La Présidence peut créer une politique par catégorie ou une politique `*` par défaut. Stratégies disponibles :
+
+- `fixed` : modèle principal explicite.
+- `lowest_cost` : plus faible somme des tarifs d'entrée et de sortie configurés.
+- `best_quality` : meilleure qualité moyenne sur les 30 derniers jours, uniquement si le nombre minimal d'évaluations notées est atteint.
+- `best_value` : qualité et fiabilité fournisseur rapportées au tarif combiné.
+- `balanced` : score pondérant qualité, fiabilité évaluée, autonomie, fiabilité observée, latence et coût.
+
+Les stratégies dynamiques ne choisissent que des modèles autorisés pour l'agent, actifs, budgétés et disposant d'un secret serveur. Si l'échantillon qualité est insuffisant, le gateway utilise le modèle principal configuré, sinon le modèle disponible le moins coûteux. Une politique désactivée ne route aucun appel.
+
+Le failover est désactivé par défaut. Il ne se produit que si la politique correspond à la catégorie et au modèle primaire, qu'un modèle de secours a été configuré et que la Présidence a activé le failover. Il est limité aux réponses HTTP 429 ou 5xx explicites, hors 504. Un timeout réseau ambigu n'entraîne jamais de basculement automatique; la réservation reste à réconcilier.
 
 ## Décisions
 
@@ -113,7 +130,7 @@ Le bénéfice attribué à un modèle ne signifie pas que le modèle a généré
 - Timeout réseau ambigu : la réservation est conservée avec l'état `reconciliation_required`; aucun retry aveugle.
 - Réponse fournisseur sans usage : conserver la réservation pour rapprochement.
 - Échec d'écriture après réponse réussie : conserver la réservation et créer une trace de réconciliation.
-- Aucun failover automatique entre fournisseurs n'est activé par défaut.
+- Aucun failover automatique entre fournisseurs n'est activé par défaut; seules les politiques activées par la Présidence peuvent l'autoriser.
 
 ## Vérification
 
