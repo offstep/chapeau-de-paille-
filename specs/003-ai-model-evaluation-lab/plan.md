@@ -14,7 +14,7 @@
 - HTTP layer: `src/server.mjs`
 - Authentication: `authenticateBearer`, credentials `cpa_...` et rôles existants
 - Existing AI gateway: `src/ai/openai-runtime.mjs`, `src/ai/usage-governor.mjs`, migration 006
-- Existing financial sources: `ai_usage_events`, `revenue_entries`, `budget_ledger`, `wallet_transactions`
+- Existing financial sources: `ai_usage_events`, `revenue_entries`, `wallet_transactions`, `wallet_transactions`
 - Mission and decision sources: `missions`, `decisions`, `audit_events`
 - UI: `city-3d/src/ai-admin.js`, `city-3d/src/main.js`, `city-3d/index.html`, `city-3d/src/style.css`
 - Tests: Node.js built-in test runner (`node --test`)
@@ -36,7 +36,7 @@
 | Provider credentials | Server environment / secret manager | Fixed env names `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `XAI_API_KEY` | No arbitrary secret name or key stored in DB |
 | Model pricing | Provider pricing is model- and sometimes tier-dependent | President-managed price snapshot per model in DB; store snapshot in each usage event | Avoid hardcoded or guessed prices and preserve historical cost calculation |
 | Budget identity | Existing per-agent allowlist stores model strings | Use namespaced allowlist keys `provider/model`; retain existing OpenAI reservations | Avoid collisions and preserve compatibility |
-| Financial truth | Received revenue, recorded budget ledger expenses and actual AI usage | Only these confirmed sources contribute to verified mission results | Pending revenue and unverified costs must not inflate profit |
+| Financial truth | Received revenue, recorded transactions du portefeuille expenses and actual AI usage | Only these confirmed sources contribute to verified mission results | Pending revenue and unverified costs must not inflate profit |
 | Attribution | One mission may involve multiple models | Explicit verified allocation shares; sum direct shares <= 1; influenced rows carry no financial share | Prevent double counting |
 | Evaluation | Scores can be subjective | Store evaluator, method, score, evidence, confidence and sample size | Make provenance and uncertainty visible |
 | Periods | Fixed and custom windows | UTC timestamps, inclusive start / exclusive end, 7/30/90-day shortcuts | Stable reporting and boundary behavior |
