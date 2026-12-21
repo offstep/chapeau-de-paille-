@@ -223,7 +223,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       GROUP BY proposed_provider,proposed_model ORDER BY proposed_provider,proposed_model
     `, [range.from,range.to,provider,model,agentId]),
     database.unsafe(`
-      SELECT id,title,mission_id,proposed_provider,proposed_model,risk_level,approval_required,
+      SELECT id,title,rationale,evidence,mission_id,proposed_provider,proposed_model,risk_level,approval_required,
         approval_status,execution_status,outcome_status,outcome_summary,created_at
       FROM ai_decision_traces
       WHERE created_at >= $1 AND created_at < $2
