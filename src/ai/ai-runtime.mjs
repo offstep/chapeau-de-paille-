@@ -162,8 +162,8 @@ export async function runAiForAgent(options) {
   }
 
   const estimatedInput = Math.max(1, Buffer.byteLength(serialized, "utf8"));
-  const estimatedCost = calculateAiUsageCost({ inputTokens: estimatedInput, outputTokens: maxOutputTokens, pricing });
-  const pricingSnapshot = { ...pricing, pricingVersion: config.pricing_version, capturedAt: new Date().toISOString() };
+  const estimatedCost = Math.ceil(calculateAiUsageCost({ inputTokens: estimatedInput, outputTokens: maxOutputTokens, pricing }) * 1.2);
+  const pricingSnapshot = { ...pricing, pricingVersion: config.pricing_version, reservationBufferPercent:20, capturedAt: new Date().toISOString() };
   let reservationId;
   try {
     const reserved = await database.unsafe(
