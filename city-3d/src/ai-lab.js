@@ -26,7 +26,7 @@ async function loadOverview(apiRequest,period,from,to,filters={}){
     if(!provider)provider=model.slice(0,separator);
     model=model.slice(separator+1);
   }
-  const params={provider,model,agentId:filters.agentId,category:filters.category,complexity:filters.complexity};
+  const params={provider,model,agentId:filters.agentId,category:filters.category,complexity:filters.complexity,currency:filters.currency};
   for(const key of Object.keys(params))if(params[key])query+="&"+key+"="+encodeURIComponent(params[key]);
   const response=await apiRequest("/api/ai/lab/overview"+query);
   return response.overview;
@@ -229,7 +229,8 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const modelFilter=select([["","Tous les modèles"],...models.map(m=>[modelLabel(m),modelLabel(m)])],"");
   const agentFilter=select([["","Tous les agents"],...agents.map(a=>[a.id,a.name||a.id])],"");
   const complexityFilter=select([["","Toutes complexités"],["low","Faible"],["medium","Moyenne"],["high","Élevée"],["critical","Critique"]],"");
-  filters.append(field("Période",period),field("Début",from),field("Fin",to),field("Fournisseur",providerFilter),field("Modèle",modelFilter),field("Agent",agentFilter),field("Catégorie",category),field("Complexité",complexityFilter));
+  const currencyFilter=select([["","Toutes devises"],["USD","USD"],["EUR","EUR"],["XOF","XOF"]],"");
+  filters.append(field("Période",period),field("Début",from),field("Fin (exclusive)",to),field("Fournisseur",providerFilter),field("Modèle",modelFilter),field("Agent",agentFilter),field("Catégorie",category),field("Complexité",complexityFilter),field("Devise financière",currencyFilter));
   const filterActions=el("div","ai-admin-actions");filterActions.append(button("Actualiser les résultats","primary"));filters.append(filterActions);
   period.addEventListener("change",()=>{from.hidden=period.value!=="custom";to.hidden=period.value!=="custom";});
   labPanel.append(filters);
@@ -237,7 +238,7 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   async function refresh(){
     resultArea.replaceChildren(el("p","ai-admin-loading","Actualisation des indicateurs…"));
     try{
-      const next=await loadOverview(apiRequest,period.value,from.value,to.value,{provider:providerFilter.value,model:modelFilter.value,agentId:agentFilter.value,category:category.value.trim(),complexity:complexityFilter.value});
+      const next=await loadOverview(apiRequest,period.value,from.value,to.value,{provider:providerFilter.value,model:modelFilter.value,agentId:agentFilter.value,category:category.value.trim(),complexity:complexityFilter.value,currency:currencyFilter.value});
       resultArea.replaceChildren();
       const totalCalls=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.successful_calls||0),0);
       const totalCost=safeRows(next.usage).reduce((sum,row)=>sum+Number(row.cost_usd||0),0);
