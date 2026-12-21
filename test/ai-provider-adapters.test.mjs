@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { invokeProvider } from "../src/ai/provider-adapters.mjs";
+import { resolveProviderSelection } from "../src/ai/provider-registry.mjs";
 
 const ok = payload => ({ ok:true,status:200,headers:{get:()=>null},json:async()=>payload });
 
@@ -57,4 +58,18 @@ test("provider errors and unsupported providers are explicit", async () => {
     provider:"anthropic",model:"x",input:[{type:"text",text:"not a message"}],maxOutputTokens:1,apiKey:"x",
     fetchImpl:async()=>{throw new Error("must not fetch");}
   }),e=>e.statusCode===400);
+});
+
+
+test("legacy model-only requests default to OpenAI and preserve explicit provider selection",()=>{
+  assert.deepEqual(resolveProviderSelection({model:"  gpt-legacy  "}),{provider:"openai",model:"gpt-legacy"});
+  assert.deepEqual(resolveProviderSelection({provider:"anthropic",model:"claude-model"}),{provider:"anthropic",model:"claude-model"});
+  assert.deepEqual(resolveProviderSelection({requestCategory:"commerce"}),{provider:null,model:null});
+});
+
+test("provider selection rejects incomplete, unknown and oversized requests",()=>{
+  assert.throws(()=>resolveProviderSelection({provider:"xai"}),e=>e.statusCode===400);
+  assert.throws(()=>resolveProviderSelection({model:"gpt-test",provider:"unknown"}),e=>e.statusCode===400);
+  assert.throws(()=>resolveProviderSelection({}),e=>e.statusCode===400);
+  assert.throws(()=>resolveProviderSelection({model:"g".repeat(161)}),e=>e.statusCode===400);
 });
