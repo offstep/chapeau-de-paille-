@@ -30,3 +30,25 @@ export function validateProviderId(provider) {
   }
   return provider;
 }
+
+
+/**
+ * Resolve the legacy request shape and the explicit multi-provider shape.
+ * A model without a provider remains an OpenAI request for backwards compatibility.
+ */
+export function resolveProviderSelection({ provider, model, requestCategory }) {
+  const selectedModel = typeof model === "string" && model.trim() ? model.trim() : null;
+  const selectedProvider = provider ?? (selectedModel ? "openai" : null);
+  const hasCategory = typeof requestCategory === "string" && requestCategory.trim().length > 0;
+  if (Boolean(selectedProvider) !== Boolean(selectedModel)) {
+    throw Object.assign(new Error("Fournisseur et modèle doivent être indiqués ensemble."), { statusCode: 400 });
+  }
+  if (!selectedProvider && !hasCategory) {
+    throw Object.assign(new Error("Indiquez un modèle ou une catégorie disposant d'une politique de routage."), { statusCode: 400 });
+  }
+  if (selectedProvider) validateProviderId(selectedProvider);
+  if (selectedModel && selectedModel.length > 160) {
+    throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
+  }
+  return Object.freeze({ provider: selectedProvider, model: selectedModel });
+}
