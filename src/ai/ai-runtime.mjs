@@ -19,6 +19,79 @@ function validateRequest({ agentId, provider, model, input, maxOutputTokens, mis
   return serialized;
 }
 
+async function findRoutingPolicy(database, requestCategory) {
+  if (!requestCategory) return null;
+  const rows = await database.unsafe(`
+    SELECT * FROM ai_routing_policies
+    WHERE enabled=true AND mission_category IN ($1,'*')
+    ORDER BY CASE WHEN mission_category=$1 THEN 0 ELSE 1 END
+    LIMIT 1
+  `,[requestCategory]);
+  return rows[0] ?? null;
+}
+
+async function chooseRoutedModel({ database, agentId, policy, requestCategory, env }) {
+  if (policy.strategy === "fixed") return { provider:policy.primary_provider,model:policy.primary_model,policy };
+  const rows = await database.unsafe(`
+    SELECT m.provider,m.model,m.input_rate_micro_usd_per_million,m.output_rate_micro_usd_per_million,
+      COALESCE(AVG(e.quality_score),0)::numeric(6,2) AS avg_quality,
+      COUNT(e.id)::int AS sample_size
+    FROM ai_model_catalog m
+    JOIN ai_provider_configs p ON p.provider=m.provider
+    JOIN ai_usage_agent_budgets b ON b.agent_id=$1 AND b.enabled=true
+    LEFT JOIN ai_model_evaluations e ON e.provider=m.provider AND e.model=m.model
+      AND e.mission_category=$2 AND e.evaluated_at >= now()-interval '30 days'
+    WHERE m.enabled=true AND m.budget_enabled=true AND p.enabled=true AND p.budget_enabled=true
+      AND (m.provider || '/' || m.model = ANY(b.allowed_models)
+        OR (m.provider='openai' AND m.model=ANY(b.allowed_models)))
+      AND m.monthly_spent_micro_usd + m.monthly_reserved_micro_usd < m.monthly_limit_micro_usd
+      AND p.monthly_spent_micro_usd + p.monthly_reserved_micro_usd < p.monthly_limit_micro_usd
+      AND NOT EXISTS (
+        SELECT 1 FROM ai_usage_agent_model_budgets am
+        WHERE am.agent_id=$1 AND am.provider=m.provider AND am.model=m.model
+          AND (am.enabled=false OR am.monthly_spent_micro_usd + am.monthly_reserved_micro_usd >= am.monthly_limit_micro_usd)
+      )
+    GROUP BY m.provider,m.model,m.input_rate_micro_usd_per_million,m.output_rate_micro_usd_per_million
+  `,[agentId,requestCategory]);
+  const candidates = rows.filter(row => {
+    try { getProviderApiKey(row.provider,env); return true; } catch { return false; }
+  }).map(row => ({
+    provider:row.provider,model:row.model,
+    cost:Number(row.input_rate_micro_usd_per_million)+Number(row.output_rate_micro_usd_per_million),
+    quality:Number(row.avg_quality||0),samples:Number(row.sample_size||0)
+  }));
+  if (!candidates.length) throw Object.assign(new Error("Aucun modèle activé, autorisé et budgété ne correspond à cette mission."), { statusCode: 403 });
+
+  let selected = null;
+  if (policy.strategy === "lowest_cost") {
+    selected = [...candidates].sort((a,b)=>a.cost-b.cost)[0];
+  } else {
+    const evaluated = candidates.filter(item=>item.samples>=Number(policy.min_evaluation_samples));
+    if (policy.strategy === "best_quality" && evaluated.length) {
+      selected = [...evaluated].sort((a,b)=>b.quality-a.quality || a.cost-b.cost)[0];
+    } else if (policy.strategy === "best_value" && evaluated.length) {
+      selected = [...evaluated].sort((a,b)=>(b.quality/Math.max(1,b.cost))-(a.quality/Math.max(1,a.cost)))[0];
+    }
+  }
+  if (!selected && policy.primary_provider && policy.primary_model) {
+    selected = candidates.find(item=>item.provider===policy.primary_provider&&item.model===policy.primary_model) ?? null;
+  }
+  if (!selected) selected = [...candidates].sort((a,b)=>a.cost-b.cost)[0];
+  return { provider:selected.provider,model:selected.model,policy };
+}
+
+async function resolveRoute({ database, agentId, provider, model, requestCategory, env }) {
+  if (Boolean(provider) !== Boolean(model)) throw Object.assign(new Error("Fournisseur et modèle doivent être indiqués ensemble."), { statusCode: 400 });
+  const policy = await findRoutingPolicy(database,requestCategory);
+  if (provider && model) {
+    validateProviderId(provider);
+    const matchingPolicy = policy && policy.primary_provider===provider && policy.primary_model===model ? policy : null;
+    return { provider,model,policy:matchingPolicy };
+  }
+  if (!requestCategory || !policy) throw Object.assign(new Error("Fournisseur/modèle absent et aucune politique de routage active pour cette catégorie de mission."), { statusCode: 400 });
+  return chooseRoutedModel({database,agentId,policy,requestCategory,env});
+}
+
 async function recordAttempt(database, { agentId, missionId, provider, model, requestReference, status, httpStatus = null, providerErrorCode = null, latencyMs = null, errorSummary = null }) {
   await database.unsafe(
     `INSERT INTO ai_provider_attempts(agent_id,mission_id,provider,model,request_reference,status,http_status,provider_error_code,latency_ms,error_summary)
@@ -27,13 +100,20 @@ async function recordAttempt(database, { agentId, missionId, provider, model, re
   );
 }
 
-export async function runAiForAgent({
-  agentId, missionId = null, provider = "openai", model, input,
-  maxOutputTokens = 2048, requestCategory = null,
-  env = process.env, database, fetchImpl = fetch
-}) {
+export async function runAiForAgent(options) {
+  const {
+    agentId, missionId = null, provider:requestedProvider = null, model:requestedModel = null,
+    input, maxOutputTokens = 2048, requestCategory = null,
+    env = process.env, database, fetchImpl = fetch, allowFailover = true
+  } = options;
   if (!database || typeof database.unsafe !== "function") throw new Error("Database client unavailable.");
-  const serialized = validateRequest({ agentId, missionId, provider, model, input, maxOutputTokens, requestCategory });
+  if (requestCategory !== null && requestCategory !== undefined && (typeof requestCategory !== "string" || requestCategory.length > 120)) {
+    throw Object.assign(new Error("Catégorie de requête invalide."), { statusCode: 400 });
+  }
+  const route = await resolveRoute({database,agentId,provider:requestedProvider,model:requestedModel,requestCategory,env});
+  const provider = route.provider;
+  const model = route.model;
+  const serialized = validateRequest({ agentId, provider, model, input, maxOutputTokens, missionId, requestCategory });
   const catalog = await database.unsafe(`
     SELECT p.enabled AS provider_enabled,m.enabled AS model_enabled,
       m.input_rate_micro_usd_per_million,m.output_rate_micro_usd_per_million,m.pricing_version
@@ -67,7 +147,7 @@ export async function runAiForAgent({
     if (!reservationId) throw new Error("AI usage reservation was not created.");
   } catch (error) {
     const message = String(error?.message ?? "");
-    const denied = /budget exceeded|budget is disabled|usage is disabled|not allowed for this agent|model is not allowed/i.test(message);
+    const denied = /budget exceeded|budget is disabled|usage is disabled|not allowed for this agent|model is not allowed|provider or provider budget is disabled|model or model budget is disabled|agent model budget is disabled/i.test(message);
     throw Object.assign(new Error(denied ? "Appel IA refusé par les quotas ou la politique." : "Le contrôle budgétaire IA est temporairement indisponible."), {
       statusCode: denied ? 429 : 503, cause: error
     });
@@ -92,6 +172,13 @@ export async function runAiForAgent({
       latencyMs,
       errorSummary: "Provider request failed: " + String(error?.providerCode ?? "provider_error").slice(0,120)
     }).catch(() => {});
+    const retryable = error?.httpStatus === 429 || (Number(error?.httpStatus) >= 500 && Number(error?.httpStatus) !== 504);
+    if (!ambiguous && retryable && allowFailover && route.policy?.failover_enabled && route.policy.fallback_provider && route.policy.fallback_model) {
+      return runAiForAgent({
+        ...options,provider:route.policy.fallback_provider,model:route.policy.fallback_model,
+        allowFailover:false
+      });
+    }
     throw error;
   }
 
