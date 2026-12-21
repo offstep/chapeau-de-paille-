@@ -1,0 +1,25 @@
+# Tasks: Internal service identities
+
+**Prerequisites**: PR #9 gateway branch and reviewed [spec.md](./spec.md).
+
+## Phase 1 — Schema
+- [x] T001 Add credential table, active lookup index and agent FK.
+
+## Phase 2 — Authentication (US2)
+- [x] T002 Parse service bearer tokens and hash for lookup.
+- [x] T003 Reject expired/revoked/unknown credentials and inactive agents.
+- [x] T004 Bind actor identity to credential's agent UUID.
+
+## Phase 3 — Lifecycle (US1, US3)
+- [x] T005 Add President-only credential issuance with one-time secret return.
+- [x] T006 Add President-only revocation endpoint.
+- [x] T007 Preserve existing Neon Auth agent mapping compatibility.
+
+## Phase 4 — Verification
+- [ ] T008 Add focused lifecycle/auth tests for success and failure cases.
+- [ ] T009 Verify token redaction in logs and database.
+- [ ] T010 Run full backend suite and isolated migration test.
+- [ ] T011 Review endpoint authorization and audit coverage before merge.
+
+## Completion notes
+Implementation is present in the PR. The checklist deliberately leaves tests, secret-redaction review, isolated migration verification and audit review open until evidence is recorded.
