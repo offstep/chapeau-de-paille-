@@ -48,3 +48,10 @@
 - T016–T018 depend on the final API contracts from T009 and T015.
 - T019–T022 close the delivery.
 - No real provider keys, paid provider requests, production migration, provider activation, deployment or merge are authorized by this task list.
+
+
+## Addendum — Budgets multi-niveaux
+
+- [ ] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — SQL review and isolated migration verification.
+- [ ] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs` — API and authorization tests.
+- [ ] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
