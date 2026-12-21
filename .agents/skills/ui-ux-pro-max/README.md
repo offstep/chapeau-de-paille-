@@ -28,6 +28,7 @@ The vendored directory contains 51 files totaling approximately 3.49 MB. It is r
 A read-only blob comparison against upstream nextlevelbuilder/ui-ux-pro-max-skill main at commit 80b938ed4c823726fc5bc43bd69fb4c2e7b5ef14 found:
 - scripts/search.py is byte-identical to the upstream file at that commit.
 - All 40 of the 40 bundled files under data/ are byte-identical to upstream data after refreshing the catalog summary and Nuxt UI 4.13.3 stack snapshot.
+- The bundled Google Fonts metadata records 1,894 OFL, 35 Apache-2.0 and 5 UFL families; the bundled Phosphor Icons 2.1.1 metadata points to the upstream MIT-licensed package. This covers those two data families only, not the full licensing review.
 - Other scripts/references include local adaptations; this is not claimed to be a byte-for-byte snapshot of one upstream commit.
 
 The exact original import commit has not been established. Review the provenance/licensing of all data families and identify the exact original import commit before treating this vendored copy as fully pinned.
