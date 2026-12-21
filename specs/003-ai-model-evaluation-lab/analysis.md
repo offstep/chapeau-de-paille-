@@ -41,6 +41,16 @@ La spécification, le plan, les tâches, les migrations et les points d'entrée 
 - [x] Tests des adaptateurs et du runtime avec HTTP mocké; aucun appel fournisseur facturable.
 - [ ] Revue des transitions de décision, du plafond d'attribution et de la réconciliation des réservations.
 
+## Vérification Neon (22 décembre 2026)
+
+Sur `ai-usage-governor-validation` (`br-square-poetry-bjobw9vb`), contrôles en lecture seule :
+- fournisseurs OpenAI, Anthropic et xAI désactivés ; aucun modèle catalogué ni politique de routage active ;
+- fonctions de réservation, règlement, libération et trigger d'attribution présentes ;
+- trois réservations de test existantes : deux réglées, une libérée, zéro ouverte ; deux événements d'usage conservés comme traces de test ;
+- aucune évaluation, décision, attribution ou tentative fournisseur enregistrée.
+
+Aucun fournisseur réel n'a été appelé et aucun secret n'a été configuré. Le jeu de données résiduel est du test et ne constitue pas une mesure de performance.
+
 ## Décision
 
-La conception est suffisamment cohérente pour revue de code. Le déploiement reste bloqué jusqu'à validation des migrations, configuration des secrets et activation explicite par la Présidence.
+La conception et les contrôles structurels sont suffisamment cohérents pour revue de code. Le déploiement reste bloqué jusqu'à la fin du test de réservation multi-niveaux, la configuration des secrets et l'activation explicite par la Présidence.
