@@ -118,7 +118,7 @@ Pour une attribution directe de part (s) :
 - marge = bénéfice attribué / revenu attribué ;
 - ROI IA = bénéfice attribué / coût IA réel du modèle.
 
-Si le dénominateur est nul, le ratio est `null`. Les parts directes vérifiées d'une mission ne peuvent pas dépasser 100 % au total. Les participations de type `influenced` ont une part nulle et n'ajoutent aucun bénéfice attribué.
+Si le dénominateur est nul, le ratio est `null`. Les parts directes vérifiées d'une mission ne peuvent pas dépasser 100 % au total. Les revenus, dépenses et coûts IA sont filtrés sur la période choisie; une attribution est prise en compte si elle a été validée au plus tard à la fin de cette période. Les participations de type `influenced` ont une part nulle et n'ajoutent aucun bénéfice attribué.
 
 **Aucune conversion EUR/XOF/USD n'est supposée.** Si une mission comporte des revenus ou dépenses non USD, le bénéfice net et le ROI restent non calculables tant qu'un taux de change vérifié n'est pas fourni. Les montants d'origine sont présentés séparément.
 
