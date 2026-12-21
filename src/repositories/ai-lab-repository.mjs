@@ -226,7 +226,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
         FROM ai_usage_events WHERE occurred_at >= $1 AND occurred_at < $2
         GROUP BY mission_id,provider,model
       )
-      SELECT a.mission_id,a.provider,a.model,a.attribution_type,a.allocation_share,a.evidence_reference,a.approved_at,
+      SELECT a.mission_id,a.provider,a.model,a.attribution_type,a.allocation_share,SUM(a.allocation_share) OVER(PARTITION BY a.mission_id) AS mission_allocated_share,a.evidence_reference,a.approved_at,
         COALESCE(ru.amount,0)::numeric(18,2) AS revenue_usd,
         COALESCE(eu.amount,0)::numeric(18,2) AS expenses_usd,
         COALESCE(re.amount,0)::numeric(18,2) AS revenue_eur,
@@ -268,7 +268,7 @@ export async function getAiLabOverview({ database, range, filters = {} }) {
       aiCostUsd: Number(row.ai_cost_usd), allocationShare: share,
       attributionType: row.attribution_type, currency: nonUsd ? "MIXED" : "USD"
     });
-    return { ...row, ...calc, allocationShare: share };
+    return { ...row, ...calc, allocationShare: share, unallocatedShare: Math.max(0,1-Number(row.mission_allocated_share||0)) };
   });
 
   return { range, filters: { provider,model,agentId,category,complexity }, usage, evaluations, decisions, decisionRows, financials, trend };
