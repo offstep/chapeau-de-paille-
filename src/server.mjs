@@ -354,7 +354,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const body = await readJsonBody(request);
         if (typeof body.missionCategory !== "string" || !body.missionCategory.trim() || body.missionCategory.length > 120) throw Object.assign(new Error("Catégorie de mission invalide."), { statusCode: 400 });
-        if (!["fixed","lowest_cost","best_quality","best_value"].includes(body.strategy)) throw Object.assign(new Error("Stratégie de routage invalide."), { statusCode: 400 });
+        if (!["fixed","lowest_cost","best_quality","best_value","balanced"].includes(body.strategy)) throw Object.assign(new Error("Stratégie de routage invalide."), { statusCode: 400 });
         if (typeof body.enabled !== "boolean" || typeof body.failoverEnabled !== "boolean") throw Object.assign(new Error("Les champs enabled et failoverEnabled doivent être booléens."), { statusCode: 400 });
         if (!Number.isSafeInteger(body.minEvaluationSamples) || body.minEvaluationSamples < 1 || body.minEvaluationSamples > 10000) throw Object.assign(new Error("Seuil d'échantillons invalide."), { statusCode: 400 });
         const primaryProvider = body.primaryProvider ? validateProviderId(body.primaryProvider) : null;
