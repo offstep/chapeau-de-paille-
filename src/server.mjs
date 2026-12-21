@@ -360,7 +360,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const params = Object.fromEntries(url.searchParams.entries());
         if (params.agentId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.agentId)) throw Object.assign(new Error("Identifiant d'agent invalide."), { statusCode: 400 });
         const range = validateLabDateRange({ period:params.period ?? (params.from || params.to ? "custom" : "30"), from:params.from, to:params.to });
-        const overview = await getAiLabOverview({ database:getDatabase(env),range,filters:{provider:params.provider,model:params.model,agentId:params.agentId,category:params.category} });
+        const overview = await getAiLabOverview({ database:getDatabase(env),range,filters:{provider:params.provider,model:params.model,agentId:params.agentId,category:params.category,complexity:params.complexity} });
         return sendJson(response, 200, { overview });
       }
 
