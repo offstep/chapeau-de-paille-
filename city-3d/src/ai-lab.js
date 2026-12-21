@@ -213,6 +213,8 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
       resultArea.append(cards);
       const compare=panel(resultArea,"COMPARAISON","Résultats par fournisseur et modèle","");
       renderModelComparison(compare,next);
+      const segments=panel(resultArea,"PAR CATÉGORIE","Qualité par catégorie et complexité","");
+      renderEvaluationSegments(segments,safeRows(next.evaluations));
       const decisionPanel=panel(resultArea,"DÉCISIONS","Décisions et conséquences","");
       renderDecisionRows(decisionPanel,safeRows(next.decisionRows),apiRequest,refresh);
       const financePanel=panel(resultArea,"RENTABILITÉ","Attribution financière vérifiée","");
