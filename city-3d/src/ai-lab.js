@@ -88,6 +88,15 @@ function renderDecisionRows(container,rows,apiRequest,refresh){
   }
 }
 
+function renderTrend(container,rows){
+  if(!rows.length){container.append(el("p","ai-admin-warning","Aucune activité quotidienne enregistrée."));return;}
+  const table=el("table","ai-lab-table");const head=el("tr","");
+  for(const label of ["Jour","Fournisseur / modèle","Appels","Coût IA USD"])head.append(el("th","",label));
+  const thead=el("thead","");thead.append(head);table.append(thead);const tbody=el("tbody","");
+  for(const row of rows){const tr=el("tr","");const day=String(row.day).slice(0,10);for(const value of [day,row.provider+"/"+row.model,String(row.calls),usd(row.cost_usd)])tr.append(el("td","",value));tbody.append(tr);}
+  table.append(tbody);container.append(table);
+}
+
 function renderFinancialRows(container,rows){
   if(!rows.length){container.append(el("p","ai-admin-warning","Aucune attribution financière vérifiée sur cette période."));return;}
   const table=el("table","ai-lab-table");const thead=el("thead","");const trh=el("tr","");
@@ -256,6 +265,8 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
       renderModelComparison(compare,next);
       const segments=panel(resultArea,"PAR CATÉGORIE","Qualité par catégorie et complexité","");
       renderEvaluationSegments(segments,safeRows(next.evaluations));
+      const trendPanel=panel(resultArea,"HISTORIQUE","Tendance quotidienne des coûts et appels","");
+      renderTrend(trendPanel,safeRows(next.trend));
       const decisionPanel=panel(resultArea,"DÉCISIONS","Décisions et conséquences","");
       renderDecisionRows(decisionPanel,safeRows(next.decisionRows),apiRequest,refresh);
       const financePanel=panel(resultArea,"RENTABILITÉ","Attribution financière vérifiée","");
