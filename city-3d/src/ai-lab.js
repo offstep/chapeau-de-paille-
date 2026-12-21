@@ -184,8 +184,10 @@ export async function renderAiModelLab({apiRequest,identity,container,kpis}){
   const agentModelPanel=panel(container,"03 · PLAFONDS INDIVIDUELS","Budgets agent × modèle","Un plafond individuel facultatif peut réduire encore l’enveloppe d’un agent pour un modèle donné.");
   for(const agent of agents){
     const form=el("form","ai-admin-form");
-    const modelSelect=makeModelSelect(models,models.find(m=>(agent.allowed_models||[]).includes(m.provider+"/"+m.model))?modelLabel(models.find(m=>(agent.allowed_models||[]).includes(m.provider+"/"+m.model))):undefined);
     const existing=safeRows(agent.model_budgets);
+    const allowed=new Set(agent.allowed_models||[]);
+    const agentModels=models.filter(m=>allowed.has(modelLabel(m))||(m.provider==="openai"&&allowed.has(m.model)));
+    const modelSelect=select([["","Choisir un modèle autorisé"],...agentModels.map(m=>[modelLabel(m),modelLabel(m)])],existing[0]?modelLabel(existing[0]):"");
     const budgetFor=()=>existing.find(b=>modelLabel(b)===modelSelect.value);
     const initial=budgetFor();
     const enabled=toggle("Plafond individuel activé",initial?.enabled??false);
