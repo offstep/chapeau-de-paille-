@@ -18,8 +18,9 @@ test("supports fixed and bounded custom date windows",()=>{
 
 test("keeps missing evaluation scores unknown and rejects false full autonomy",()=>{
   const evalRow=validateEvaluation({missionId,provider:"openai",model:"gpt-test",completionStatus:"unknown",evaluationMethod:"human_review"}, "president-1");
-  assert.equal(evalRow.qualityScore,null); assert.equal(evalRow.autonomyScore,null);
-  assert.throws(()=>validateEvaluation({missionId,provider:"openai",model:"gpt-test",completionStatus:"completed",evaluationMethod:"human_review",humanInterventionCount:1,autonomyScore:100},"president-1"),/intervention humaine/);
+  assert.equal(evalRow.qualityScore,null); assert.equal(evalRow.autonomyScore,null); assert.equal(evalRow.humanInterventionCount,null);
+  assert.throws(()=>validateEvaluation({missionId,provider:"openai",model:"gpt-test",completionStatus:"completed",evaluationMethod:"human_review",humanInterventionCount:1,autonomyScore:100},"president-1"),/zéro intervention humaine/);
+  assert.throws(()=>validateEvaluation({missionId,provider:"openai",model:"gpt-test",completionStatus:"completed",evaluationMethod:"human_review",autonomyScore:100},"president-1"),/zéro intervention humaine/);
 });
 
 test("agent decision proposals are bound to the authenticated agent identity",()=>{
