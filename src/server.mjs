@@ -11,7 +11,7 @@ import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runAiForAgent } from "./ai/ai-runtime.mjs";
-import { getProviderApiKey, validateProviderId } from "./ai/provider-registry.mjs";
+import { getProviderApiKey, validateProviderId, resolveProviderSelection } from "./ai/provider-registry.mjs";
 import { validateLabDateRange, validateEvaluation, validateDecisionProposal, validateDecisionOutcome, validateAttribution } from "./ai/lab-service.mjs";
 import { listAiProviderConfiguration, setAiProviderEnabled, upsertAiModel, setAiAgentModelBudget, saveAiEvaluation, createAiDecisionTrace, updateAiDecisionOutcome, saveAiAttribution, getAiLabOverview, listAiRoutingPolicies, upsertAiRoutingPolicy } from "./repositories/ai-lab-repository.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
@@ -250,12 +250,9 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
         }
         const body = await readJsonBody(request);
-        const requestedModel = typeof body.model === "string" && body.model.trim() ? body.model.trim() : null;
-        const requestedProvider = body.provider ?? (requestedModel ? "openai" : null);
-        if (Boolean(requestedProvider) !== Boolean(requestedModel)) throw Object.assign(new Error("Fournisseur et modèle doivent être indiqués ensemble."), { statusCode: 400 });
-        if (!requestedProvider && !body.requestCategory) throw Object.assign(new Error("Indiquez un modèle ou une catégorie disposant d'une politique de routage."), { statusCode: 400 });
-        if (requestedProvider) validateProviderId(requestedProvider);
-        if (requestedModel && requestedModel.length > 160) throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
+        const selection = resolveProviderSelection({ provider: body.provider, model: body.model, requestCategory: body.requestCategory });
+        const requestedProvider = selection.provider;
+        const requestedModel = selection.model;
         if (!(typeof body.input === "string" || Array.isArray(body.input) || (body.input && typeof body.input === "object"))) {
           throw Object.assign(new Error("Entrée IA invalide."), { statusCode: 400 });
         }
