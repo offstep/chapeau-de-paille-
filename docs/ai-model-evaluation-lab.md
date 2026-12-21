@@ -46,7 +46,7 @@ Les tarifs sont saisis comme entiers en micro-USD par million de tokens. Exemple
 
 Les plafonds appliqués à chaque appel sont : global, agent, fournisseur, modèle et, si configuré, agent × modèle. Une réservation est créée avant l'appel réseau. Le coût réel est réglé à partir des tokens renvoyés par le fournisseur.
 
-Les agents envoient `input`, et éventuellement `provider`, `model`, `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Si le fournisseur et le modèle sont omis ensemble, le gateway applique la politique active de la catégorie de mission. Les demandes de dépense du portefeuille doivent aussi inclure `missionId` pour relier la dépense exécutée à la mission. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
+Les agents envoient `input`, et éventuellement `provider`, `model`, `missionId`, `requestCategory` et `maxOutputTokens` à `POST /api/ai/responses`. Si seul le modèle est indiqué, OpenAI est choisi pour compatibilité avec les anciens clients. Si fournisseur et modèle sont omis ensemble, le gateway applique la politique active de la catégorie de mission. Les demandes de dépense du portefeuille doivent aussi inclure `missionId` pour relier la dépense exécutée à la mission. Si `provider` est omis, OpenAI est choisi pour compatibilité de contrat, mais le fournisseur, le modèle et tous les budgets doivent tout de même être activés côté serveur.
 
 ## API du laboratoire
 
