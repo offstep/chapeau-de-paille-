@@ -377,7 +377,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           if (body.enabled) getProviderApiKey(pair[0],env);
         }
         const policy = {
-          missionCategory:body.missionCategory.trim(),strategy:body.strategy,
+          missionCategory:body.missionCategory.trim().toLowerCase(),strategy:body.strategy,
           primaryProvider,primaryModel,fallbackProvider,fallbackModel,
           failoverEnabled:body.failoverEnabled,minEvaluationSamples:body.minEvaluationSamples,
           enabled:body.enabled,updatedBy:actor.actorId
