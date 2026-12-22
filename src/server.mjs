@@ -229,8 +229,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             END AS recovery_class
           FROM ai_inference_idempotency i
           JOIN agents a ON a.id=i.agent_id
-          WHERE i.status IN ('processing','ambiguous')
-            AND i.updated_at <= now()-($1::int * interval '1 minute')
+          WHERE i.status='ambiguous'
+             OR (i.status='processing' AND i.updated_at <= now()-($1::int * interval '1 minute'))
           ORDER BY i.updated_at ASC,i.id ASC
           LIMIT $2::int
         `, [olderThanMinutes,limit]);
