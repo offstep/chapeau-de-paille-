@@ -7,7 +7,7 @@
 - [ ] T001 Confirm branch head, inspect current workflows and rerun baseline backend/dashboard checks.
 - [ ] T002 Extract `chapeau-command-center.zip`; inventory every screen, subview, form, action, type, status enum and service method.
 - [ ] T003 Create and review a screen-to-endpoint matrix covering all navigation destinations and archive subviews.
-- [ ] T004 Compare every expected entity with migrations `001`–`005`; identify exact schema gaps and avoid duplicate tables.
+- [x] T004 Inventory live Neon tables and compare them with the screen entities. Confirmed existing operational, governance, finance and wallet tables; confirmed no public `skills`, `companies` or integration-connection tables. Evidence: Neon `get_database_tables` and `describe_table_schema` read-only inspection on branch `br-frosty-firefly-bj29bohi`.
 
 ## Phase 1 — API and persistence foundation
 
