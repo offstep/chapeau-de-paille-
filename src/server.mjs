@@ -375,9 +375,25 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (connectionId && request.method === "POST" && connectionPath.length === 5 && ["test","refresh"].includes(connectionPath[4])) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const rows = await sql.unsafe("SELECT id,status,provider_id FROM integration_connections WHERE id=$1 LIMIT 1", [connectionId]);
+        const rows = await sql.unsafe("SELECT c.id,c.status,c.provider_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
         if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
-        return sendJson(response, 501, { error: "Aucun adaptateur fournisseur n'est configuré côté serveur. La connexion n'a pas été testée ni actualisée.", connection_id: connectionId, adapter_required: true });
+        const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
+        const adapter = getIntegrationAdapter(rows[0].provider_id);
+        if (!adapter) return sendJson(response, 501, { error: "Aucun adaptateur compatible n'est enregistré pour ce fournisseur. La connexion reste en attente et aucun faux test n'est effectué.", connection_id: connectionId, adapter_required: true });
+        if (connectionPath[4] === "refresh" && typeof adapter.refresh !== "function") {
+          return sendJson(response, 501, { error: "Cet adaptateur ne prend pas en charge l'actualisation.", connection_id: connectionId, adapter_required: true });
+        }
+        if (!rows[0].secret_ref || !rows[0].ciphertext) throw Object.assign(new Error("Aucun secret chiffré n'est associé à cette connexion."), { statusCode: 409 });
+        const { decryptSecret } = await import("./integrations/secret-vault.mjs");
+        const secret = decryptSecret(rows[0], env);
+        const connection = { id: rows[0].id, providerId: rows[0].provider_id, status: rows[0].status };
+        const outcome = connectionPath[4] === "refresh"
+          ? await adapter.refresh({ connection, secret, env })
+          : await adapter.test({ connection, secret, env });
+        if (!outcome || typeof outcome.ok !== "boolean") throw Object.assign(new Error("Réponse invalide de l'adaptateur fournisseur."), { statusCode: 502 });
+        const status = outcome.ok ? "connected" : "error";
+        await sql.unsafe("UPDATE integration_connections SET status=$2,last_tested_at=now(),updated_at=now() WHERE id=$1", [connectionId,status]);
+        return sendJson(response, 200, { connection_id: connectionId, status, message: typeof outcome.message === "string" ? outcome.message.slice(0,500) : (outcome.ok ? "Connexion vérifiée." : "Échec de vérification.") });
       }
 
       const apiKeyConnect = url.pathname.match(/^\/api\/integrations\/([^/]+)\/api-key$/);
