@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { ROLE } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 
@@ -22,6 +23,22 @@ export async function authenticateBearer(authorization, env = process.env) {
   if (typeof authorization !== "string" || !authorization.toLowerCase().startsWith("bearer ")) return null;
   const token = authorization.slice(7).trim();
   if (!token) return null;
+
+  // Isolated test adapter: never enabled in deployed environments.
+  if (env.NODE_ENV === "test" && env.AUTH_TOKENS_JSON) {
+    let entries;
+    try { entries = JSON.parse(env.AUTH_TOKENS_JSON); } catch { throw new Error("AUTH_TOKENS_JSON invalide."); }
+    if (!Array.isArray(entries)) throw new Error("AUTH_TOKENS_JSON doit être un tableau.");
+    const supplied = createHash("sha256").update(token).digest();
+    for (const entry of entries) {
+      if (typeof entry?.token !== "string" || !VALID_ROLES.has(entry.role)) continue;
+      const expected = createHash("sha256").update(entry.token).digest();
+      if (timingSafeEqual(supplied, expected)) {
+        return Object.freeze({ role: entry.role, actorId: entry.actorId ?? null, email: null, name: null, emailVerified: false, status: "active" });
+      }
+    }
+    return null;
+  }
 
   const { baseUrl, publishableKey } = getSupabaseConfig(env);
   let response;
