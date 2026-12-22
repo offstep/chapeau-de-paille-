@@ -116,7 +116,7 @@ As an authorized operator, I want a bounded, permission-controlled read API and 
 - Existing records: `ai_inference_idempotency`, `ai_usage_reservations`, `ai_provider_attempts`, `ai_usage_events`, `audit_events`, `revenue_entries`.
 - New records: one execution trace per idempotency claim and an append-only execution event stream.
 - External integration: existing provider adapters only; no live provider access is enabled by this feature.
-- Migration: additive, versioned and compatible with existing legacy rows. Migration number and merge ordering must be reconciled against the separate multi-provider PR before implementation.
+- Migration: additive, versioned and compatible with existing legacy rows. Integration inventory: PR #9 owns 008_ai_usage_reconciliation.sql and 010_ai_inference_idempotency.sql; PR #13 currently proposes colliding 008–011 filenames from a stale base. After PR #13 is rebuilt on the current gateway branch, its migrations must be renumbered by dependency as 009_ai_model_evaluation_lab.sql, 011_ai_layered_budgets.sql, 012_mission_finance_linkage.sql and 013_ai_mission_routing_policies.sql. This feature then uses 014_ai_execution_audit_chain.sql. Do not implement until the PR #13 branch is rebased/rebuilt and this inventory is rechecked.
 
 ## Edge cases and failure modes
 
