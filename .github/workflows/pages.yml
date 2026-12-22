@@ -2,7 +2,7 @@ name: Deploy city frontend to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/command-center-ui-integration]
     paths:
       - "city-3d/**"
       - ".github/workflows/pages.yml"
