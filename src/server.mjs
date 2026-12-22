@@ -118,7 +118,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (origin && allowedOrigins.has(origin)) {
         response.setHeader("access-control-allow-origin", origin);
         response.setHeader("vary", "Origin");
-        response.setHeader("access-control-allow-headers", "Authorization, Content-Type");
+        response.setHeader("access-control-allow-headers", "Authorization, Content-Type, Idempotency-Key");
         response.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
       }
       if (request.method === "OPTIONS") {
@@ -394,7 +394,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           maxOutputTokens,
           env,
           database,
-          pricingByModel: parseOpenAiPricing(env)
+          pricingByModel: parseOpenAiPricing(env),
+          idempotencyKey: request.headers["idempotency-key"]
         });
         return sendJson(response, 200, {
           response: { id: result.id, model: result.model, outputText: result.text },
@@ -547,7 +548,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const status = error.statusCode ?? (error instanceof SyntaxError ? 400 : 500);
       if (status >= 500) logger.error?.("Chapeau de Paille API error:", error);
       return sendJson(response, status, {
-        error: status >= 500 ? "Erreur interne du serveur." : error.message
+        error: status >= 500 ? "Erreur interne du serveur." : error.message,
+        ...(error.reservationId ? { reservationId: error.reservationId } : {}),
+        ...(error.idempotencyRequestId ? { idempotencyRequestId: error.idempotencyRequestId } : {}),
+        ...(error.providerRequestId ? { providerRequestId: error.providerRequestId } : {})
       });
     }
   });
