@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactElement } from "react";
 import { Layout } from "./components/Layout";
 import { Empty } from "./components/ui";
 import { AuthGate } from "./components/AuthGate";
@@ -20,7 +20,7 @@ function Dashboard() {
   useEffect(() => enableTilt(), []);
   useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);
   const path = parts[0] ?? "";
-  const pages: Record<string, () => JSX.Element> = { organisation: OrganisationPage, agents: AgentsPage, missions: MissionsPage, skills: SkillsPage, integrations: IntegrationsPage, activite: ActivityPage, entreprises: CompaniesPage, rapports: ReportsPage };
+  const pages: Record<string, () => ReactElement> = { organisation: OrganisationPage, agents: AgentsPage, missions: MissionsPage, skills: SkillsPage, integrations: IntegrationsPage, activite: ActivityPage, entreprises: CompaniesPage, rapports: ReportsPage };
   const Page = path === "" ? Overview : path === "parametres" ? Settings : pages[path] ?? null;
   return <Layout>{Page ? <Page /> : <Empty title="Cette section n’est pas encore reliée au backend." hint="Les modules seront activés lorsqu’ils disposeront de routes API réelles." />}</Layout>;
 }
