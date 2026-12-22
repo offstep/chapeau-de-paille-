@@ -93,3 +93,8 @@ Le dépôt inclut un espace de travail Spec Kit adapté à l'architecture et à 
 Commandes Codex disponibles : `$speckit-constitution`, `$speckit-specify`, `$speckit-clarify`, `$speckit-plan`, `$speckit-tasks`, `$speckit-checklist`, `$speckit-analyze`, `$speckit-implement` et `$speckit-converge`.
 
 Les artefacts de chaque fonctionnalité doivent être conservés dans `specs/NNN-feature-name/`. Spec Kit structure le développement, mais ne remplace ni les validations humaines ni les autorisations de la constitution opérationnelle.
+
+
+## Codex subagents
+
+Le projet inclut 14 sous-agents Codex spécialisés, sélectionnés de manière ciblée depuis [VoltAgent/awesome-codex-subagents](https://github.com/VoltAgent/awesome-codex-subagents). Ils sont définis dans [`.codex/agents/`](.codex/agents/) et leur usage, leur périmètre et leur provenance sont documentés dans [`.codex/agents/README.md`](.codex/agents/README.md). Les définitions sont locales au projet ; elles ne créent aucun accès privilégié et doivent être invoquées explicitement dans Codex.
