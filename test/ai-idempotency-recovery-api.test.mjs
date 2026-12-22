@@ -29,7 +29,7 @@ function recoveryDatabase({ failAudit = false } = {}) {
     if (query.includes("SELECT i.id,i.agent_id")) {
       return state.requests.filter(x=>["processing","ambiguous"].includes(x.status)).map(x=>({
         ...x,agent_name:"Agent de test",age_minutes:45,
-        recovery_class:x.reservation_id ? "ambiguous_requires_reservation_reconciliation" : "safe_to_mark_failed_no_provider_dispatch"
+        recovery_class:x.status==="ambiguous" ? "quarantined_requires_operator_review" : x.reservation_id ? "ambiguous_requires_reservation_reconciliation" : "safe_to_mark_failed_no_provider_dispatch"
       })).slice(0,params[1]);
     }
     if (query.includes("SELECT id,agent_id,reservation_id,status,updated_at")) {
