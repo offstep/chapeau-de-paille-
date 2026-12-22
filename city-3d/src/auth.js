@@ -1,5 +1,19 @@
-import { createClient } from '@neon/neon-js';
+import { createClient } from '@supabase/supabase-js';
 
-const AUTH_URL = import.meta.env.VITE_NEON_AUTH_URL || 'https://ep-lucky-cloud-bjhk6ir0.neonauth.c-3.eu-west-2.aws.neon.tech/chapeau_de_paille/auth';
-export const neonAuth = createClient({ auth: { url: AUTH_URL } }).auth;
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+  throw new Error('Configuration Supabase absente : définissez VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY.');
+}
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: 'pkce'
+  }
+});
+
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://chapeau-de-paille.vercel.app';
