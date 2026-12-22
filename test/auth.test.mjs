@@ -49,8 +49,8 @@ async function withNeonJwks(run) {
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  const issuer = "http://127.0.0.1:" + address.port + "/auth";
-  const neonEnv = { NEON_AUTH_BASE_URL: issuer, NEON_AUTH_JWKS_URL: "http://127.0.0.1:" + address.port + "/jwks" };
+  const issuer = "http://127.0.0.1:" + address.port;
+  const neonEnv = { NEON_AUTH_BASE_URL: issuer + "/database/auth", NEON_AUTH_JWKS_URL: "http://127.0.0.1:" + address.port + "/jwks" };
 
   const sign = (subject, claims = {}, tokenIssuer = issuer) => new SignJWT(claims)
     .setProtectedHeader({ alg: "EdDSA", kid: jwk.kid })
