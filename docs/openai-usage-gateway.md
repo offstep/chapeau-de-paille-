@@ -85,3 +85,15 @@ Every `POST /api/ai/responses` call MUST include an `Idempotency-Key` header (8â
 - Migration `010_ai_inference_idempotency.sql` creates the durable per-agent key registry. Apply and validate it in an isolated Neon branch before any deployment.
 
 The guarantee is **at-most-one application-level provider dispatch per agent/key**, not exactly-once delivery by the provider. A completed response is replayable; an ambiguous response is blocked for manual reconciliation. Never retry an ambiguous request with a fresh key unless an operator has established that the original provider request was not processed or billed.
+
+
+## Stale idempotency recovery
+
+President-only endpoints expose a read-only inventory and an explicit recovery action:
+
+- `GET /api/ai/idempotency/recovery?olderThanMinutes=15&limit=100` lists stale claims still marked `processing`. It does not mutate state.
+- `POST /api/ai/idempotency/recovery?olderThanMinutes=15&limit=100` locks candidates with `FOR UPDATE SKIP LOCKED`, updates each state and writes its audit event in one transaction.
+- A stale claim with no attached reservation is marked `failed`. The provider dispatch path cannot have been reached because reservation creation and attachment commit before dispatch.
+- A stale claim with an attached reservation is marked `ambiguous`; its reservation remains untouched and must go through evidence-backed usage reconciliation.
+- Concurrent recovery workers skip rows already locked by another worker. Audit failure rolls back all state changes in the batch.
+- Recovery never calls the provider, never releases budget and never re-enables a key for dispatch. Clients must use a new key only for a genuinely new operation after the previous one has been investigated.
