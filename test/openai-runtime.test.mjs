@@ -119,3 +119,16 @@ test("keeps reservation when provider returns success but its body cannot be dec
   );
   assert.equal(db.calls.length, 1);
 });
+
+
+test("keeps reservation for provider HTTP 408 because the request outcome is ambiguous", async () => {
+  const db = fakeDb();
+  await assert.rejects(
+    runOpenAiForAgent({
+      ...base, database: db,
+      fetchImpl: async () => ({ ok: false, status: 408, json: async () => ({ error: { message: "request timeout" } }) })
+    }),
+    error => error.statusCode === 503 && Boolean(error.reservationId)
+  );
+  assert.equal(db.calls.length, 1);
+});
