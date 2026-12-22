@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ARCHIVE="chapeau-command-center.zip"
-WORK=".dashboard-deploy"
-OUTPUT="dashboard-public"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVE="$REPO_ROOT/chapeau-command-center.zip"
+WORK="$REPO_ROOT/.dashboard-deploy"
+OUTPUT="$REPO_ROOT/dashboard-public"
+OVERRIDES="$REPO_ROOT/dashboard-integration/overrides"
 
 test -f "$ARCHIVE" || { echo "Dashboard archive not found: $ARCHIVE"; exit 1; }
 rm -rf "$WORK" "$OUTPUT"
@@ -16,9 +18,15 @@ if [ -z "$APP_DIR" ]; then
 fi
 test -n "$APP_DIR" || { echo "No package.json or index.html found in dashboard archive"; find "$WORK" -maxdepth 4 -type f | head -80; exit 1; }
 
+if [ -d "$OVERRIDES" ]; then
+  echo "Applying dashboard integration overrides"
+  cp -a "$OVERRIDES"/. "$APP_DIR"/
+fi
+
 if [ -f "$APP_DIR/package.json" ]; then
-  echo "Building dashboard from $APP_DIR"
+  echo "Installing and checking dashboard from $APP_DIR"
   npm --prefix "$APP_DIR" install
+  npm --prefix "$APP_DIR" run typecheck
   npm --prefix "$APP_DIR" run build
   BUILD_DIR=""
   for candidate in "$APP_DIR/dist" "$APP_DIR/build" "$APP_DIR/out" "$APP_DIR/.output/public"; do

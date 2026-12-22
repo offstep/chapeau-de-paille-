@@ -5,26 +5,26 @@
 
 ## Summary
 
-Connect the separately deployed command dashboard to the existing Chapeau de Paille Node.js API using Neon Auth. The browser obtains a Neon Auth session token and sends it as `Authorization: Bearer`; the backend continues to verify JWT signatures and issuer with its configured Neon JWKS URL, then resolves the user's role/status from `app_user_roles`. The dashboard consumes only existing API routes and never receives database credentials.
+Connect the separately deployed command dashboard to the existing Chapeau de Paille Node.js API using Managed Neon Auth. The browser signs in through `@neon/auth`, obtains a short-lived JWT using `authClient.token()`, and sends it as `Authorization: Bearer`. The backend continues to verify the JWT signature and issuer using its configured Neon JWKS URL, then resolves role/status from `app_user_roles`. The dashboard never receives database credentials.
 
 ## Technical context
 
-- Runtime / language: backend Node.js 20+, JavaScript ES modules.
-- Persistence and identity: Neon PostgreSQL + Neon Auth.
-- HTTP layer: `src/server.mjs`; JWT verification: `src/http/auth.mjs`.
-- Tests: Node.js built-in test runner (`node --test`).
+- Dashboard: React 19 + TypeScript, npm, custom esbuild build script, Tailwind CSS 4, hash-based router.
+- Dashboard source archive: `chapeau-command-center.zip` (valid ZIP, inspected).
+- Dashboard integration overrides: `dashboard-integration/overrides/`; applied over the archive by `deploy-dashboard.sh` before dependency install and build.
+- Dashboard scripts: `npm run dev`, `npm run build`, `npm run typecheck`.
+- Auth SDK: `@neon/auth` with `BetterAuthReactAdapter()`; JWT from `authClient.token()` → `data.token`.
+- Backend: Node.js ES modules, Neon PostgreSQL + Managed Better Auth; `src/server.mjs`, `src/http/auth.mjs`.
 - Backend deploy: Vercel project `chapeau-de-paille`.
 - Dashboard deploy: Vercel project `chapeau-de-paille-dashboard`.
 - Dashboard production origin: `https://chapeau-de-paille-dashboard.vercel.app`.
 - API production origin: `https://chapeau-de-paille.vercel.app`.
-- Frontend archive: `chapeau-command-center.zip`; framework, current auth code, package scripts and source layout must be inspected before frontend implementation. Do not assume Vite/React until verified.
 
 ## Constitution and governance gate
 
-- [x] Consistent with `docs/constitution.md` and `.specify/memory/constitution.md`.
 - [x] Backend authorization remains authoritative; UI role checks are presentation only.
 - [x] No secrets or privileged credentials added to source control.
-- [x] Existing audit behavior remains authoritative; no new audit policy is implied.
+- [x] Existing audit behavior remains authoritative.
 - [x] No payment execution, purchases, external spending or other irreversible action is included.
 - [x] No City 3D source, project, deployment or environment is in scope.
 - [ ] Human approval required before production deployment or any live financial/write action.
@@ -33,69 +33,74 @@ Connect the separately deployed command dashboard to the existing Chapeau de Pai
 
 | Question | Evidence / options | Decision | Reason |
 |---|---|---|---|
-| Authentication provider | `src/http/auth.mjs` verifies Neon Auth JWTs with `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL`; Supabase would require changing the verifier | Neon Auth | Matches the existing trust boundary; avoids parallel auth implementations |
-| User role source | `GET /api/me` returns server-derived role/status from Neon identity mapping | Backend response only | Browser-supplied role is not trusted |
-| CORS | `src/server.mjs` currently uses a hard-coded exact origin allowlist containing City origins and GitHub Pages | Add dashboard production origin exactly; preserve existing entries | Avoid wildcard CORS and avoid breaking City 3D |
-| Data routes | Existing routes include `/api/me`, `/api/decisions`, `/api/finance/overview`, `/api/wallet` | Reuse existing routes | No schema or API redesign needed for first integration |
-| Dashboard implementation details | ZIP exists but not yet unpacked/inspected | Inspect archive before choosing libraries, paths or environment variable names | Prevent replacing or breaking the existing dashboard |
+| Authentication provider | Backend `src/http/auth.mjs` verifies Neon Auth JWTs with `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` | Neon Auth | Matches existing trust boundary; no parallel auth implementation |
+| Frontend framework | Archive contains React 19 + TypeScript, custom esbuild, Tailwind, hash router | Keep existing stack | Avoid replacing the dashboard |
+| Auth SDK | Current Neon Managed Auth React setup uses `@neon/auth` and `BetterAuthReactAdapter()` | `@neon/auth` | Official React SPA integration |
+| JWT retrieval | Neon Auth default client exposes `token()` with `data.token` | Use SDK token method | No custom JWT parsing or storage |
+| User role source | `GET /api/me` returns server-derived role/status | Backend response only | Browser-supplied role is never trusted |
+| CORS | Exact dashboard origin added to existing allowlist | Keep exact origin allowlist | No wildcard; City origins retained |
+| Auth trusted origins | Main branch Neon Auth config did not yet list the dashboard origin | Add exact dashboard production origin before sign-in verification | Required for browser auth redirect/origin validation |
+| Data routes | Backend exposes `/api/me`, `/api/decisions`, `/api/finance/overview`, `/api/wallet` | Use decisions + finance overview in active overview | Wallet balances are included in finance overview; no standalone wallet screen yet |
+| Unsupported modules | Backend does not expose the ZIP's agents/missions/skills/integrations/activity/company routes | Keep their navigation, but show an explicit not-connected state | Avoid fabricated values and false success claims |
 
 ## Architecture and trust boundaries
 
-1. Dashboard frontend signs in through the Neon Auth client already configured for the Neon project (inspect archive and Neon Auth client settings before coding).
-2. The frontend reads the current session token using the provider's supported client API; token is held only in the session/runtime and never committed or logged.
-3. A small dashboard API client sets the API base URL from the framework's public environment configuration and attaches the bearer token to protected requests.
-4. Backend `src/http/auth.mjs` verifies JWT signature and issuer with Neon JWKS, requires a subject, then resolves role and status in `app_user_roles`.
-5. `GET /api/me` supplies the UI identity. The backend's `authorize` policy continues to guard every protected route.
-6. UI actions are enabled/hidden according to `/api/me` for usability only; API 403 responses remain authoritative.
+1. The dashboard signs in with Neon Auth email/password using the official client SDK. Sign-up is not exposed in the dashboard UI.
+2. The SDK maintains its session and supplies a JWT through `authClient.token()`; the app does not place tokens in localStorage or sessionStorage.
+3. The existing centralized HTTP API client obtains the current JWT for each request and adds `Authorization: Bearer <token>`.
+4. The build injects only `CDP_API_URL` and `CDP_NEON_AUTH_URL`. The public Auth URL is not a secret; DB credentials and JWKS configuration remain server-side.
+5. Backend `src/http/auth.mjs` verifies the JWT signature and issuer with Neon JWKS, requires a subject, and resolves role/status in `app_user_roles`.
+6. `GET /api/me` supplies identity and role to the UI. Approval controls are shown only when the server-derived role is `president`; backend authorization remains authoritative.
+7. In production, a missing API URL or Neon Auth URL blocks the dashboard rather than displaying demo data.
 
-No database migration is planned. Do not change Neon Auth issuer/JWKS configuration, JWT verification rules, role policy, or database schema for this feature.
+No database migration, JWT verifier change, role policy change or schema change is planned.
 
 ## API / contracts
 
-- Base URL: `https://chapeau-de-paille.vercel.app` in production; configurable for non-production through the dashboard's verified framework convention.
-- Header: `Authorization: Bearer <Neon Auth access token>`.
+- Production API base: `https://chapeau-de-paille.vercel.app`.
+- Production Neon Auth URL: supplied at build time from the existing main-branch Managed Auth configuration.
+- Header: `Authorization: Bearer <Neon Auth JWT>`.
 - Identity: `GET /api/me` → `{ user: { id, email, role, status } }`.
-- Read routes: `GET /api/decisions`, `GET /api/finance/overview`, `GET /api/wallet`.
-- Existing supported writes may be exposed only after matching each action to the current server policy and documented payload. The first pass must not trigger wallet execution, revenue confirmation, or any payment/external action.
-- Handle `401` by refreshing/revalidating the Neon session and then requiring sign-in if still invalid; handle `403` as an authorization denial; handle network/5xx as unavailable without fabricated fallback data.
-- CORS: allow exactly `https://chapeau-de-paille-dashboard.vercel.app` in addition to the existing entries. Do not use `*`.
+- Active read routes: `GET /api/decisions`, `GET /api/finance/overview`.
+- Wallet balances: read from the `wallet` data included in `/api/finance/overview`; the standalone `GET /api/wallet` endpoint is not yet rendered in a separate dashboard view.
+- Active write: `POST /api/decisions/:id/approve` or `/reject` with a required rationale; backend policy checks are authoritative.
+- 401, 403, 404, network and server errors must remain visible as unavailable/unauthorized states; no demo fallback for live production metrics.
 
 ## Files affected
 
-- `src/server.mjs` — add exact dashboard origin to CORS allowlist; preserve all existing origins and route behavior.
-- `tests/server.test.mjs` or existing HTTP test file — add CORS preflight/origin regression coverage after locating actual tests.
-- `tests/auth.test.mjs` or existing auth test file — test Neon JWT identity contract where current test seams allow.
-- `specs/003-dashboard-backend-integration/*` — implementation plan, tasks and contract notes.
-- Dashboard source files inside `chapeau-command-center.zip` — only after archive inspection; exact paths to be recorded in tasks before edits.
-- Dashboard Vercel environment — configure only the public API base URL and public Neon Auth client configuration if required by the inspected frontend. Never add database/JWKS secrets to the dashboard.
+- `src/server.mjs` — exact dashboard origin added to CORS; existing origins preserved.
+- `test/server.test.mjs` — CORS preflight regression coverage.
+- `dashboard-integration/overrides/` — React AuthGate, Neon Auth client, API build configuration, live overview and layout; applied over the original archive by deploy script.
+- `deploy-dashboard.sh` — applies overrides, installs dependencies, runs typecheck/build and prepares `dashboard-public/`.
+- `.github/workflows/dashboard-ci.yml` — repeatable typecheck/build on the feature branch.
+- `specs/003-dashboard-backend-integration/*` — tasks and implementation notes.
 
 ## Testing and verification
 
-- Inspect and run existing backend test suite before modifications.
-- Add tests for exact CORS allowlist behavior (allowed dashboard origin, existing allowed City origin, unlisted origin).
-- Add/extend auth and API client tests for bearer header, missing/expired token, 401, 403, 5xx and timeout.
-- Verify `GET /health` and protected routes on backend deployment.
-- Verify dashboard can sign in and load `/api/me`, decisions, wallet and finance overview with an assigned Neon Auth user.
-- Verify unassigned/inactive user receives no protected data.
-- Run `npm run check` and `npm test` in backend; run the dashboard's actual package scripts after archive inspection.
-- Inspect built dashboard assets to confirm no server/database secrets are present.
+- ZIP integrity and archive inspection: completed.
+- Backend CORS regression tests: added; execution pending.
+- Dashboard typecheck/build: wired into `deploy-dashboard.sh` and GitHub Actions; execution pending because npm install timed out in the current environment.
+- Verify sign-in, reload session restoration, sign-out, `/api/me`, decisions and finance overview with an assigned Neon Auth user.
+- Verify unassigned/inactive users receive no protected data.
+- Inspect generated assets for server/database secrets.
+- Do not report the integration as fully verified until the build and live auth/API smoke tests pass.
 
 ## Rollout, migration and rollback
 
-- No migration.
-- Deploy backend CORS change first, preserving all existing allowlisted origins.
-- Configure dashboard's public API origin and Neon Auth public client values only after confirming actual frontend requirements.
-- Deploy dashboard after build and test pass.
-- Keep deployment and write actions behind the existing Vercel protection until access policy is intentionally reviewed.
-- Rollback by reverting the backend CORS-only commit and/or redeploying the previous dashboard deployment. Do not touch City 3D or Neon data.
+- No database migration.
+- Backend CORS change must be deployed before the dashboard.
+- Add only the dashboard production origin to Neon Auth trusted origins.
+- Configure the dashboard's two public build variables only after build checks pass.
+- Deploy only after explicit user approval; keep Vercel deployment protection unchanged.
+- Roll back by reverting the CORS-only backend commit and/or redeploying the previous dashboard deployment. Do not touch City 3D or Neon data.
 
 ## Risks and mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Frontend archive contains a different framework/auth implementation than expected | Broken build or auth | Inspect ZIP before choosing file paths or dependencies |
-| Neon Auth browser client config is missing or uses a different branch | Sign-in cannot obtain a backend-verifiable JWT | Verify Neon Auth project/branch config before wiring UI |
-| Dashboard origin mismatch | Browser CORS failure | Use exact production origin and test preflight |
-| Role assignment missing or inactive | User cannot access data | Show server-derived unassigned/inactive state; do not elevate |
-| API timeout after a write | Duplicate submission | Keep writes limited, disable blind retries and reconcile state |
-| Vercel deployment protection blocks end-user access | Dashboard inaccessible | Review protection separately; do not silently weaken it |
+| Auth URL points at another Neon branch | JWT issuer mismatch | Use the existing main-branch Auth URL, matching backend issuer/JWKS |
+| Dashboard origin not trusted by Neon Auth | Browser sign-in may fail | Add exact production origin and verify |
+| Unassigned or inactive account | No protected data | Backend role/status checks remain authoritative |
+| Unsupported frontend modules | 404s or fabricated metrics | Explicit not-connected state; activate only after backend routes exist |
+| npm install/build failure | Broken release | GitHub Actions typecheck/build gate before deployment |
+| Vercel protection blocks end-user access | Dashboard inaccessible | Review protection separately; never weaken silently |
