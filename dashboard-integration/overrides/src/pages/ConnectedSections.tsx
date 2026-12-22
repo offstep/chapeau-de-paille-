@@ -77,7 +77,48 @@ const loadIntegrations = async () => {
 export function OrganisationPage() { return <ConnectedList title="Organisation" lead="Rôles, unités et structure organisationnelle." load={loadOrganisation} />; }
 export function AgentsPage() { return <ConnectedList title="Agents" lead="Agents enregistrés, affectations et capacités." load={loadAgents} />; }
 export function MissionsPage() { return <ConnectedList title="Missions" lead="Missions, priorités, responsables et avancement." load={loadMissions} />; }
-export function SkillsPage() { return <ConnectedList title="Skills" lead="Compétences disponibles dans le système." load={loadSkills} />; }
+export function SkillsPage() {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("general");
+  const [level, setLevel] = useState("intermediate");
+  const [status, setStatus] = useState("active");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function saveSkill(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true); setSaveError(""); setSaved(false);
+    try {
+      const save = api.skills.save as (skill: DataRecord) => Promise<void>;
+      await save({ id: crypto.randomUUID(), name: name.trim(), description: description.trim(), category: category.trim() || "general", proficiency_level: level, status, metadata: {} });
+      setName(""); setDescription(""); setCategory("general"); setLevel("intermediate"); setStatus("active"); setSaved(true);
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "Enregistrement impossible.");
+    } finally { setSaving(false); }
+  }
+
+  return <>
+    <PageHeader title="Skills" lead="Compétences disponibles dans le système." />
+    <Card>
+      <h2 className="mb-3 font-semibold">Ajouter une compétence</h2>
+      <form onSubmit={saveSkill} className="grid gap-3 md:grid-cols-2">
+        <label className="grid gap-1 text-sm">Nom<input required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm">Catégorie<input maxLength={80} value={category} onChange={e => setCategory(e.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm">Niveau<select value={level} onChange={e => setLevel(e.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2"><option value="beginner">Débutant</option><option value="intermediate">Intermédiaire</option><option value="advanced">Avancé</option><option value="expert">Expert</option></select></label>
+        <label className="grid gap-1 text-sm">Statut<select value={status} onChange={e => setStatus(e.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2"><option value="draft">Brouillon</option><option value="active">Actif</option><option value="archived">Archivé</option></select></label>
+        <label className="grid gap-1 text-sm md:col-span-2">Description<textarea rows={3} maxLength={2000} value={description} onChange={e => setDescription(e.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" /></label>
+        <div className="md:col-span-2 flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={saving} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Enregistrement…" : "Enregistrer la compétence"}</button>
+          {saved && <span role="status" className="text-sm text-emerald-600">Compétence enregistrée.</span>}
+          {saveError && <span role="alert" className="text-sm text-bad">{saveError}</span>}
+        </div>
+      </form>
+    </Card>
+    <div className="mt-5"><ConnectedList title="Compétences enregistrées" lead="Catalogue synchronisé avec Neon." load={loadSkills} /></div>
+  </>;
+}
 export function IntegrationsPage() { return <ConnectedList title="Centre des intégrations" lead="Catalogue, connexions, outils et autorisations des fournisseurs." load={loadIntegrations} />; }
 export function ActivityPage() { return <ConnectedList title="Journal d'activité" lead="Événements et traces d'audit du système." load={loadEvents} />; }
 export function CompaniesPage() { return <ConnectedList title="Entreprises" lead="Entreprises et organisations partenaires." load={loadCompanies} />; }
