@@ -380,6 +380,32 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 501, { error: "Aucun adaptateur fournisseur n'est configuré côté serveur. La connexion n'a pas été testée ni actualisée.", connection_id: connectionId, adapter_required: true });
       }
 
+      const apiKeyConnect = url.pathname.match(/^\/api\/integrations\/([^/]+)\/api-key$/);
+      if (request.method === "POST" && apiKeyConnect) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const providerId = decodeURIComponent(apiKeyConnect[1]);
+        const body = await readJsonBody(request);
+        const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+        const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0,180) : "";
+        if (apiKey.length < 8 || apiKey.length > 8192) throw Object.assign(new Error("La clé API doit contenir entre 8 et 8 192 caractères."), { statusCode: 400 });
+        if (displayName.length < 2) throw Object.assign(new Error("Un nom d'affichage valide est obligatoire."), { statusCode: 400 });
+        const { encryptSecret } = await import("./integrations/secret-vault.mjs");
+        const encrypted = encryptSecret({ apiKey }, env);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const result = await sql.begin(async tx => {
+          const providers = await tx.unsafe("SELECT id,name,auth_type,status FROM integration_providers WHERE id=$1 LIMIT 1", [providerId]);
+          if (!providers[0]) throw Object.assign(new Error("Fournisseur introuvable dans le catalogue."), { statusCode: 404 });
+          if (providers[0].auth_type !== "api_key") throw Object.assign(new Error("Ce fournisseur n'accepte pas une connexion par clé API."), { statusCode: 400 });
+          if (providers[0].status === "disabled") throw Object.assign(new Error("Ce fournisseur est désactivé."), { statusCode: 409 });
+          const vaultRows = await tx.unsafe("INSERT INTO integration_secret_vault (ciphertext,iv,auth_tag,key_version,created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id", [encrypted.ciphertext,encrypted.iv,encrypted.authTag,encrypted.keyVersion,actor.actorId]);
+          const secretRef = vaultRows[0].id;
+          const connections = await tx.unsafe("INSERT INTO integration_connections (provider_id,display_name,auth_type,status,secret_ref,metadata) VALUES ($1,$2,'api_key','pending',$3,$4::jsonb) RETURNING id,provider_id,display_name,auth_type,status,created_at", [providerId,displayName,secretRef,JSON.stringify({ credentialStored: true, verification: "pending_adapter" })]);
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.connection.credential_stored','integration_connection',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,connections[0].id,JSON.stringify({provider_id:providerId,auth_type:"api_key",status:"pending"})]);
+          return connections[0];
+        });
+        return sendJson(response, 201, { connection: result, message: "Clé chiffrée et enregistrée. Vérification fournisseur en attente d'un adaptateur compatible." });
+      }
+
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
       if (integrationAction && request.method === "POST") {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
