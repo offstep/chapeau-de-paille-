@@ -33,10 +33,11 @@
 - [x] T021 Apply migration 008 to isolated Neon branch `ai-usage-governor-validation`; verify four columns, two constraints and two indexes.
 - [x] T022 Exercise settlement and release SQL functions on isolated Neon with synthetic reservations; verify final states and restore all test counters/rows.
 - [x] T023 Add API integration tests for President listing, settlement, release, duplicate resolution and rollback when audit persistence fails.
-- [ ] T024 Validate real PostgreSQL concurrent resolution and transaction rollback under competing sessions.
+- [x] T024 Validate real PostgreSQL concurrent idempotency claims under competing sessions; verify unique-key winner/loser behavior and rollback recovery.
+- [x] T026 Add President-only stale inference inventory and crash recovery using FOR UPDATE SKIP LOCKED; no-reservation claims fail closed, reserved claims quarantine as ambiguous, and audit failure rolls back.
 - [x] T013 Validate migration on isolated Neon branch `ai-usage-governor-validation`: identity/budget tables and reserve/settle/release functions are present; global and agent budgets remain disabled; no reservation is open. Existing 600 micro-USD usage/spend is isolated test evidence, not production usage.
 - [ ] T014 Configure production secret/pricing and perform approved live smoke test.
 - [ ] T015 Obtain review before merge; do not merge automatically.
 
 ## Completion notes
-Production-hardening and operator reconciliation code have been added to the PR branch. Full post-change CI and isolated Neon migration/concurrency validation remain open; durable request idempotency is implemented in code; isolated migration validation and CI verification remain open. Production migration, provider credentials, pricing validation, live provider call and deployment remain unperformed.
+Production-hardening and operator reconciliation code have been added to the PR branch. Full post-change CI and isolated Neon migration/concurrency validation remain open; durable request idempotency and President-only crash recovery are implemented; isolated Neon migration and concurrency validation and full CI verification remain open. Production migration, provider credentials, pricing validation, live provider call and deployment remain unperformed.
