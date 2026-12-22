@@ -125,6 +125,7 @@ type IntegrationApi = {
   tools: () => Promise<unknown[]>;
   permissions: () => Promise<unknown[]>;
   grants: () => Promise<unknown[]>;
+  connectApiKey: (id: string, input: { apiKey: string; displayName: string }) => Promise<void>;
   test: (id: string) => Promise<string>;
   refresh: (id: string) => Promise<string>;
   disconnect: (id: string) => Promise<void>;
@@ -155,6 +156,9 @@ export function IntegrationsPage() {
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [selectedProvider,setSelectedProvider] = useState("");
+  const [credentialName,setCredentialName] = useState("");
+  const [apiKey,setApiKey] = useState("");
 
   async function refresh() {
     setLoading(true); setError("");
@@ -189,6 +193,35 @@ export function IntegrationsPage() {
         <p className="mt-1 text-muted">La gestion des autorisations et des connexions existantes est active. Les flux OAuth, clés API et serveurs MCP restent volontairement bloqués tant que le coffre-fort de secrets et les adaptateurs fournisseurs ne sont pas configurés. Aucun secret n'est enregistré en clair.</p>
       </div>
       {loading ? <p role="status" className="text-sm text-muted">Chargement des intégrations…</p> : <>
+        {data.catalog.some(provider => provider.auth_type === "api_key" && provider.status !== "disabled") && <section className="mb-6 rounded-xl border border-line p-4">
+          <h3 className="font-semibold">Enregistrer une clé API</h3>
+          <p className="mt-1 text-sm text-muted">La clé est chiffrée côté serveur. La connexion reste en attente jusqu'à ce qu'un adaptateur fournisseur puisse la vérifier.</p>
+          <form className="mt-3 grid gap-3 md:grid-cols-2" onSubmit={event => {
+            event.preventDefault();
+            if (!selectedProvider || !apiKey.trim() || !credentialName.trim()) return;
+            void act("credential", async () => {
+              await integrationApi.connectApiKey(selectedProvider, { apiKey: apiKey.trim(), displayName: credentialName.trim() });
+              setApiKey(""); setCredentialName("");
+              return "Clé chiffrée et enregistrée. Vérification fournisseur en attente.";
+            });
+          }}>
+            <label className="grid gap-1 text-sm">Fournisseur
+              <select required value={selectedProvider} onChange={event => setSelectedProvider(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">
+                <option value="">Choisir un fournisseur</option>
+                {data.catalog.filter(provider => provider.auth_type === "api_key" && provider.status !== "disabled").map(provider => <option key={String(provider.id)} value={String(provider.id)}>{displayValue(provider.name)}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">Nom de la connexion
+              <input required minLength={2} maxLength={180} value={credentialName} onChange={event => setCredentialName(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" />
+            </label>
+            <label className="grid gap-1 text-sm md:col-span-2">Clé API
+              <input required minLength={8} maxLength={8192} type="password" autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" />
+            </label>
+            <div className="md:col-span-2">
+              <button type="submit" disabled={!!busy || !selectedProvider || !credentialName.trim() || apiKey.trim().length < 8} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy === "credential" ? "Chiffrement…" : "Chiffrer et enregistrer"}</button>
+            </div>
+          </form>
+        </section>}
         <IntegrationRows title="Catalogue fournisseurs" rows={data.catalog} />
         <IntegrationRows title="Connexions" rows={data.connections} action={row => {
           const id=String(row.id ?? "");
