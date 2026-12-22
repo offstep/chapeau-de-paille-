@@ -52,7 +52,7 @@ Les agents logiciels n'ont pas besoin de compte Neon Auth, de Gmail ni d'adresse
 - Le Président crée un credential via `POST /api/ai/credentials` avec `agentId`, un libellé facultatif et `expiresInDays` (1 à 365, 90 par défaut).
 - Le secret `cpa_...` est renvoyé une seule fois. Le backend ne conserve que son empreinte SHA-256 ; le secret doit être stocké dans le gestionnaire de secrets du runtime, jamais dans le navigateur ni dans le dépôt.
 - Le runtime envoie `Authorization: Bearer cpa_...` à `POST /api/ai/responses`. L'agent est déterminé par le credential ; tout `agentId` fourni dans le corps est ignoré.
-- Le Président peut révoquer un credential avec `POST /api/ai/credentials/revoke` et `credentialId`. La révocation prend effet à la prochaine requête.
-- Les credentials expirent après 90 jours par défaut (maximum 365 jours). Chaque credential est limité à un agent actif. Les quotas et modèles autorisés restent appliqués par le gateway central.
+- Le Président consulte l'inventaire via `GET /api/ai/credentials` (métadonnées uniquement, sans hash ni secret), puis révoque via `POST /api/ai/credentials/revoke` et `credentialId`.
+- Chaque credential possède obligatoirement une expiration : 90 jours par défaut, configurable de 1 à 365 jours. Le schéma interdit les dates nulles. Chaque credential est limité à un agent actif. Les quotas et modèles autorisés restent appliqués par le gateway central.
 
 Les anciennes liaisons Neon Auth restent disponibles pour compatibilité avec des comptes humains ayant le rôle Agent, mais elles ne sont plus une condition pour créer ou exécuter un agent technique. Aucun compte e-mail n'est créé automatiquement.
