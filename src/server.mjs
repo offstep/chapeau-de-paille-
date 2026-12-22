@@ -222,13 +222,14 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           SELECT i.id,i.agent_id,a.name AS agent_name,i.reservation_id,i.status,
             i.error_code,i.created_at,i.updated_at,
             floor(extract(epoch FROM (now()-i.updated_at))/60)::bigint AS age_minutes,
-            CASE WHEN i.reservation_id IS NULL
-              THEN 'safe_to_mark_failed_no_provider_dispatch'
+            CASE
+              WHEN i.status='ambiguous' THEN 'quarantined_requires_operator_review'
+              WHEN i.reservation_id IS NULL THEN 'safe_to_mark_failed_no_provider_dispatch'
               ELSE 'ambiguous_requires_reservation_reconciliation'
             END AS recovery_class
           FROM ai_inference_idempotency i
           JOIN agents a ON a.id=i.agent_id
-          WHERE i.status='processing'
+          WHERE i.status IN ('processing','ambiguous')
             AND i.updated_at <= now()-($1::int * interval '1 minute')
           ORDER BY i.updated_at ASC,i.id ASC
           LIMIT $2::int
