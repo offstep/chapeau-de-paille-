@@ -190,7 +190,7 @@ export function IntegrationsPage() {
       {notice && <p role="status" className="mb-3 rounded-xl border border-line p-3 text-sm">{notice}</p>}
       <div className="mb-5 rounded-xl border border-line bg-raised p-4 text-sm">
         <p className="font-semibold">Connecteurs externes</p>
-        <p className="mt-1 text-muted">La gestion des autorisations et des connexions existantes est active. Les flux OAuth, clés API et serveurs MCP restent volontairement bloqués tant que le coffre-fort de secrets et les adaptateurs fournisseurs ne sont pas configurés. Aucun secret n'est enregistré en clair.</p>
+        <p className="mt-1 text-muted">Les clés API peuvent être chiffrées et stockées côté serveur. Les tests de connexion, OAuth et MCP nécessitent encore un adaptateur propre au fournisseur. Aucun secret n'est affiché dans le tableau.</p>
       </div>
       {loading ? <p role="status" className="text-sm text-muted">Chargement des intégrations…</p> : <>
         {data.catalog.some(provider => provider.auth_type === "api_key" && provider.status !== "disabled") && <section className="mb-6 rounded-xl border border-line p-4">
