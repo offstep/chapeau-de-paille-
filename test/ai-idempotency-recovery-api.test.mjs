@@ -27,7 +27,7 @@ function recoveryDatabase({ failAudit = false } = {}) {
   };
   const unsafe = async (query,params=[]) => {
     if (query.includes("SELECT i.id,i.agent_id")) {
-      return state.requests.filter(x=>x.status==="processing").map(x=>({
+      return state.requests.filter(x=>["processing","ambiguous"].includes(x.status)).map(x=>({
         ...x,agent_name:"Agent de test",age_minutes:45,
         recovery_class:x.reservation_id ? "ambiguous_requires_reservation_reconciliation" : "safe_to_mark_failed_no_provider_dispatch"
       })).slice(0,params[1]);
@@ -129,4 +129,20 @@ test("recovery filters reject unsafe age and batch sizes",async()=>{
       assert.equal(response.status,400);
     }
   });
+});
+
+
+test("quarantined ambiguous claims remain visible in the operator inventory",async()=>{
+  const db=recoveryDatabase();
+  db.state.requests[1].status="ambiguous";
+  db.state.requests[1].error_code="provider_transport_ambiguous";
+  const env={AUTH_TOKENS_JSON:JSON.stringify([{token:presidentToken,role:ROLE.PRESIDENT,actorId:presidentId}])};
+  await withServer(env,async base=>{
+    const response=await fetch(`${base}/api/ai/idempotency/recovery`,{headers:{authorization:`Bearer ${presidentToken}`}});
+    assert.equal(response.status,200);
+    const body=await response.json();
+    const quarantined=body.requests.find(x=>x.id===secondId);
+    assert.equal(quarantined.status,"ambiguous");
+    assert.equal(quarantined.recovery_class,"quarantined_requires_operator_review");
+  },()=>db);
 });
