@@ -118,13 +118,18 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
 
       if (request.method === "GET" && url.pathname === "/api/me") {
-        return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const profile = await sql.unsafe(
+          "INSERT INTO app_users (auth_user_id, name, email, email_verified) VALUES ($1,$2,$3,$4) ON CONFLICT (auth_user_id) DO UPDATE SET name=COALESCE(EXCLUDED.name, app_users.name), email=EXCLUDED.email, email_verified=EXCLUDED.email_verified, updated_at=now() RETURNING auth_user_id, name, email, email_verified",
+          [actor.actorId, actor.name, actor.email, actor.emailVerified]
+        );
+        return sendJson(response, 200, { user: { id: actor.actorId, name: profile[0].name, email: actor.email ?? null, email_verified: actor.emailVerified, role: actor.role, status: actor.status ?? "active" } });
       }
 
       if (request.method === "GET" && url.pathname === "/api/users") {
         requirePermission(actor, ACTION.MANAGE_USERS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const users = await sql.unsafe('SELECT u.id, u.name, u.email, u."emailVerified" AS email_verified, r.role, COALESCE(r.status, \'unassigned\') AS status FROM neon_auth."user" u LEFT JOIN app_user_roles r ON r.auth_user_id=u.id ORDER BY u."createdAt" DESC');
+        const users = await sql.unsafe("SELECT p.auth_user_id AS id, p.name, p.email, p.email_verified, r.role, COALESCE(r.status, 'unassigned') AS status FROM app_users p LEFT JOIN app_user_roles r ON r.auth_user_id=p.auth_user_id ORDER BY p.created_at DESC");
         return sendJson(response, 200, { users });
       }
 
@@ -136,9 +141,9 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const body = await readJsonBody(request);
         if (!Object.values(ROLE).includes(body.role) || body.role === ROLE.PRESIDENT || body.role === ROLE.ADMIN) throw Object.assign(new Error("Rôle invalide ou réservé à une attribution technique contrôlée."), { statusCode: 400 });
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const target = await sql.unsafe('SELECT id, email FROM neon_auth."user" WHERE id=$1 LIMIT 1', [roleAssignmentId]);
-        if (!target[0]) throw Object.assign(new Error("Compte Neon Auth introuvable."), { statusCode: 404 });
-        const rows = await sql.unsafe("INSERT INTO app_user_roles (auth_user_id,email,role,status,assigned_by) VALUES ($1,$2,$3,'active',$4) ON CONFLICT (auth_user_id) DO UPDATE SET email=EXCLUDED.email, role=EXCLUDED.role, status='active', assigned_by=EXCLUDED.assigned_by, updated_at=now() RETURNING auth_user_id,email,role,status", [target[0].id,target[0].email,body.role,actor.actorId]);
+        const target = await sql.unsafe("SELECT auth_user_id, email FROM app_users WHERE auth_user_id=$1 LIMIT 1", [roleAssignmentId]);
+        if (!target[0]) throw Object.assign(new Error("Compte Supabase introuvable dans les profils de l'application."), { statusCode: 404 });
+        const rows = await sql.unsafe("INSERT INTO app_user_roles (auth_user_id,email,role,status,assigned_by) VALUES ($1,$2,$3,'active',$4) ON CONFLICT (auth_user_id) DO UPDATE SET email=EXCLUDED.email, role=EXCLUDED.role, status='active', assigned_by=EXCLUDED.assigned_by, updated_at=now() RETURNING auth_user_id,email,role,status", [target[0].auth_user_id,target[0].email,body.role,actor.actorId]);
         return sendJson(response, 200, { user: rows[0] });
       }
 
