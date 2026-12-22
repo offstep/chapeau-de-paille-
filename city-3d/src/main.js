@@ -343,6 +343,49 @@ function financeRow(container,label,value,detail='',xofAmount=null){
  if(xofAmount!==null)small.textContent+=(small.textContent?' · ':'')+'≈ '+financeMoney(xofAmount,'XOF')+' estimés';copy.append(strong,small);const amount=document.createElement('strong');amount.textContent=value;row.append(copy,amount);container.append(row);
 }
 async function renderDashboard(tab='budget'){
+ if(tab==='decisions' || tab==='wallet'){
+  dashboardKpis.replaceChildren();dashboardContent.replaceChildren();
+  dashboardTitle.textContent=tab==='decisions'?'Décisions en attente':'Portefeuille central';
+  dashboardSubtitle.textContent=tab==='decisions'?'Propositions à examiner dans le cadre des délégations en vigueur.':'Soldes, demandes et transactions enregistrés par le serveur.';
+  dashboardNote.textContent='LECTURE SEULE · Toute action reste soumise aux permissions du serveur.';
+  document.querySelectorAll('.dashboard-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.top-action').forEach(b=>b.classList.toggle('active',b.dataset.panel===tab));
+  const panel=document.createElement('section');panel.className='dashboard-panel';
+  const status=document.createElement('p');status.textContent='Chargement des données…';panel.append(status);dashboardContent.append(panel);
+  try{
+   const response=await apiRequest(tab==='decisions'?'/api/decisions':'/api/wallet');
+   panel.replaceChildren();
+   const addRow=(title,detail,amount='')=>{
+    const row=document.createElement('div');row.className='dashboard-row';
+    const copy=document.createElement('div');const strong=document.createElement('strong');strong.textContent=title;const small=document.createElement('small');small.textContent=detail||'—';copy.append(strong,small);row.append(copy);
+    if(amount){const value=document.createElement('strong');value.textContent=amount;row.append(value);}panel.append(row);
+   };
+   if(tab==='decisions'){
+    const items=Array.isArray(response.decisions)?response.decisions:[];
+    const heading=document.createElement('h3');heading.textContent='Propositions à examiner';panel.append(heading);
+    if(!items.length){const empty=document.createElement('p');empty.textContent='Aucune décision en attente.';panel.append(empty);}
+    for(const item of items)addRow(item.title||'Proposition sans titre',(item.decision_type||'Décision')+' · '+(item.created_at?new Date(item.created_at).toLocaleString('fr-FR'):'Date non précisée')+(item.description?' · '+item.description:''),'EN ATTENTE');
+   }else{
+    const wallet=response.wallet||{};
+    const balances=Array.isArray(wallet.balances)?wallet.balances:[];
+    const requests=Array.isArray(wallet.requests)?wallet.requests:[];
+    const transactions=Array.isArray(wallet.transactions)?wallet.transactions:[];
+    const heading=document.createElement('h3');heading.textContent='Soldes par devise';panel.append(heading);
+    if(!balances.length){const empty=document.createElement('p');empty.textContent='Aucun solde de portefeuille disponible.';panel.append(empty);}
+    for(const item of balances)addRow(item.label||'Compte '+item.currency,item.status||'Statut non précisé',financeMoney(item.balance,item.currency));
+    const requestHeading=document.createElement('h3');requestHeading.textContent='Demandes récentes';requestHeading.style.marginTop='24px';panel.append(requestHeading);
+    if(!requests.length){const empty=document.createElement('p');empty.textContent='Aucune demande enregistrée.';panel.append(empty);}
+    for(const item of requests.slice(0,8))addRow(item.reason||item.request_type||'Demande',(item.status||'Statut inconnu')+' · '+(item.created_at?new Date(item.created_at).toLocaleString('fr-FR'):'Date non précisée'),financeMoney(item.amount,item.currency));
+    const transactionHeading=document.createElement('h3');transactionHeading.textContent='Transactions récentes';transactionHeading.style.marginTop='24px';panel.append(transactionHeading);
+    if(!transactions.length){const empty=document.createElement('p');empty.textContent='Aucune transaction enregistrée.';panel.append(empty);}
+    for(const item of transactions.slice(0,8))addRow(item.description||item.transaction_type||'Transaction',(item.direction||'')+' · '+(item.status||'')+' · '+(item.occurred_at?new Date(item.occurred_at).toLocaleString('fr-FR'):'Date non précisée'),financeMoney(item.amount,item.currency||'USD'));
+   }
+   dashboardNote.textContent='DONNÉES RÉELLES · Lecture seule · '+new Date().toLocaleString('fr-FR');
+  }catch(error){
+   panel.replaceChildren();const heading=document.createElement('h3');heading.textContent='Données indisponibles ou accès refusé';const message=document.createElement('p');message.textContent=error.message||'Impossible de charger ce module.';const retry=document.createElement('button');retry.className='primary-button';retry.textContent='RÉESSAYER';retry.addEventListener('click',()=>renderDashboard(tab));panel.append(heading,message,retry);dashboardNote.textContent='AUCUNE DONNÉE FICTIVE · Vérifiez votre rôle et les autorisations.';
+  }
+  return;
+ }
  if(tab==='ai-admin'){
   if(currentIdentity?.role!=='president'){dashboardContent.replaceChildren();dashboardContent.textContent='Accès réservé au Président.';return;}
   dashboardTitle.textContent='Gouvernance des dépenses IA';
@@ -413,6 +456,7 @@ const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
 const authName = document.querySelector('#auth-name');
+const authNameField = document.querySelector('#auth-name-field');
 const authNameLabel = document.querySelector('#auth-name-label');
 const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
@@ -474,6 +518,7 @@ function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const registering = authMode === 'signup';
   authName.hidden = !registering;
+  authNameField.hidden = !registering;
   authNameLabel.hidden = !registering;
   authName.required = registering;
   authEmail.autocomplete = registering ? 'email' : 'username';
