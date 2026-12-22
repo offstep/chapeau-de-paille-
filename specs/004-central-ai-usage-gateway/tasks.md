@@ -34,7 +34,7 @@
 - [x] T021 Apply migration 008 to isolated Neon branch `ai-usage-governor-validation`; verify four columns, two constraints and two indexes.
 - [x] T022 Exercise settlement and release SQL functions on isolated Neon with synthetic reservations; verify final states and restore all test counters/rows.
 - [x] T023 Add API integration tests for President listing, settlement, release, duplicate resolution and rollback when audit persistence fails.
-- [x] T024 Validate real PostgreSQL concurrent idempotency claims under competing sessions; verify unique-key winner/loser behavior and rollback recovery.
+- [x] T024 Validate real PostgreSQL concurrent idempotency claims and reservation settlement/release under competing sessions; verify unique-key winner/loser behavior, rollback recovery, single ledger event and duplicate-resolution rejection.
 - [x] T026 Add President-only stale inference inventory and crash recovery using FOR UPDATE SKIP LOCKED; no-reservation claims fail closed, reserved claims quarantine as ambiguous, and audit failure rolls back.
 - [x] T013 Validate migration on isolated Neon branch `ai-usage-governor-validation`: identity/budget tables and reserve/settle/release functions are present; global and agent budgets remain disabled; no reservation is open. Existing 600 micro-USD usage/spend is isolated test evidence, not production usage.
 - [ ] T014 Configure production secret/pricing and perform approved live smoke test.
