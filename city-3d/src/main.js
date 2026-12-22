@@ -456,6 +456,7 @@ const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
 const authName = document.querySelector('#auth-name');
+const authNameField = document.querySelector('#auth-name-field');
 const authNameLabel = document.querySelector('#auth-name-label');
 const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
@@ -517,6 +518,7 @@ function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const registering = authMode === 'signup';
   authName.hidden = !registering;
+  authNameField.hidden = !registering;
   authNameLabel.hidden = !registering;
   authName.required = registering;
   authEmail.autocomplete = registering ? 'email' : 'username';
