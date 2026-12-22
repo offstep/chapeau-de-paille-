@@ -21,6 +21,7 @@ Migration `007_agent_service_identities.sql` adds credential UUID, agent UUID, t
 
 ## API contracts
 - `POST /api/ai/credentials`: President issues a credential for an active agent with optional label and expiry (1–365 days; 90 default); returns raw token once.
+- `GET /api/ai/credentials`: President lists up to 500 credentials with non-secret metadata only.
 - `POST /api/ai/credentials/revoke`: President revokes by credential ID.
 - `POST /api/ai/responses`: accepts service bearer identity or existing Neon Auth mapping.
 
@@ -31,10 +32,10 @@ Migration `007_agent_service_identities.sql` adds credential UUID, agent UUID, t
 - `docs/openai-usage-gateway.md`
 
 ## Testing and verification
-- [ ] Add tests for valid, expired, revoked, unknown token and inactive agent.
-- [ ] Add tests for President-only issue/revoke and one-time secret behavior.
-- [ ] Verify raw tokens never appear in logs or database.
-- [ ] Run complete backend suite and isolated Neon migration tests.
+- [x] Database integration tests cover valid, expired, revoked, unknown tokens and inactive agents.
+- [x] President-only issue/revoke/list authorization tests and malformed-ID tests are present.
+- [x] Raw tokens are never stored or logged; inventory returns metadata only.
+- [ ] Re-run full suite and isolated migration validation after hardening.
 
 ## Rollout and rollback
 Apply migration after PR #9 gateway migration. Issue credentials only after deployment and secure runtime secret storage are ready. Revoke compromised tokens immediately. Rollback by disabling service-token auth; retain credential rows for audit and incident review.
