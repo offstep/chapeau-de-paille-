@@ -24,7 +24,7 @@
 - [x] T013 Enforce strict UUID shape for credential revocation.
 
 ## Completion notes
-Implementation is present in the PR. The checklist deliberately leaves tests, secret-redaction review, isolated migration verification and audit review open until evidence is recorded.
+Follow-up closes review findings: mandatory expiry, President-only credential inventory, and synchronized Spec Kit artifacts. Updated migration and full CI still require fresh validation.
 
 ## Review notes — 2026-12-22
 
@@ -33,4 +33,4 @@ Implementation is present in the PR. The checklist deliberately leaves tests, se
 - Issuance and revocation write audit events in the same database transaction as the credential mutation.
 - Remaining gap: database-backed authentication tests for valid, expired, revoked, unknown credentials and deactivated agents. Do not treat this as fully verified until those cases are exercised.
 
-- [ ] T014 Add and execute database-backed service credential integration tests for valid, expired, revoked, unknown tokens and inactive agents. A PostgreSQL integration test file now exists at `test/agent-service-identities.integration.test.mjs` and requires `TEST_DATABASE_URL`; its Node test has not yet been executed against Neon. On the isolated Neon validation branch, a temporary SQL integration exercise using the same authentication lookup/update predicate passed for valid, expired, revoked, unknown and paused-agent credentials; fixtures were deleted and cleanup verified (0 test agents, 0 test credentials).
+- [x] T014 Database-backed authentication integration test executed on isolated Neon through CI #399: valid, expired, revoked, unknown and inactive-agent cases all passed (`ok 1`, 55/55 suite). Test fixtures were cleaned up.
