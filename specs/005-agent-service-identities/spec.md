@@ -63,3 +63,5 @@ Credential expired between requests; revoked credential; agent deactivated; dupl
 
 ## Assumptions and unresolved questions
 - Credentials are stored in a proper runtime secret manager; no credential has been issued as part of this PR.
+- Expiration is mandatory; legacy NULL values are backfilled to `created_at + 90 days`.
+- The President can list non-secret credential metadata; token hashes and raw secrets are never returned.
