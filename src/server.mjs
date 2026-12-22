@@ -9,6 +9,7 @@ import {
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
+import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -80,6 +81,8 @@ function validateRevenue(body) {
   if (!["EUR", "USD", "XOF"].includes(currency)) throw Object.assign(new Error("Devise non prise en charge."), { statusCode: 400 });
   return { source: body.source.trim(), customer: typeof body.customer === "string" ? body.customer.trim().slice(0, 200) : null, missionId: typeof body.missionId === "string" ? body.missionId.trim().slice(0, 120) : null, description: body.description.trim(), amount, currency, metadata: body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {} };
 }
+
+registerBuiltInIntegrationAdapters();
 
 export function createAppServer({ env = process.env, logger = console } = {}) {
   return createServer(async (request, response) => {
