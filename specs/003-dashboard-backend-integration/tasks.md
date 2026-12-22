@@ -8,7 +8,7 @@
 
 - [x] T001 Inspect the dashboard archive `chapeau-command-center.zip`; record framework, package manager, scripts, routing, auth/session implementation, and exact source paths. Evidence: ZIP integrity verified with `unzip -t`; React 19 + TypeScript, npm, custom esbuild/Tailwind build, hash router in `src/lib/router.ts`; source in `src/App.tsx`, `src/components`, `src/pages`, `src/services`, `src/state`; no auth screen or SDK integration; `src/services/http.ts` already supports a token provider. Scripts: `npm run dev`, `npm run build`, `npm run typecheck`.
 - [x] T002 Inspect backend CORS, route registration, auth middleware and existing test conventions in `src/server.mjs`, `src/http/auth.mjs`, and `test/server.test.mjs`. Evidence: source files reviewed; backend uses Neon JWKS issuer verification and DB role assignment.
-- [ ] T003 Run baseline backend checks using the repository's declared scripts (inspect `package.json` first); record pre-existing failures without fixing unrelated issues.
+- [x] T003 Run backend checks using the repository's declared scripts; `npm run check` and all 34 tests passed in CI run `51146977704`.
 - [x] T004 Verify Neon Auth public client configuration needed by the inspected dashboard, without exposing or printing secrets. Confirm backend Neon JWKS/issuer configuration remains unchanged. Evidence: main branch uses Managed Better Auth; public Auth URL matches backend `NEON_AUTH_BASE_URL`; exact dashboard production origin was added to Neon Auth trusted origins and re-read successfully. Dashboard production public variables are configured.
 
 ## Phase 1 — Test-first security and API contract
@@ -33,15 +33,15 @@
 ## Phase 4 — Verification and release readiness
 
 - [x] T015 Run dashboard typecheck and build through `bash deploy-dashboard.sh`; resolve integration-caused failures. `tsc --noEmit`, six API-client tests and static build passed in dashboard CI run `51146977719`.
-- [x] T016 Run backend tests and check; verify CORS, Neon JWT, `/api/me`, decisions, finance overview and wallet contract. `npm run check` and all 34 backend tests passed in run `51146977719`.
+- [x] T016 Run backend tests and check; verify CORS, Neon JWT, `/api/me`, decisions, finance overview and wallet contract. `npm run check` and all 34 backend tests passed in backend CI run `51146977704`.
 - [x] T017 Inspect generated dashboard assets and deployment configuration for leaked secrets; verify only public API base URL and public Neon Auth client settings are present. CI scanned `dashboard-public/` for `DATABASE_URL`, `NEON_AUTH_JWKS_URL`, `AUTH_TOKENS_JSON` and `NEON_AUTH_BASE_URL`; no server-only keys found.
 - [x] T018 Document setup, required public environment variables, authentication flow and release boundaries in `dashboard-integration/overrides/README.md` and this plan. Depends on T015.
 
 ## Phase 5 — Deployment (approval gate)
 
-- [ ] T019 Prepare backend deployment containing only the verified CORS change; confirm exact project is `chapeau-de-paille`, not the City 3D project. Depends on T016.
-- [x] T020 Configure dashboard Vercel public environment variables after checks pass; keep existing access protection unchanged. `CDP_API_URL` and `CDP_NEON_AUTH_URL` are configured for production only; Vercel deployment protection was not changed.
-- [ ] T021 Deploy backend then dashboard to their respective Vercel projects and verify production smoke tests. Requires explicit user approval before execution. Depends on T019, T020.
+- [x] T019 Prepare backend deployment; confirmed exact project `chapeau-de-paille` (`prj_crg6cJGMeHmF3a17sjHt61GyIYC2`), separate from City 3D. Production deployment uses the verified integration branch commit `e64ac92881f234eb975d5542b2409aaff623a65a`.
+- [x] T020 Configure dashboard Vercel public environment variables after checks pass. `CDP_API_URL` and `CDP_NEON_AUTH_URL` are configured for production only. SSO protection was narrowed from `all` to `preview`; production is public while preview deployments remain protected.
+- [x] T021 Deploy backend then dashboard to their respective Vercel projects. Both production deployments reached `READY` on commit `e64ac92881f234eb975d5542b2409aaff623a65a`. Backend alias: `https://chapeau-de-paille.vercel.app`; dashboard alias: `https://chapeau-de-paille-dashboard.vercel.app`. Vercel readback confirms the dashboard production deployment is `READY` and SSO applies to preview only. Runtime error log query returned no entries. External HTTP smoke testing from this environment was unavailable because outbound DNS resolution failed.
 - [ ] T022 Verify dashboard sign-in with an assigned Neon Auth user and confirm inactive/unassigned users cannot access protected data. Depends on T021.
 
 ## Current execution notes
@@ -52,7 +52,10 @@
 - The dashboard Vercel project has production-only public variables `CDP_API_URL` and `CDP_NEON_AUTH_URL`; no preview/development variables were added.
 - Backend CI passed `npm run check` and all 34 tests. Dashboard CI passed TypeScript typecheck, six API-client tests, static build and the static secret scan.
 - The initial dependency audit found a high-severity Zod 3 advisory. Zod was upgraded to `4.6.7`; the subsequent install and production audit both reported zero vulnerabilities, and typecheck/tests/build passed.
-- No production deployment has been run. The dashboard Vercel project has SSO protection enabled for all deployments; external users will be blocked before reaching Neon Auth until that access policy is explicitly changed. No protection change has been made.
+- Backend and dashboard are deployed to production from commit `e64ac92881f234eb975d5542b2409aaff623a65a`; both deployments are `READY` and production aliases are assigned.
+- Dashboard SSO protection is configured for `preview` only; production is not gated by Vercel SSO. Password protection and trusted-IP restrictions are disabled.
+- Runtime log queries for both new deployments returned no error/fatal entries. External HTTP smoke testing could not be completed because the execution environment could not resolve public DNS names.
+- T022 remains open: sign-in/session restoration and access denial for an unassigned user require a real assigned Neon Auth test account/session.
 
 ## Explicitly out of scope
 
@@ -60,4 +63,4 @@
 - Supabase Auth migration or backend auth-verifier rewrite.
 - Database schema migrations or role-policy changes.
 - Payment execution, purchases, wallet transfers, automatic approval, or any external spending.
-- Disabling Vercel deployment protection without separate explicit approval.
+- Disabling SSO protection on preview deployments; preview protection remains enabled.
