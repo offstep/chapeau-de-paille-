@@ -26,6 +26,7 @@ test("reserves quota, calls OpenAI once and settles actual usage", async () => {
     assert.equal(url, "https://api.openai.com/v1/responses");
     assert.equal(init.headers.authorization, "Bearer server-secret");
     assert.equal(JSON.parse(init.body).store, false);
+    assert.ok(init.signal instanceof AbortSignal, "un délai d'annulation doit être transmis au transport");
     return { ok: true, json: async () => ({ id: "resp_123", model: "gpt-test", output_text: "done", usage: { input_tokens: 12, output_tokens: 8 } }) };
   } });
   assert.equal(calls, 1);
@@ -70,4 +71,51 @@ test("treats disabled per-agent quota as a policy denial", async () => {
     runOpenAiForAgent({ ...base, database: db, fetchImpl: async () => { throw new Error("must not call provider"); } }),
     error => error.statusCode === 429
   );
+});
+
+
+test("keeps reservation when transport fails because provider outcome is ambiguous", async () => {
+  const db = fakeDb();
+  await assert.rejects(
+    runOpenAiForAgent({ ...base, database: db, fetchImpl: async () => { throw new Error("socket closed"); } }),
+    error => error.statusCode === 503 && Boolean(error.reservationId) && /incertain/.test(error.message)
+  );
+  assert.equal(db.calls.length, 1, "ambiguous transport failure must not release the reservation");
+});
+
+test("keeps reservation when provider returns a server error", async () => {
+  const db = fakeDb();
+  await assert.rejects(
+    runOpenAiForAgent({
+      ...base, database: db,
+      fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({ error: { message: "provider failure" } }) })
+    }),
+    error => error.statusCode === 503 && Boolean(error.reservationId)
+  );
+  assert.equal(db.calls.length, 1, "provider 5xx outcome must remain reconcilable");
+});
+
+test("releases reservation for a definitive provider client error", async () => {
+  const db = fakeDb();
+  await assert.rejects(
+    runOpenAiForAgent({
+      ...base, database: db,
+      fetchImpl: async () => ({ ok: false, status: 400, json: async () => ({ error: { message: "invalid request" } }) })
+    }),
+    error => error.statusCode === 502 && !error.reservationId
+  );
+  assert.equal(db.calls.length, 2);
+  assert.match(db.calls[1].query, /release_ai_usage_reservation/);
+});
+
+test("keeps reservation when provider returns success but its body cannot be decoded", async () => {
+  const db = fakeDb();
+  await assert.rejects(
+    runOpenAiForAgent({
+      ...base, database: db,
+      fetchImpl: async () => ({ ok: true, json: async () => { throw new Error("invalid JSON"); } })
+    }),
+    error => error.statusCode === 503 && Boolean(error.reservationId)
+  );
+  assert.equal(db.calls.length, 1);
 });
