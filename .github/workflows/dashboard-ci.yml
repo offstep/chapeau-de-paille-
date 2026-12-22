@@ -2,7 +2,7 @@ name: Dashboard integration checks
 
 on:
   push:
-    branches: [feat/dashboard-backend-speckit]
+    branches: [feat/dashboard-backend-speckit, feat/integration-agent-permissions-ui]
     paths:
       - "chapeau-command-center.zip"
       - "dashboard-integration/**"
