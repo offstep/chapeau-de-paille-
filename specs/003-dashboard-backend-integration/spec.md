@@ -1,8 +1,8 @@
 # Feature Specification: Dashboard ↔ Backend Integration
 
-**Branch**: `003-dashboard-backend-integration`  
+**Implementation branch**: `feat/dashboard-backend-speckit`  
 **Date**: 2026-12-22  
-**Status**: Draft — clarification required  
+**Status**: Spec clarified — implementation planning  
 **Owner / approving authority**: Président
 
 ## Problem and desired outcome
@@ -66,7 +66,7 @@ As an authorized operator, I want to submit proposals and requests while reserve
 
 - **FR-001**: The dashboard MUST call the existing backend API over HTTPS using a configurable public API base URL.
 - **FR-002**: The dashboard MUST send credentials only as an Authorization Bearer header and MUST NOT contain server/database secrets.
-- **FR-003**: The dashboard MUST use the authentication provider whose JWT issuer and verification keys are accepted by `src/http/auth.mjs`; this choice is blocked pending clarification.
+- **FR-003**: The dashboard MUST use Neon Auth and obtain a Neon-issued JWT whose issuer and signing keys are accepted by the existing `src/http/auth.mjs` verifier. Supabase Auth MUST NOT be used for this integration.
 - **FR-004**: The dashboard MUST obtain role and status from `GET /api/me`; it MUST NOT trust role values stored only in browser state or supplied in request bodies.
 - **FR-005**: The dashboard MUST map visible features to documented API routes and preserve backend permission checks.
 - **FR-006**: The dashboard MUST display monetary values by currency and MUST NOT aggregate unlike currencies without an explicit exchange-rate source.
@@ -113,5 +113,5 @@ As an authorized operator, I want to submit proposals and requests while reserve
 ## Assumptions and unresolved questions
 
 - The backend project domain is `https://chapeau-de-paille.vercel.app`; confirm health and API behavior before rollout.
-- **[NEEDS CLARIFICATION] Authentication provider:** the backend currently verifies Neon Auth JWTs, while Supabase URL and publishable-key variables also exist in the backend Vercel project. Should the dashboard use Neon Auth (native to the backend verifier) or Supabase Auth (which would require a deliberate backend verifier change)?
+- **[RESOLVED] Authentication provider:** use Neon Auth. The existing backend JWT verifier is the source of truth; the presence of Supabase environment variables does not authorize switching providers.
 - The dashboard archive must be inspected before changing its UI or authentication implementation.
