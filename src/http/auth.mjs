@@ -11,7 +11,8 @@ function getNeonVerifier(env) {
     throw new Error("NEON_AUTH_BASE_URL et NEON_AUTH_JWKS_URL sont requis.");
   }
   remoteJwks ??= createRemoteJWKSet(new URL(env.NEON_AUTH_JWKS_URL));
-  const issuer = env.NEON_AUTH_BASE_URL.endsWith("/") ? env.NEON_AUTH_BASE_URL.slice(0, -1) : env.NEON_AUTH_BASE_URL;
+  // Neon Auth signe les JWT avec l’origine de son hôte comme issuer ; le chemin de base (/database/auth) reste utilisé pour les endpoints, pas pour iss.
+  const issuer = new URL(env.NEON_AUTH_BASE_URL).origin;
   return { jwks: remoteJwks, issuer };
 }
 
