@@ -37,7 +37,7 @@ test("identités de service : intégration PostgreSQL (validité, expiration, r�
 
   try {
     await sql.unsafe(
-      "INSERT INTO agents(id,name,role,status) VALUES ($1,'service-auth-integration-active','agent','active'),($2,'service-auth-integration-inactive','agent','inactive')",
+      "INSERT INTO agents(id,name,role,status) VALUES ($1,'service-auth-integration-active','agent','active'),($2,'service-auth-integration-paused','agent','paused')",
       [activeAgentId, inactiveAgentId]
     );
     await insertCredential(activeAgentId, tokens.valid, { expiresAt: new Date(Date.now() + 60_000) });
