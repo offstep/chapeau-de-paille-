@@ -30,7 +30,7 @@ test("identités de service : intégration PostgreSQL (validité, expiration, r�
       hash(token),
       token.slice(0, 12),
       options.createdAt ?? new Date(Date.now() - 60_000),
-      options.expiresAt ?? null,
+      options.expiresAt ?? new Date(Date.now() + 90 * 24 * 60 * 60_000),
       options.revokedAt ?? null
     ]
   );
