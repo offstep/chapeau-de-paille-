@@ -9,4 +9,4 @@
 - [x] T007 Réutiliser les motifs d'activité/décisions uniquement avec données réelles.
 - [x] T008 Désactiver explicitement les modules dont les endpoints ne sont pas encore disponibles.
 - [ ] T009 Valider build, tests, navigation clavier, mobile et états d'erreur.
-- [ ] T010 Préparer une PR draft ; ne pas merger ni déployer.
+- [x] T010 Préparer une PR draft ; ne pas merger ni déployer.
