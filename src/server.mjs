@@ -148,7 +148,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
             b.enabled AS budget_enabled, b.monthly_limit_micro_usd,
             b.monthly_spent_micro_usd, b.monthly_reserved_micro_usd,
             b.allowed_models, i.auth_user_id, i.status AS identity_status,
-            EXISTS(SELECT 1 FROM agent_service_credentials sc WHERE sc.agent_id=a.id AND sc.revoked_at IS NULL AND (sc.expires_at IS NULL OR sc.expires_at>now())) AS service_credential_active
+            EXISTS(SELECT 1 FROM agent_service_credentials sc WHERE sc.agent_id=a.id AND sc.revoked_at IS NULL AND sc.expires_at>now()) AS service_credential_active
           FROM agents a
           LEFT JOIN ai_usage_agent_budgets b ON b.agent_id=a.id
           LEFT JOIN agent_runtime_identities i ON i.agent_id=a.id
@@ -196,6 +196,19 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         `, [agentBudgetMatch[1],budget.enabled,budget.monthlyLimitMicroUsd,budget.allowedModels]);
         await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.agent.updated','agent_ai_budget',$2,$3::jsonb)", [actor.actorId, agentBudgetMatch[1], JSON.stringify(budget)]);
         return sendJson(response, 200, { budget: rows[0] });
+      }
+
+      // President-only inventory: metadata only, never hashes or raw secrets.
+      if (request.method === "GET" && url.pathname === "/api/ai/credentials") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const database = getDatabase(env);
+        const credentials = await database.unsafe(`
+          SELECT c.id,c.agent_id,a.name AS agent_name,c.label,c.token_prefix,c.created_at,c.expires_at,c.last_used_at,c.revoked_at,
+            CASE WHEN c.revoked_at IS NOT NULL THEN 'revoked' WHEN c.expires_at<=now() THEN 'expired' ELSE 'active' END AS status
+          FROM agent_service_credentials c JOIN agents a ON a.id=c.agent_id
+          ORDER BY c.created_at DESC LIMIT 500
+        `);
+        return sendJson(response, 200, { credentials });
       }
 
       // Issue a one-time machine credential for an internal agent identity.
