@@ -40,7 +40,7 @@ This feature is based on `feat/ai-usage-mainline` (PR #9) and must not merge or 
 | How to connect provider failures and retries? | `ai_provider_attempts` already records one provider request reference per attempt. | Add nullable trace FK and keep one row per actual provider dispatch. | Reuses existing model; trace can have multiple attempts without multiplying usage cost. |
 | Which currency is canonical for gateway cost and reporting? | Reservations store micro-USD; settled gateway events use USD. Other revenue/expenses may be EUR or XOF. | USD is the sole primary reporting currency. Preserve original transaction currency/amount; convert non-USD to USD only with a verified, timestamped rate and recorded source. Display an indicative XOF estimate beneath USD totals. | Exact integer arithmetic for provider cost; transparent FX provenance; XOF display estimate is not authoritative. |
 | How to avoid a dispatch without trace evidence? | Runtime currently claims idempotency, reserves, then dispatches. | Create trace and initial event in the same transaction as reservation attachment; persist attempt-start before external fetch. | A provider call must never occur without a durable trace and reservation. |
-| Migration number | PR #9 branch has migration 010; PR #13 branch has separate overlapping 008–011 migrations. | Reserve migration 012 on this dependent branch, then reconcile ordering at integration. | Avoid silently overwriting another feature's migration history. |
+| Migration inventory and ordering | PR #9/mainline owns 008_ai_usage_reconciliation.sql and 010_ai_inference_idempotency.sql. PR #13 currently has 008_ai_model_evaluation_lab.sql, 009_ai_layered_budgets.sql, 010_mission_finance_linkage.sql and 011_ai_mission_routing_policies.sql, based on a stale branch. | Preserve PR #9 files; after rebuilding PR #13 on feat/ai-usage-mainline, assign PR #13 migrations 009, 011, 012 and 013 respectively; this audit-chain migration becomes 014. Do not code until PR #13 is rebased/rebuilt and the resulting tree is re-audited. | Prevent duplicate migration versions and ensure dependencies exist before dependent DDL. |
 
 ## Architecture and data model
 
@@ -86,7 +86,7 @@ Proposed endpoints (exact shape to be finalized during implementation):
 
 ## Files affected
 
-- `migrations/012_ai_execution_audit_chain.sql` — additive schema, FKs, indexes, trigger and safe constraints.
+- `migrations/014_ai_execution_audit_chain.sql` — additive schema, FKs, indexes, trigger and safe constraints.
 - `src/ai/execution-trace.mjs` — deterministic validation, allowed state transitions and event allowlist.
 - `src/ai/execution-trace-repository.mjs` — transactional creation, attempt start/finalization, settlement linkage, reconciliation and read queries.
 - `src/ai/openai-runtime.mjs` — create trace before provider dispatch and record attempt lifecycle.
@@ -113,11 +113,13 @@ No file will be changed outside this branch.
 
 ## Rollout, migration and rollback
 
-1. Implement migration 012 additively on this feature branch.
-2. Validate the migration on a fresh isolated Neon child branch containing the complete PR #9 migration set; do not use the production/default branch.
-3. Backfill only links that can be proven by existing reservation/idempotency/provider references. Do not infer identity from text labels. Prefer leaving historical rows unlinked.
-4. Deploy code only after reviewed migration ordering and an explicit production approval.
-5. Rollback application code first. Do not drop or rewrite financial usage events, reservations or immutable execution events. If a schema rollback is required, preserve evidence tables and ledger references; use a forward corrective migration instead of destructive deletion.
+1. Rebuild/rebase PR #13 on the current feat/ai-usage-mainline ancestry; resolve code conflicts and renumber its migrations to 009, 011, 012 and 013 after verifying dependencies.
+2. Re-fetch the combined migration directory and confirm unique, ordered versions: 001–008, 009 model evaluation, 010 idempotency, 011 layered budgets, 012 mission finance linkage, 013 routing policies, 014 execution audit chain.
+3. Implement migration 014 additively on this feature branch only after that inventory is confirmed.
+4. Validate the complete ordered migration set on a fresh isolated Neon child branch; do not use the production/default branch.
+5. Backfill only links that can be proven by existing reservation/idempotency/provider references. Do not infer identity from text labels. Prefer leaving historical rows unlinked.
+6. Deploy code only after reviewed migration ordering and an explicit production approval.
+7. Rollback application code first. Do not drop or rewrite financial usage events, reservations or immutable execution events. If a schema rollback is required, preserve evidence tables and ledger references; use a forward corrective migration instead of destructive deletion.
 
 ## Risks and mitigations
 
