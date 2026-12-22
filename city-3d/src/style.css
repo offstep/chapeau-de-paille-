@@ -362,3 +362,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{
 .ai-identity-form{display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.65fr) auto;gap:12px;align-items:end;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .ai-identity-form .ai-admin-message{grid-column:1/-1}
 @media(max-width:760px){.ai-admin-panel,.ai-agent-card{padding:15px}.ai-admin-form,.ai-agent-form,.ai-identity-form{grid-template-columns:1fr}.ai-identity-form .ai-admin-message{grid-column:auto}.ai-admin-actions{align-items:stretch}.ai-admin-button{width:100%}.ai-agent-head{gap:8px}.ai-agent-usage{gap:8px;flex-direction:column}}
+
+
+/* Command centre navigation states */
+.dashboard-tab:disabled{opacity:.42;cursor:not-allowed;border-style:dashed}
+.dashboard-tabs{flex-wrap:wrap}
+.top-actions{max-width:calc(100vw - 330px);overflow-x:auto;scrollbar-width:thin}
+@media(max-width:900px){.top-actions{max-width:calc(100vw - 210px)}}
+@media(max-width:600px){.top-actions{max-width:calc(100vw - 132px);overflow-x:auto;white-space:nowrap}.top-action{flex:0 0 auto}}
