@@ -1,5 +1,5 @@
 -- Operator-controlled reconciliation for ambiguous AI provider outcomes.
--- This migration is additive; it does not inspect, settle, or release existing reservations.
+-- Additive schema change. It does not inspect, settle, or release existing reservations.
 ALTER TABLE ai_usage_reservations
   ADD COLUMN IF NOT EXISTS resolution_type text,
   ADD COLUMN IF NOT EXISTS resolution_evidence text,
