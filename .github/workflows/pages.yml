@@ -34,7 +34,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install
       - name: Run diagnostic tests
@@ -42,6 +42,10 @@ jobs:
       - name: Check diagnostic module syntax
         run: npm run check
       - name: Build static frontend
+        env:
+          VITE_SUPABASE_URL: https://cgjpocpdvjrcnvawnnka.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_enJMDU2BTbxhyJfvWhBVbQ_vHTogEpn
+          VITE_API_BASE_URL: https://chapeau-de-paille.vercel.app
         run: npm run build
       - name: Verify generated city homepage
         run: |
