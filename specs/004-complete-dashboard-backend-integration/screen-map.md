@@ -11,14 +11,14 @@ This matrix combines the navigation in the current Layout override, the source-f
 | Screen / source | Existing frontend API contract | Backend route status |
 |---|---|---|
 | Vue d'ensemble — `pages/Overview.tsx` | system status, decisions, finance | `/health`, `/api/me`, `/api/decisions`, `/api/finance/overview` exist |
-| Organisation — `pages/Organisation.tsx` | `GET /api/organisation/roles` | Missing |
-| Agents — `pages/Agents.tsx` | `GET /api/agents`, `PUT /api/agents/:id` | Missing |
-| Missions — `pages/Missions.tsx` | `GET /api/missions`, `PUT /api/missions/:id` | Missing |
+| Organisation — `pages/Organisation.tsx` | `GET /api/organisation/roles` | Implemented (Neon roles + units) |
+| Agents — `pages/Agents.tsx` | `GET /api/agents`, `PUT /api/agents/:id` | GET implemented; PUT pending governed mutation contract |
+| Missions — `pages/Missions.tsx` | `GET /api/missions`, `PUT /api/missions/:id` | GET implemented; PUT pending governed state-transition contract |
 | Skills — `pages/Skills.tsx` | `GET /api/skills`, `PUT /api/skills/:id` | Missing; no public skills table |
 | Integrations — `pages/integrations/index.tsx` | catalog, connections, tools, permissions, grants, OAuth, API key, MCP, custom connection, tests, refresh, configure, revoke, disconnect | Missing; no public integration tables |
-| Activity — `pages/Activity.tsx` | `GET /api/events` | Missing; `audit_events` table exists |
+| Activity — `pages/Activity.tsx` | `GET /api/events` | Implemented (latest 200 audit events) |
 | Companies — `pages/Companies.tsx` | `GET /api/companies` | Missing; no public companies table |
-| Reports — `pages/Reports.tsx` | `GET /api/finance/overview` through `reports.finance` | Finance route exists; report listing route not declared by current client |
+| Reports — `pages/Reports.tsx` | `GET /api/finance/overview` through `reports.finance`; `GET /api/reports` | Finance route exists; report listing API implemented |
 | Settings — `pages/Settings.tsx` | Theme/session settings in current source override; full archive contract to verify | Auth session and theme are frontend-managed; persisted settings API not declared by current override client |
 
 ## Existing backend routes that must be surfaced in the UI where their workflows exist
@@ -45,5 +45,5 @@ No public `skills`, `companies`, `integration_providers`, `integration_connectio
 
 1. Complete source-level inspection of the archive's page components, shared API/types, state store and integration subcomponents.
 2. Finalize the exact per-screen request/response and permission matrix.
-3. Implement the missing backend routes and persistence in tested vertical slices.
+3. Implement the remaining backend routes and persistence in tested vertical slices.
 4. Bind every source page and action to those contracts; only then remove the unsupported-module gate.
