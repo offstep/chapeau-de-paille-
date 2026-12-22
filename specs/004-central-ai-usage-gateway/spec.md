@@ -30,7 +30,8 @@ As an active agent, I can request model inference through the backend without re
 As President, I can set global and per-agent monthly limits and allowed models.
 - Given a request whose reservation exceeds an enabled limit, when it is submitted, then it is rejected before provider invocation.
 - Given a successful provider response, when actual token usage is received, then the reservation is settled against actual cost.
-- Given a definitive provider failure, when the request ends, then the reservation is released; ambiguous settlement remains reconcilable.
+- Given a definitive provider rejection (4xx other than timeout), when the request ends, then the reservation is released.
+- Given a transport error, timeout, provider 5xx, unreadable success body, or settlement failure, then the reservation remains open and is returned as a reconciliation reference.
 
 ### US3 — Auditable administration (P1)
 As President, I can inspect and update budgets and identity mappings.
@@ -45,7 +46,8 @@ As President, I can inspect and update budgets and identity mappings.
 - **FR-005**: Actual provider token usage MUST settle reservations and update the usage ledger.
 - **FR-006**: Failed calls MUST release reservations when failure is definitive; ambiguous outcomes MUST remain visible for reconciliation.
 - **FR-007**: Only the President MAY manage budgets and identity mappings.
-- **FR-008**: Budget and identity changes MUST be audited.
+- **FR-008**: Budget and identity changes MUST be audited in the same database transaction as the change.
+- **FR-009**: Provider requests MUST have a bounded timeout; ambiguous outcomes MUST never release reservations automatically.
 
 ## Security, permissions and governance
 Least privilege; active agent only for inference; President-only administration; secrets in hosting secret manager; no secret in source control or logs. Budgets default disabled until explicit configuration. No automatic payment or top-up. Stop requests when identity, quota, price or audit integrity cannot be established.
@@ -54,7 +56,7 @@ Least privilege; active agent only for inference; President-only administration;
 Neon PostgreSQL migrations add runtime identities, budget configuration, reservations and usage accounting. OpenAI Responses API is the only provider in this feature. Prices are configured server-side and must be verified before production use.
 
 ## Edge cases and failure modes
-Quota exhaustion; invalid model; inactive agent; duplicate/concurrent reservation; month rollover with outstanding reservation; provider 429/5xx; network timeout; provider success with database settlement failure; missing price; oversized input/output.
+Quota exhaustion; invalid model; inactive agent; duplicate/concurrent reservation; month rollover with outstanding reservation; provider 4xx/408/5xx; network timeout; unreadable provider response; provider success with database settlement failure; missing price; oversized input/output; audit write failure.
 
 ## Success criteria
 - **SC-001**: Automated tests prove unauthorized actors and over-budget requests cause zero provider calls.
