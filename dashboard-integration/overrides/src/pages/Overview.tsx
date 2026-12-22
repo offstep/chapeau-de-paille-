@@ -39,6 +39,5 @@ export function Overview() {
       <Title hint={decisions.data && decisions.data.length + " en attente"}>Décisions du Président</Title>
       <Loaded of={decisions} retry="decisions">{list => list.length ? <ul className="space-y-3">{list.map(d => <DecisionCard key={d.id} d={d} canResolve={system.data?.role === "president"} />)}</ul> : <Empty title="Rien à trancher" />}</Loaded>
     </Card>
-    <p className="mt-4 text-xs text-muted">Les autres modules seront activés après la mise en place de leurs routes backend. Aucune statistique fictive n’est affichée.</p>
   </>;
 }
