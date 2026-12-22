@@ -31,12 +31,12 @@
 
 - [ ] T014 Add deterministic tests for cost by agent/mission/provider/model, multiple attempts and legacy unlinked events.
 - [ ] T015 Update finance repository to derive actual AI cost from the usage ledger and confirmed revenue only from received entries — `src/repositories/finance-repository.mjs`.
-- [ ] T016 Add explicit currency partitioning and prove no cross-currency profit calculation without verified FX.
+- [ ] T016 Implement USD-primary reporting with native-currency preservation, verified/timestamped FX conversion into USD, and a clearly labelled indicative FCFA estimate beneath USD totals; test missing/stale FX handling and ensure XOF estimates never drive authoritative accounting.
 - [ ] T017 Verify pending/voided revenue, released reservations and unconfirmed estimates never inflate profit.
 
 ## Phase 6 — User Story 4 (P2): secure read API
 
-- [ ] T018 Add President-only list/detail API tests for role enforcement, filters, cursor bounds and sensitive-field redaction.
+- [ ] T018 Add President + designated accounting-agent read-only list/detail API tests; prove other agents and unauthorized actors are denied, with filters, cursor bounds and sensitive-field redaction.
 - [ ] T019 Add bounded trace list/detail endpoints — `src/server.mjs`.
 - [ ] T020 Add operator documentation and API response contract — `docs/ai-execution-audit-chain.md`.
 
