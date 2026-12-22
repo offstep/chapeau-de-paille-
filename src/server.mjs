@@ -209,6 +209,51 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { skill: saved });
       }
 
+      if (request.method === "POST" && url.pathname === "/api/companies") {
+        requirePermission(actor, ACTION.MANAGE_CATALOG);
+        const body = await readJsonBody(request);
+        const name = typeof body.name === "string" ? body.name.trim() : "";
+        if (name.length < 2 || name.length > 180) throw Object.assign(new Error("Le nom de l'entreprise doit contenir entre 2 et 180 caractères."), { statusCode: 400 });
+        const status = ["prospect","active","paused","closed"].includes(body.status) ? body.status : "prospect";
+        const industry = typeof body.industry === "string" ? body.industry.trim().slice(0,120) : null;
+        const website = typeof body.website === "string" ? body.website.trim().slice(0,500) : null;
+        const contactName = typeof body.contact_name === "string" ? body.contact_name.trim().slice(0,180) : null;
+        const contactEmail = typeof body.contact_email === "string" ? body.contact_email.trim().slice(0,254) : null;
+        const notes = typeof body.notes === "string" ? body.notes.trim().slice(0,5000) : "";
+        const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {};
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const saved = await sql.begin(async tx => {
+          const rows = await tx.unsafe("INSERT INTO companies (name,industry,website,status,contact_name,contact_email,notes,metadata) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING *", [name,industry,website,status,contactName,contactEmail,notes,JSON.stringify(metadata)]);
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'company.created','company',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,rows[0].id,JSON.stringify({name,status})]);
+          return rows[0];
+        });
+        return sendJson(response, 201, { company: saved });
+      }
+
+      const companyPath = url.pathname.split("/");
+      const companyId = companyPath.length === 4 && companyPath[1] === "api" && companyPath[2] === "companies" && /^[0-9a-f-]{36}$/i.test(companyPath[3]) ? companyPath[3] : null;
+      if (request.method === "PUT" && companyId) {
+        requirePermission(actor, ACTION.MANAGE_CATALOG);
+        const body = await readJsonBody(request);
+        const name = typeof body.name === "string" ? body.name.trim() : "";
+        if (name.length < 2 || name.length > 180) throw Object.assign(new Error("Le nom de l'entreprise doit contenir entre 2 et 180 caractères."), { statusCode: 400 });
+        const status = ["prospect","active","paused","closed"].includes(body.status) ? body.status : "prospect";
+        const industry = typeof body.industry === "string" ? body.industry.trim().slice(0,120) : null;
+        const website = typeof body.website === "string" ? body.website.trim().slice(0,500) : null;
+        const contactName = typeof body.contact_name === "string" ? body.contact_name.trim().slice(0,180) : null;
+        const contactEmail = typeof body.contact_email === "string" ? body.contact_email.trim().slice(0,254) : null;
+        const notes = typeof body.notes === "string" ? body.notes.trim().slice(0,5000) : "";
+        const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {};
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const saved = await sql.begin(async tx => {
+          const rows = await tx.unsafe("UPDATE companies SET name=$2,industry=$3,website=$4,status=$5,contact_name=$6,contact_email=$7,notes=$8,metadata=$9::jsonb,updated_at=now() WHERE id=$1 RETURNING *", [companyId,name,industry,website,status,contactName,contactEmail,notes,JSON.stringify(metadata)]);
+          if (!rows[0]) throw Object.assign(new Error("Entreprise introuvable."), { statusCode: 404 });
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'company.updated','company',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,companyId,JSON.stringify({name,status})]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { company: saved });
+      }
+
       if (request.method === "GET" && url.pathname === "/api/companies") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
