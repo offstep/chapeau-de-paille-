@@ -135,7 +135,9 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
         headers = { "x-subscription-token": apiKey, accept: "application/json" };
       }
     } else if (providerId === "firecrawl" && toolKey === "scrape_url") {
-      const targetUrl = validatePublicUrl(input?.url);
+      let targetUrl;
+      try { targetUrl = validatePublicUrl(input?.url); }
+      catch (error) { return { ok: false, message: error.message }; }
       body = { url: targetUrl, formats: ["markdown"], onlyMainContent: true, timeout: 15000 };
     } else {
       return { ok: false, message: "Cet outil n'est pas pris en charge par cet adaptateur." };
