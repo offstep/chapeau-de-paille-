@@ -63,16 +63,23 @@ function requirePermission(actor, action) {
   if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
 }
 
-function parseOpenAiPricing(env) {
+export function parseOpenAiPricing(env) {
   if (typeof env.OPENAI_MODEL_PRICING_JSON !== "string" || !env.OPENAI_MODEL_PRICING_JSON) {
     throw Object.assign(new Error("Tarification des modèles IA non configurée."), { statusCode: 503 });
   }
   try {
     const pricing = JSON.parse(env.OPENAI_MODEL_PRICING_JSON);
-    if (!pricing || typeof pricing !== "object" || Array.isArray(pricing)) throw new Error("invalid");
+    if (!pricing || typeof pricing !== "object" || Array.isArray(pricing) || Object.keys(pricing).length === 0) throw new Error("invalid");
+    for (const [model, rates] of Object.entries(pricing)) {
+      if (!model.trim() || model.length > 160 || !rates || typeof rates !== "object" || Array.isArray(rates)) throw new Error("invalid");
+      const { inputRateMicroUsdPerMillion, outputRateMicroUsdPerMillion } = rates;
+      if (!Number.isSafeInteger(inputRateMicroUsdPerMillion) || inputRateMicroUsdPerMillion < 0 ||
+          !Number.isSafeInteger(outputRateMicroUsdPerMillion) || outputRateMicroUsdPerMillion < 0 ||
+          (inputRateMicroUsdPerMillion === 0 && outputRateMicroUsdPerMillion === 0)) throw new Error("invalid");
+    }
     return pricing;
   } catch {
-    throw Object.assign(new Error("Configuration de tarification IA invalide."), { statusCode: 503 });
+    throw Object.assign(new Error("Configuration de tarification IA invalide : chaque modèle doit avoir des tarifs entiers non négatifs, dont au moins un strictement positif."), { statusCode: 503 });
   }
 }
 
