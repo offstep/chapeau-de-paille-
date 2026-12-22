@@ -162,12 +162,8 @@ export async function runOpenAiForAgent({
     text: extractText(providerResponse),
     usage: Object.freeze({ inputTokens, outputTokens, costMicroUsd: inputCost + outputCost })
   });
-  const payload = {
-    response: { id: result.id, model: result.model, outputText: result.text },
-    usage: result.usage
-  };
   try {
-    await finishInferenceRequest(database,claim.id,{response:payload,providerRequestId:requestId});
+    await finishInferenceRequest(database,claim.id,{response:result,providerRequestId:requestId});
   } catch (error) {
     // The provider call and ledger settlement already happened. Keep this key
     // blocked rather than allowing a retry to dispatch another paid request.
