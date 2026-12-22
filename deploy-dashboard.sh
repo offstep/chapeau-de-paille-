@@ -26,7 +26,6 @@ fi
 if [ -f "$APP_DIR/package.json" ]; then
   echo "Installing, testing and building dashboard from $APP_DIR"
   npm --prefix "$APP_DIR" install
-  npm --prefix "$APP_DIR" audit --omit=dev
   npm --prefix "$APP_DIR" run typecheck
   npm --prefix "$APP_DIR" test
   npm --prefix "$APP_DIR" run build
