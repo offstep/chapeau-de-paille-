@@ -330,14 +330,16 @@ const dashboardCopy = {
  ai:{title:'Coût de l’intelligence artificielle',subtitle:'Mesure de la consommation IA par agent, modèle et mission.',kpis:[['Coût aujourd’hui','—','Consommation du jour'],['Coût ce mois','—','Cumul mensuel'],['Tokens utilisés','—','Entrées + sorties'],['Coût par mission','—','Moyenne calculée']],heading:'Contrôle de la consommation',body:'Chaque appel IA devra enregistrer le modèle, les tokens entrants et sortants, le coût estimé, l’agent et la mission. Des plafonds et alertes pourront ensuite limiter les dépenses.',items:[['Par agent','Identifier les agents les plus coûteux'],['Par modèle','Comparer les modèles utilisés'],['Par mission','Mesurer le coût réel de chaque opération']]},
  profits:{title:'Revenus & profits générés',subtitle:'Vision des revenus encaissés et de la rentabilité réelle.',kpis:[['Revenus générés','—','Sommes effectivement encaissées'],['Dépenses','—','Coûts opérationnels + IA'],['Bénéfice net','—','Revenus moins dépenses'],['Marge nette','—','Calculée sur les revenus']],heading:'Performance économique',body:'Les revenus seront comptabilisés uniquement lorsqu’ils sont confirmés. Le bénéfice net déduira les coûts opérationnels, les coûts IA et les autres charges enregistrées.',items:[['Sources de revenus','Clients, produits et missions'],['Coûts opérationnels','Personnel, outils et services'],['Rentabilité par mission','Revenu, coût total et marge']]}
 };
+const USD_XOF_REFERENCE_RATE=612.6431;
+const USD_XOF_RATE_DATE='21/12/2026';
 function financeMoney(value,currency='USD'){
  const amount=Number(value||0);
  return new Intl.NumberFormat('fr-FR',{style:'currency',currency,maximumFractionDigits:currency==='XOF'?0:2}).format(Number.isFinite(amount)?amount:0);
 }
-function financeRow(container,label,value,detail=''){
+function financeRow(container,label,value,detail='',xofAmount=null){
  const row=document.createElement('div');row.className='dashboard-row';
  const copy=document.createElement('div');const strong=document.createElement('strong');strong.textContent=label;const small=document.createElement('small');small.textContent=detail;
- copy.append(strong,small);const amount=document.createElement('strong');amount.textContent=value;row.append(copy,amount);container.append(row);
+ if(xofAmount!==null)small.textContent+=(small.textContent?' · ':'')+'≈ '+financeMoney(xofAmount,'XOF')+' estimés';copy.append(strong,small);const amount=document.createElement('strong');amount.textContent=value;row.append(copy,amount);container.append(row);
 }
 async function renderDashboard(tab='budget'){
  if(tab==='ai-admin'){
@@ -367,26 +369,26 @@ async function renderDashboard(tab='budget'){
   const revenue=Number(revenueUsd?.received||0);
   const net=Number(profitUsd?.net_profit||0);
   let kpis=[];
-  if(tab==='budget') kpis=[['Solde disponible USD',financeMoney(walletUsd?.balance||0),'Trésorerie comptabilisée'],['Coûts IA du mois',financeMoney(aiCost),'Consommation enregistrée'],['Devises suivies',String((finance.wallet||[]).length),'Soldes affichés séparément'],['Statut','EN DIRECT','Données du serveur']];
-  if(tab==='ai') kpis=[['Coût IA aujourd’hui',financeMoney(aiUsd?.today_cost||0),'USD'],['Coût IA ce mois',financeMoney(aiCost),'USD'],['Tokens utilisés',new Intl.NumberFormat('fr-FR').format(Number(aiUsd?.input_tokens||0)+Number(aiUsd?.output_tokens||0)),'Entrées + sorties · USD'],['Coût total enregistré',financeMoney(aiUsd?.total_cost||0),'USD']];
-  if(tab==='profits') kpis=[['Revenus encaissés',financeMoney(revenue),'USD · confirmés uniquement'],['Dépenses opérationnelles',financeMoney(operatingCost),'USD · hors coûts IA'],['Coûts IA',financeMoney(aiCost),'USD · enregistrés'],['Résultat net',financeMoney(net),'USD · calculé par le serveur']];
+  if(tab==='budget') kpis=[['Solde disponible USD',financeMoney(walletUsd?.balance||0),'Trésorerie comptabilisée · ≈ '+financeMoney(Number(walletUsd?.balance||0)*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Coûts IA du mois',financeMoney(aiCost),'Consommation enregistrée · ≈ '+financeMoney(aiCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Devises suivies',String((finance.wallet||[]).length),'Soldes affichés séparément'],['Statut','EN DIRECT','Données du serveur']];
+  if(tab==='ai') kpis=[['Coût IA aujourd’hui',financeMoney(aiUsd?.today_cost||0),'USD · ≈ '+financeMoney(Number(aiUsd?.today_cost||0)*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Coût IA ce mois',financeMoney(aiCost),'USD · ≈ '+financeMoney(aiCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Tokens utilisés',new Intl.NumberFormat('fr-FR').format(Number(aiUsd?.input_tokens||0)+Number(aiUsd?.output_tokens||0)),'Entrées + sorties · USD'],['Coût total enregistré',financeMoney(aiUsd?.total_cost||0),'USD · ≈ '+financeMoney(Number(aiUsd?.total_cost||0)*USD_XOF_REFERENCE_RATE,'XOF')+' estimés']];
+  if(tab==='profits') kpis=[['Revenus encaissés',financeMoney(revenue),'USD · ≈ '+financeMoney(revenue*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · confirmés uniquement'],['Dépenses opérationnelles',financeMoney(operatingCost),'USD · ≈ '+financeMoney(operatingCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · hors coûts IA'],['Coûts IA',financeMoney(aiCost),'USD · ≈ '+financeMoney(aiCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · enregistrés'],['Résultat net',financeMoney(net),'USD · ≈ '+financeMoney(net*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · calculé par le serveur']];
   for(const [label,value,detail] of kpis){const card=document.createElement('article');card.className='kpi-card';const l=document.createElement('span');l.textContent=label;const v=document.createElement('strong');v.textContent=value;const small=document.createElement('small');small.textContent=detail;card.append(l,v,small);dashboardKpis.append(card);}
   const panel=document.createElement('section');panel.className='dashboard-panel';
   const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent='DONNÉES COMPTABLES';panel.append(eyebrow);
   const heading=document.createElement('h3');heading.textContent=tab==='budget'?'Trésorerie par devise':tab==='ai'?'Consommation IA enregistrée':'Résultat par devise';panel.append(heading);
   const list=document.createElement('div');list.className='dashboard-list';
   if(tab==='budget'){
-   for(const row of finance.wallet||[])financeRow(list,'Solde '+row.currency,financeMoney(row.balance,row.currency),row.label||'Compte de trésorerie');
+   for(const row of finance.wallet||[])financeRow(list,'Solde '+row.currency,financeMoney(row.balance,row.currency),row.label||'Compte de trésorerie',row.currency==='USD'?Number(row.balance||0)*USD_XOF_REFERENCE_RATE:null);
   }else if(tab==='ai'){
-   for(const row of finance.ai?.totals||[])financeRow(list,'Coût IA · '+row.currency,financeMoney(row.total_cost,row.currency),new Intl.NumberFormat('fr-FR').format(Number(row.input_tokens||0)+Number(row.output_tokens||0))+' tokens');
+   for(const row of finance.ai?.totals||[])financeRow(list,'Coût IA · '+row.currency,financeMoney(row.total_cost,row.currency),new Intl.NumberFormat('fr-FR').format(Number(row.input_tokens||0)+Number(row.output_tokens||0))+' tokens',row.currency==='USD'?Number(row.total_cost||0)*USD_XOF_REFERENCE_RATE:null);
    for(const row of finance.ai?.byModel||[])financeRow(list,(row.provider||'Fournisseur')+' · '+row.model,financeMoney(row.cost,row.currency),row.currency+' · '+new Intl.NumberFormat('fr-FR').format(Number(row.tokens||0))+' tokens');
   }else{
    const currencies=new Set([...(finance.netProfit||[]).map(x=>x.currency),...(finance.revenue?.totals||[]).map(x=>x.currency)]);
-   for(const currency of currencies){const p=(finance.netProfit||[]).find(x=>x.currency===currency);const r=(finance.revenue?.totals||[]).find(x=>x.currency===currency);financeRow(list,'Résultat net · '+currency,financeMoney(p?.net_profit||0,currency),'Revenus encaissés : '+financeMoney(r?.received||0,currency));}
+   for(const currency of currencies){const p=(finance.netProfit||[]).find(x=>x.currency===currency);const r=(finance.revenue?.totals||[]).find(x=>x.currency===currency);financeRow(list,'Résultat net · '+currency,financeMoney(p?.net_profit||0,currency),'Revenus encaissés : '+financeMoney(r?.received||0,currency),currency==='USD'?Number(p?.net_profit||0)*USD_XOF_REFERENCE_RATE:null);}
   }
   if(!list.children.length){const empty=document.createElement('p');empty.textContent='Aucune donnée financière enregistrée pour le moment.';list.append(empty);}
   panel.append(list);dashboardContent.append(panel);
-  const note=document.createElement('p');note.className='dashboard-note';note.textContent='Les montants restent séparés par devise. Aucune conversion USD/FCFA n’est affichée sans taux de change vérifié et daté.';dashboardContent.append(note);
+  const note=document.createElement('p');note.className='dashboard-note';note.textContent='Les montants comptables restent séparés par devise. L’équivalent FCFA est une estimation indicative calculée au taux de référence USD/XOF de 612,6431 publié le 21/12/2026 ; il ne modifie jamais les soldes comptables.';dashboardContent.append(note);
   if(dashboardNote)dashboardNote.textContent='DONNÉES RÉELLES · Dernière lecture : '+new Date().toLocaleString('fr-FR');
  }catch(error){
   const panel=document.createElement('section');panel.className='dashboard-panel';
