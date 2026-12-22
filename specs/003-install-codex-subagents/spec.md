@@ -54,7 +54,7 @@ As a maintainer, I want the upstream source, commit, license and adaptations doc
 ## Functional requirements
 
 - **FR-001**: The system MUST place active project-specific subagents in `.codex/agents/`.
-- **FR-002**: The initial active roster MUST remain curated and limited to the selected engineering, quality, infrastructure, AI governance and orchestration roles.
+- **FR-002**: The initial active roster MUST remain curated and limited to 14 selected engineering, quality, infrastructure, AI governance and orchestration roles.
 - **FR-003**: Each installed agent MUST have a unique name, a clear description and bounded developer instructions.
 - **FR-004**: Upstream model identifiers MUST NOT be forced; agent model selection MUST inherit from the parent Codex session unless explicitly configured later.
 - **FR-005**: The installation MUST include upstream attribution and the MIT license.
