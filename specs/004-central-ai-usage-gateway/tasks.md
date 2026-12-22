@@ -25,7 +25,7 @@
 - [x] T016 Bound provider calls with an explicit timeout; retain reservations for transport errors, timeouts, 408/5xx responses and unreadable successful responses.
 - [x] T017 Commit budget/identity mutations and their audit events in one database transaction.
 - [x] T018 Add a President-only read-only queue for stale reservations and evidence-backed settle/release operations; lock rows and persist audit evidence atomically.
-- [ ] T019 Add idempotency keys to agent inference so client retries cannot create duplicate provider charges.
+- [x] T019 Require per-agent Idempotency-Key headers, hash request parameters, persist claim before provider dispatch, replay completed responses, reject payload/key mismatch, and block processing/ambiguous re-dispatch.\n- [x] T025 Add migration 010 for durable idempotency state and automated runtime replay/mismatch tests.
 
 ## Phase 6 — Verification and rollout
 - [x] T012 Run backend tests and build CI on PR head.
@@ -39,4 +39,4 @@
 - [ ] T015 Obtain review before merge; do not merge automatically.
 
 ## Completion notes
-Production-hardening and operator reconciliation code have been added to the PR branch. Full post-change CI and isolated Neon migration/concurrency validation remain open; request idempotency is still open. Production migration, provider credentials, pricing validation, live provider call and deployment remain unperformed.
+Production-hardening and operator reconciliation code have been added to the PR branch. Full post-change CI and isolated Neon migration/concurrency validation remain open; durable request idempotency is implemented in code; isolated migration validation and CI verification remain open. Production migration, provider credentials, pricing validation, live provider call and deployment remain unperformed.
