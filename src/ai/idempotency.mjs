@@ -70,11 +70,13 @@ export async function claimInferenceRequest(database, { agentId, idempotencyKey,
 }
 
 export async function attachInferenceReservation(database, id, reservationId) {
-  await database.unsafe(`
+  const rows = await database.unsafe(`
     UPDATE ai_inference_idempotency
     SET reservation_id=$2,updated_at=now()
-    WHERE id=$1 AND status='processing'
+    WHERE id=$1 AND status='processing' AND reservation_id IS NULL
+    RETURNING id
   `, [id,reservationId]);
+  if (!rows[0]) throw new Error("Could not attach budget reservation to the active idempotency claim.");
 }
 
 export async function finishInferenceRequest(database, id, { response, providerRequestId }) {
