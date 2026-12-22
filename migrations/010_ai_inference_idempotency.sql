@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS ai_inference_idempotency (
   request_hash text NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
   status text NOT NULL DEFAULT 'processing'
     CHECK (status IN ('processing','completed','failed','ambiguous')),
-  reservation_id uuid REFERENCES ai_usage_reservations(id) ON DELETE SET NULL,
+  reservation_id uuid REFERENCES ai_usage_reservations(id) ON DELETE RESTRICT,
   provider_request_id text,
   response_json jsonb,
   error_code text,
