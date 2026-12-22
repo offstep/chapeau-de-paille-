@@ -108,3 +108,7 @@ Migration 010 was applied and schema-verified on the isolated Neon child branch 
 - All four synthetic idempotency rows were deleted and a follow-up query confirmed zero remaining test rows.
 
 These tests ran only on the isolated Neon child branch. They do not establish production migration or provider readiness.
+
+- Concurrent calls to the real `settle_ai_usage_reservation` function for one reservation produced one successful settlement and one rejected duplicate; exactly one usage event was written.
+- Concurrent calls to `release_ai_usage_reservation` produced one successful release and one rejected duplicate.
+- Both synthetic reservations and the single synthetic usage event were removed; a follow-up query confirmed zero remaining rows.
