@@ -7,6 +7,14 @@ import { useRoute } from "./lib/router";
 import { useStore } from "./state/store";
 import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
+import { Organisation } from "./pages/Organisation";
+import { Agents } from "./pages/Agents";
+import { Missions } from "./pages/Missions";
+import { Skills } from "./pages/Skills";
+import { Integrations } from "./pages/integrations";
+import { Activity } from "./pages/Activity";
+import { Companies } from "./pages/Companies";
+import { Reports } from "./pages/Reports";
 import { api } from "./services";
 
 declare const __APP_ENV__: string;
@@ -19,8 +27,20 @@ function Dashboard() {
   useEffect(() => enableTilt(), []);
   useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);
   const path = parts[0] ?? "";
-  const Page = path === "" ? Overview : path === "parametres" ? Settings : null;
-  return <Layout>{Page ? <Page /> : <Empty title="Cette section n’est pas encore reliée au backend." hint="Les modules seront activés lorsqu’ils disposeront de routes API réelles." />}</Layout>;
+  const pages: Record<string, () => JSX.Element> = {
+    "": Overview,
+    organisation: Organisation,
+    agents: Agents,
+    missions: Missions,
+    skills: Skills,
+    integrations: Integrations,
+    activite: Activity,
+    entreprises: Companies,
+    rapports: Reports,
+    parametres: Settings
+  };
+  const Page = pages[path];
+  return <Layout>{Page ? <Page /> : <Empty title="Page introuvable" hint="Cette adresse ne correspond à aucun écran du centre de commandement." />}</Layout>;
 }
 
 function SetupError({ message }: { message: string }) {
