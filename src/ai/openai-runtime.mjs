@@ -32,7 +32,7 @@ function extractText(response) {
  */
 export async function runOpenAiForAgent({
   agentId, missionId = null, model, input, maxOutputTokens = 2048,
-  env = process.env, database, fetchImpl = fetch, pricingByModel
+  env = process.env, database, fetchImpl = fetch, pricingByModel, providerTimeoutMs = 30_000
 }) {
   if (!database || typeof database.unsafe !== "function") throw new Error("Database client unavailable.");
   const serialized = validateRequest({ agentId, missionId, model, input, maxOutputTokens });
@@ -61,24 +61,48 @@ export async function runOpenAiForAgent({
     });
   }
 
+  if (!Number.isSafeInteger(providerTimeoutMs) || providerTimeoutMs < 1_000 || providerTimeoutMs > 120_000) {
+    throw Object.assign(new Error("Délai maximal fournisseur invalide."), { statusCode: 500 });
+  }
+
   let providerResponse;
+  let http;
   try {
-    const http = await fetchImpl("https://api.openai.com/v1/responses", {
+    http = await fetchImpl("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ model, input, max_output_tokens: maxOutputTokens, store: false })
+      body: JSON.stringify({ model, input, max_output_tokens: maxOutputTokens, store: false }),
+      signal: AbortSignal.timeout(providerTimeoutMs)
     });
-    if (!http.ok) {
-      const detail = await http.json().catch(() => ({}));
-      throw Object.assign(new Error(detail?.error?.message || `OpenAI returned HTTP ${http.status}`), {
-        statusCode: http.status === 429 ? 429 : 502,
-        providerCode: detail?.error?.code || detail?.error?.type || "provider_error"
-      });
+  } catch (error) {
+    // Once the request is dispatched, a transport error or timeout cannot prove
+    // that the provider did not process it. Keep the reservation for reconciliation.
+    throw Object.assign(new Error("Résultat fournisseur incertain : réservation conservée pour rapprochement."), {
+      statusCode: 503, reservationId, cause: error
+    });
+  }
+
+  if (!http.ok) {
+    const detail = await http.json().catch(() => ({}));
+    const definitiveFailure = http.status >= 400 && http.status < 500;
+    if (definitiveFailure) {
+      await database.unsafe("SELECT public.release_ai_usage_reservation($1::uuid)", [reservationId]);
     }
+    throw Object.assign(new Error(detail?.error?.message || `OpenAI returned HTTP ${http.status}`), {
+      statusCode: definitiveFailure ? (http.status === 429 ? 429 : 502) : 503,
+      providerCode: detail?.error?.code || detail?.error?.type || "provider_error",
+      ...(definitiveFailure ? {} : { reservationId })
+    });
+  }
+
+  try {
     providerResponse = await http.json();
   } catch (error) {
-    await database.unsafe("SELECT public.release_ai_usage_reservation($1::uuid)", [reservationId]).catch(() => {});
-    throw error;
+    // A successful HTTP status with an unreadable body is also ambiguous:
+    // OpenAI may have completed and billed the inference.
+    throw Object.assign(new Error("Réponse fournisseur illisible : réservation conservée pour rapprochement."), {
+      statusCode: 503, reservationId, cause: error
+    });
   }
 
   const inputTokens = providerResponse.usage?.input_tokens;
