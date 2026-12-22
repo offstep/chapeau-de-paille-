@@ -119,7 +119,102 @@ export function SkillsPage() {
     <div className="mt-5"><ConnectedList title="Compétences enregistrées" lead="Catalogue synchronisé avec Neon." load={loadSkills} /></div>
   </>;
 }
-export function IntegrationsPage() { return <ConnectedList title="Centre des intégrations" lead="Catalogue, connexions, outils et autorisations des fournisseurs." load={loadIntegrations} />; }
+type IntegrationApi = {
+  catalog: () => Promise<unknown[]>;
+  connections: () => Promise<unknown[]>;
+  tools: () => Promise<unknown[]>;
+  permissions: () => Promise<unknown[]>;
+  grants: () => Promise<unknown[]>;
+  test: (id: string) => Promise<string>;
+  refresh: (id: string) => Promise<string>;
+  disconnect: (id: string) => Promise<void>;
+  revoke: (id: string) => Promise<void>;
+  setPermission: (input: { agentId: string; providerId: string; allowed: boolean; scopes?: string[] }) => Promise<void>;
+  setToolEnabled: (id: string, enabled: boolean) => Promise<void>;
+  setGrant: (input: { agentId: string; toolId: string }, granted: boolean) => Promise<void>;
+};
+
+function IntegrationRows({ title, rows, action }: { title: string; rows: DataRecord[]; action?: (row: DataRecord) => React.ReactNode }) {
+  return <section className="mb-6 last:mb-0">
+    <h3 className="mb-3 text-sm font-semibold">{title} <span className="text-muted">({rows.length})</span></h3>
+    {rows.length === 0 ? <p className="text-sm text-muted">Aucun élément enregistré.</p> :
+      <div className="overflow-x-auto rounded-xl border border-line"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-raised"><tr><th className="px-3 py-2">Élément</th><th className="px-3 py-2">Détails</th><th className="px-3 py-2">État</th><th className="px-3 py-2">Actions</th></tr></thead>
+      <tbody>{rows.map((row,index)=><tr key={String(row.id ?? index)} className="border-t border-line align-top">
+        <td className="px-3 py-3 font-medium">{displayValue(row.name ?? row.display_name ?? row.tool_name ?? row.tool_key ?? row.provider_name ?? row.provider_id)}</td>
+        <td className="max-w-[360px] break-words px-3 py-3 text-muted">{displayValue(row.description ?? row.agent_id ?? row.scopes ?? row.auth_type ?? row.tool_id)}</td>
+        <td className="px-3 py-3">{displayValue(row.status ?? (row.enabled ?? row.allowed ?? row.granted))}</td>
+        <td className="px-3 py-3">{action ? action(row) : "—"}</td>
+      </tr>)}</tbody></table></div>}
+  </section>;
+}
+
+export function IntegrationsPage() {
+  const integrationApi = api.integrations as unknown as IntegrationApi;
+  const [data,setData] = useState<{catalog:DataRecord[];connections:DataRecord[];tools:DataRecord[];permissions:DataRecord[];grants:DataRecord[]}>({catalog:[],connections:[],tools:[],permissions:[],grants:[]});
+  const [loading,setLoading] = useState(true);
+  const [busy,setBusy] = useState("");
+  const [error,setError] = useState("");
+  const [notice,setNotice] = useState("");
+
+  async function refresh() {
+    setLoading(true); setError("");
+    try {
+      const [catalog,connections,tools,permissions,grants] = await Promise.all([integrationApi.catalog(),integrationApi.connections(),integrationApi.tools(),integrationApi.permissions(),integrationApi.grants()]);
+      const records = (items: unknown[]) => items.filter((item): item is DataRecord => !!item && typeof item === "object" && !Array.isArray(item));
+      setData({catalog:records(catalog),connections:records(connections),tools:records(tools),permissions:records(permissions),grants:records(grants)});
+    } catch(cause) { setError(cause instanceof Error ? cause.message : "Chargement des intégrations impossible."); }
+    finally { setLoading(false); }
+  }
+
+  async function act(key: string, fn: () => Promise<unknown>) {
+    setBusy(key); setError(""); setNotice("");
+    try { const result = await fn(); setNotice(typeof result === "string" ? result : "Modification enregistrée."); await refresh(); }
+    catch(cause) { setError(cause instanceof Error ? cause.message : "Action impossible."); }
+    finally { setBusy(""); }
+  }
+
+  useEffect(() => { void refresh(); }, []);
+
+  return <>
+    <PageHeader title="Centre des intégrations" lead="Catalogue, connexions, outils et autorisations des fournisseurs." />
+    <Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-semibold">Administration des intégrations</h2><p className="mt-1 text-xs text-muted">Les changements de droits et d'activation sont enregistrés dans Neon et audités.</p></div>
+        <button type="button" onClick={() => void refresh()} disabled={loading} className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50">{loading ? "Actualisation…" : "Actualiser"}</button>
+      </div>
+      {error && <p role="alert" className="mb-3 rounded-xl border border-bad/30 bg-bad/5 p-3 text-sm">{error}</p>}
+      {notice && <p role="status" className="mb-3 rounded-xl border border-line p-3 text-sm">{notice}</p>}
+      <div className="mb-5 rounded-xl border border-line bg-raised p-4 text-sm">
+        <p className="font-semibold">Connecteurs externes</p>
+        <p className="mt-1 text-muted">La gestion des autorisations et des connexions existantes est active. Les flux OAuth, clés API et serveurs MCP restent volontairement bloqués tant que le coffre-fort de secrets et les adaptateurs fournisseurs ne sont pas configurés. Aucun secret n'est enregistré en clair.</p>
+      </div>
+      {loading ? <p role="status" className="text-sm text-muted">Chargement des intégrations…</p> : <>
+        <IntegrationRows title="Catalogue fournisseurs" rows={data.catalog} />
+        <IntegrationRows title="Connexions" rows={data.connections} action={row => {
+          const id=String(row.id ?? "");
+          return <div className="flex flex-wrap gap-2">
+            <button disabled={!!busy} onClick={()=>void act(id+":test",()=>integrationApi.test(id))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">Tester</button>
+            <button disabled={!!busy} onClick={()=>void act(id+":refresh",()=>integrationApi.refresh(id))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">Actualiser</button>
+            <button disabled={!!busy} onClick={()=>void act(id+":disconnect",()=>integrationApi.disconnect(id))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">Déconnecter</button>
+            <button disabled={!!busy} onClick={()=>void act(id+":revoke",()=>integrationApi.revoke(id))} className="rounded-lg border border-bad/30 px-2 py-1 text-xs disabled:opacity-50">Révoquer</button>
+          </div>;
+        }} />
+        <IntegrationRows title="Outils disponibles" rows={data.tools} action={row => {
+          const id=String(row.id ?? ""); const enabled=row.enabled===true;
+          return <button disabled={!!busy} onClick={()=>void act(id+":enabled",()=>integrationApi.setToolEnabled(id,!enabled))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">{enabled ? "Désactiver" : "Activer"}</button>;
+        }} />
+        <IntegrationRows title="Autorisations fournisseur par agent" rows={data.permissions} action={row => {
+          const agentId=String(row.agent_id ?? ""); const providerId=String(row.provider_id ?? ""); const allowed=row.allowed===true;
+          return <button disabled={!!busy} onClick={()=>void act(agentId+providerId,()=>integrationApi.setPermission({agentId,providerId,allowed:!allowed,scopes:Array.isArray(row.scopes)?row.scopes as string[]:[]}))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">{allowed ? "Retirer l'accès" : "Autoriser"}</button>;
+        }} />
+        <IntegrationRows title="Autorisations par outil" rows={data.grants} action={row => {
+          const agentId=String(row.agent_id ?? ""); const toolId=String(row.tool_id ?? ""); const granted=row.granted===true;
+          return <button disabled={!!busy} onClick={()=>void act(agentId+toolId,()=>integrationApi.setGrant({agentId,toolId},!granted))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">{granted ? "Retirer" : "Accorder"}</button>;
+        }} />
+      </>}
+    </Card>
+  </>;
+}
 export function ActivityPage() { return <ConnectedList title="Journal d'activité" lead="Événements et traces d'audit du système." load={loadEvents} />; }
 export function CompaniesPage() { return <ConnectedList title="Entreprises" lead="Entreprises et organisations partenaires." load={loadCompanies} />; }
 export function ReportsPage() { return <ConnectedList title="Rapports" lead="Indicateurs financiers réels issus de Neon." load={loadReports} />; }
