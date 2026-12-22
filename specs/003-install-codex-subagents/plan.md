@@ -29,7 +29,7 @@ Install 14 upstream VoltAgent Codex subagents as project-local agents under `.co
 | Question | Evidence / options | Decision | Reason |
 |---|---|---|---|
 | Install location | Upstream README specifies `.codex/agents/` for project-local Codex agents | Use `.codex/agents/` | Correct Codex-native location; distinct from skills |
-| Number of agents | Upstream contains 179 TOML agents across 13 categories | Install 13 curated roles | Avoid unnecessary overlap and respect lightweight architecture |
+| Number of agents | Upstream contains 179 TOML agents across 13 categories | Install 14 curated roles | Avoid unnecessary overlap and respect lightweight architecture |
 | Model routing | Upstream uses model identifiers that may not match the parent session | Omit `model` and `model_reasoning_effort` | Parent session remains authoritative; avoid unsupported model assumptions |
 | Permissions | Upstream describes sandbox hints, but parent session enforces actual capabilities | Keep only role instructions and read-only/write intent in documentation | No subagent may elevate parent permissions |
 | Runtime validation | GitHub connector cannot execute Codex or parse TOML in the repository runtime | Verify file structure and document unrun local validation | Do not claim tests that were not run |
