@@ -143,6 +143,44 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { user: rows[0] });
       }
 
+      if (request.method === "GET" && url.pathname === "/api/organisation/roles") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const [roles, units] = await Promise.all([
+          sql.unsafe("SELECT role, status, COUNT(*)::int AS member_count FROM app_user_roles GROUP BY role, status ORDER BY role"),
+          sql.unsafe("SELECT id, name, unit_type, parent_id, status, metadata, created_at, updated_at FROM organizational_units ORDER BY unit_type, name")
+        ]);
+        return sendJson(response, 200, { roles, units });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/agents") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const agents = await sql.unsafe("SELECT a.id, a.name, a.role, a.unit_id, a.status, a.capabilities, a.permissions, a.created_at, a.updated_at, u.name AS unit_name FROM agents a LEFT JOIN organizational_units u ON u.id=a.unit_id ORDER BY a.created_at DESC");
+        return sendJson(response, 200, { agents });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/missions") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const missions = await sql.unsafe("SELECT m.id, m.title, m.objective, m.instructions, m.status, m.priority, m.unit_id, m.lead_agent_id, m.opportunity_id, m.decision_id, m.budget_limit, m.due_at, m.result, m.created_at, m.updated_at, u.name AS unit_name, a.name AS lead_agent_name FROM missions m LEFT JOIN organizational_units u ON u.id=m.unit_id LEFT JOIN agents a ON a.id=m.lead_agent_id ORDER BY CASE m.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, m.created_at DESC");
+        return sendJson(response, 200, { missions });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/events") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const events = await sql.unsafe("SELECT id, actor_type, actor_id, action, entity_type, entity_id, before_state, after_state, metadata, occurred_at FROM audit_events ORDER BY occurred_at DESC LIMIT 200");
+        return sendJson(response, 200, { events });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/reports") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const reports = await sql.unsafe("SELECT id, report_type, title, period_start, period_end, executive_summary, metrics, risks, recommendations, author_agent_id, created_at FROM reports ORDER BY created_at DESC LIMIT 100");
+        return sendJson(response, 200, { reports });
+      }
+
       if (request.method === "GET" && url.pathname === "/api/finance/overview") {
         requirePermission(actor, ACTION.VIEW_WALLET);
         const overview = await getFinanceOverview();
