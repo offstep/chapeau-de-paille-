@@ -296,6 +296,96 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { grants });
       }
 
+      // Integration administration: provider credentials are never accepted or stored by this API.
+      const toolPath = url.pathname.split("/");
+      const toolId = toolPath.length === 4 && toolPath[1] === "api" && toolPath[2] === "tools" && /^[0-9a-f-]{36}$/i.test(toolPath[3]) ? toolPath[3] : null;
+      if (request.method === "PUT" && toolId) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.begin(async tx => {
+          const result = await tx.unsafe("UPDATE integration_tools SET enabled=$2,updated_at=now() WHERE id=$1 RETURNING id,provider_id,tool_key,enabled", [toolId,body.enabled]);
+          if (!result[0]) throw Object.assign(new Error("Outil introuvable."), { statusCode: 404 });
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.tool.updated','integration_tool',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,toolId,JSON.stringify({enabled:body.enabled})]);
+          return result[0];
+        });
+        return sendJson(response, 200, { tool: rows[0] });
+      }
+
+      const permissionPath = url.pathname.split("/");
+      const permissionAgent = permissionPath.length === 5 && permissionPath[1] === "api" && permissionPath[2] === "permissions" && /^[0-9a-f-]{36}$/i.test(permissionPath[3]) ? permissionPath[3] : null;
+      const permissionProvider = permissionAgent ? permissionPath[4] : null;
+      if (request.method === "PUT" && permissionAgent && permissionProvider) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        if (typeof body.allowed !== "boolean") throw Object.assign(new Error("Le champ allowed doit être booléen."), { statusCode: 400 });
+        const scopes = Array.isArray(body.scopes) ? body.scopes.filter(x => typeof x === "string").slice(0,100) : [];
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.begin(async tx => {
+          const result = await tx.unsafe("INSERT INTO integration_permissions (agent_id,provider_id,allowed,scopes) VALUES ($1,$2,$3,$4) ON CONFLICT (agent_id,provider_id) DO UPDATE SET allowed=EXCLUDED.allowed,scopes=EXCLUDED.scopes,updated_at=now() RETURNING id,agent_id,provider_id,allowed,scopes", [permissionAgent,permissionProvider,body.allowed,scopes]);
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.permission.updated','integration_permission',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,result[0].id,JSON.stringify({agent_id:permissionAgent,provider_id:permissionProvider,allowed:body.allowed,scopes})]);
+          return result[0];
+        });
+        return sendJson(response, 200, { permission: rows[0] });
+      }
+
+      const grantPath = url.pathname.split("/");
+      const grantAgent = grantPath.length === 5 && grantPath[1] === "api" && grantPath[2] === "tool-grants" && /^[0-9a-f-]{36}$/i.test(grantPath[3]) ? grantPath[3] : null;
+      const grantTool = grantAgent ? grantPath[4] : null;
+      if (request.method === "PUT" && grantAgent && grantTool) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        if (typeof body.granted !== "boolean") throw Object.assign(new Error("Le champ granted doit être booléen."), { statusCode: 400 });
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.begin(async tx => {
+          const result = await tx.unsafe("INSERT INTO integration_grants (agent_id,tool_id,granted) VALUES ($1,$2,$3) ON CONFLICT (agent_id,tool_id) DO UPDATE SET granted=EXCLUDED.granted,updated_at=now() RETURNING id,agent_id,tool_id,granted", [grantAgent,grantTool,body.granted]);
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.grant.updated','integration_grant',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,result[0].id,JSON.stringify({agent_id:grantAgent,tool_id:grantTool,granted:body.granted})]);
+          return result[0];
+        });
+        return sendJson(response, 200, { grant: rows[0] });
+      }
+
+      const connectionPath = url.pathname.split("/");
+      const connectionId = connectionPath.length >= 4 && connectionPath[1] === "api" && connectionPath[2] === "connections" && /^[0-9a-f-]{36}$/i.test(connectionPath[3]) ? connectionPath[3] : null;
+      if (connectionId && request.method === "PUT" && connectionPath.length === 4) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0,180) : "";
+        if (displayName.length < 2) throw Object.assign(new Error("Un nom d'affichage valide est obligatoire."), { statusCode: 400 });
+        const scopes = Array.isArray(body.scopes) ? body.scopes.filter(x => typeof x === "string").slice(0,100) : [];
+        const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {};
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.unsafe("UPDATE integration_connections SET display_name=$2,scopes=$3,metadata=$4::jsonb,updated_at=now() WHERE id=$1 RETURNING id,provider_id,display_name,status,scopes,metadata", [connectionId,displayName,scopes,JSON.stringify(metadata)]);
+        if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
+        return sendJson(response, 200, { connection: rows[0] });
+      }
+      if (connectionId && request.method === "POST" && connectionPath.length === 5 && ["disconnect","revoke"].includes(connectionPath[4])) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const nextStatus = connectionPath[4] === "revoke" ? "revoked" : "disconnected";
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.begin(async tx => {
+          const result = await tx.unsafe("UPDATE integration_connections SET status=$2,secret_ref=NULL,updated_at=now() WHERE id=$1 RETURNING id,provider_id,status", [connectionId,nextStatus]);
+          if (!result[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,$3,'integration_connection',$4,$5::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,"integration.connection."+nextStatus,connectionId,JSON.stringify({status:nextStatus})]);
+          return result[0];
+        });
+        return sendJson(response, 200, { connection: rows[0], message: nextStatus === "revoked" ? "Accès révoqué." : "Connexion désactivée." });
+      }
+      if (connectionId && request.method === "POST" && connectionPath.length === 5 && ["test","refresh"].includes(connectionPath[4])) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.unsafe("SELECT id,status,provider_id FROM integration_connections WHERE id=$1 LIMIT 1", [connectionId]);
+        if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
+        return sendJson(response, 501, { error: "Aucun adaptateur fournisseur n'est configuré côté serveur. La connexion n'a pas été testée ni actualisée.", connection_id: connectionId, adapter_required: true });
+      }
+
+      const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
+      if (integrationAction && request.method === "POST") {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
+      }
+
       if (request.method === "GET" && url.pathname === "/api/finance/overview") {
         requirePermission(actor, ACTION.VIEW_WALLET);
         const overview = await getFinanceOverview();
