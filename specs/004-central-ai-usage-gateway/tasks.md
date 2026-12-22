@@ -21,11 +21,18 @@
 - [x] T010 Add President AI budget dashboard.
 - [x] T011 Record administrative audit events.
 
-## Phase 5 — Verification and rollout
+## Phase 5 — Production hardening
+- [x] T016 Bound provider calls with an explicit timeout; retain reservations for transport errors, timeouts, 408/5xx responses and unreadable successful responses.
+- [x] T017 Commit budget/identity mutations and their audit events in one database transaction.
+- [ ] T018 Add an operator reconciliation workflow for stale reservations, with safe inspection and explicit resolution evidence.
+- [ ] T019 Add idempotency keys to agent inference so client retries cannot create duplicate provider charges.
+
+## Phase 6 — Verification and rollout
 - [x] T012 Run backend tests and build CI on PR head.
+- [ ] T020 Re-run full CI after production-hardening changes and inspect all job results.
 - [x] T013 Validate migration on isolated Neon branch `ai-usage-governor-validation`: identity/budget tables and reserve/settle/release functions are present; global and agent budgets remain disabled; no reservation is open. Existing 600 micro-USD usage/spend is isolated test evidence, not production usage.
 - [ ] T014 Configure production secret/pricing and perform approved live smoke test.
 - [ ] T015 Obtain review before merge; do not merge automatically.
 
 ## Completion notes
-Implementation and CI evidence exist on the PR branch. Production migration, provider credentials, pricing validation, live provider call and deployment remain unperformed.
+Production-hardening changes have been added to the PR branch; post-change CI and operator reconciliation/idempotency work remain open. Production migration, provider credentials, pricing validation, live provider call and deployment remain unperformed.
