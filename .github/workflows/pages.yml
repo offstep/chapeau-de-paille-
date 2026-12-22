@@ -1,4 +1,5 @@
 name: Deploy city frontend to GitHub Pages
+# Preview deployment for the command center integration branch.
 
 on:
   push:
