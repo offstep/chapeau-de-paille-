@@ -68,13 +68,16 @@ export async function runOpenAiForAgent({
   const estimatedCost = calculateAiUsageCost({ inputTokens: inputEstimate, outputTokens: maxOutputTokens, pricing });
   let reservationId;
   try {
-    const reserved = await database.unsafe(
-      "SELECT public.reserve_ai_usage($1::uuid,$2::text,$3::bigint,$4::uuid) AS reservation_id",
-      [agentId, model, estimatedCost, missionId]
-    );
-    reservationId = reserved[0]?.reservation_id;
-    if (!reservationId) throw new Error("AI usage reservation was not created.");
-    await attachInferenceReservation(database,claim.id,reservationId);
+    reservationId = await database.begin(async transaction => {
+      const reserved = await transaction.unsafe(
+        "SELECT public.reserve_ai_usage($1::uuid,$2::text,$3::bigint,$4::uuid) AS reservation_id",
+        [agentId, model, estimatedCost, missionId]
+      );
+      const createdReservationId = reserved[0]?.reservation_id;
+      if (!createdReservationId) throw new Error("AI usage reservation was not created.");
+      await attachInferenceReservation(transaction,claim.id,createdReservationId);
+      return createdReservationId;
+    });
   } catch (error) {
     await safelyMark(database,claim.id,"failed","reservation_failed");
     const message = String(error?.message ?? "");
