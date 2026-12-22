@@ -15,7 +15,7 @@ function getNeonVerifier(env) {
   return { jwks: remoteJwks, issuer };
 }
 
-export async function authenticateBearer(authorization, env = process.env) {
+export async function authenticateBearer(authorization, env = process.env, dependencies = {}) {
   if (typeof authorization !== "string" || !authorization.toLowerCase().startsWith("bearer ")) return null;
   const token = authorization.slice(7).trim();
   if (!token) return null;
@@ -25,7 +25,7 @@ export async function authenticateBearer(authorization, env = process.env) {
       const { jwks, issuer } = getNeonVerifier(env);
       const { payload } = await jwtVerify(token, jwks, { issuer });
       if (typeof payload.sub !== "string" || !payload.sub) return null;
-      const sql = getDatabase();
+      const sql = (dependencies.getDatabase ?? getDatabase)();
       const rows = await sql.unsafe(
         "SELECT auth_user_id, email, role, status FROM app_user_roles WHERE auth_user_id=$1 LIMIT 1",
         [payload.sub]

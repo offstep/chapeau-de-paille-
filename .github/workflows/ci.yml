@@ -2,7 +2,7 @@ name: Chapeau de Paille CI
 
 on:
   push:
-    branches: [main, feature/phase-1-central-wallet]
+    branches: [main, feature/phase-1-central-wallet, feat/dashboard-backend-speckit]
   pull_request:
     branches: [main]
 
