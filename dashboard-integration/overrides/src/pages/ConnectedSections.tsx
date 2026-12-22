@@ -151,7 +151,9 @@ function IntegrationRows({ title, rows, action }: { title: string; rows: DataRec
 
 export function IntegrationsPage() {
   const integrationApi = api.integrations as unknown as IntegrationApi;
-  const [data,setData] = useState<{catalog:DataRecord[];connections:DataRecord[];tools:DataRecord[];permissions:DataRecord[];grants:DataRecord[]}>({catalog:[],connections:[],tools:[],permissions:[],grants:[]});
+  const [data,setData] = useState<{catalog:DataRecord[];connections:DataRecord[];tools:DataRecord[];permissions:DataRecord[];grants:DataRecord[];agents:DataRecord[]}>({catalog:[],connections:[],tools:[],permissions:[],grants:[],agents:[]});
+  const [selectedAgent,setSelectedAgent] = useState("");
+  const [selectedTool,setSelectedTool] = useState("");
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
@@ -163,9 +165,9 @@ export function IntegrationsPage() {
   async function refresh() {
     setLoading(true); setError("");
     try {
-      const [catalog,connections,tools,permissions,grants] = await Promise.all([integrationApi.catalog(),integrationApi.connections(),integrationApi.tools(),integrationApi.permissions(),integrationApi.grants()]);
+      const [catalog,connections,tools,permissions,grants,agents] = await Promise.all([integrationApi.catalog(),integrationApi.connections(),integrationApi.tools(),integrationApi.permissions(),integrationApi.grants(),api.agents.list()]);
       const records = (items: unknown[]) => items.filter((item): item is DataRecord => !!item && typeof item === "object" && !Array.isArray(item));
-      setData({catalog:records(catalog),connections:records(connections),tools:records(tools),permissions:records(permissions),grants:records(grants)});
+      setData({catalog:records(catalog),connections:records(connections),tools:records(tools),permissions:records(permissions),grants:records(grants),agents:records(agents)});
     } catch(cause) { setError(cause instanceof Error ? cause.message : "Chargement des intégrations impossible."); }
     finally { setLoading(false); }
   }
@@ -222,6 +224,42 @@ export function IntegrationsPage() {
             </div>
           </form>
         </section>}
+        <section className="mb-6 rounded-xl border border-line p-4">
+          <div className="mb-3">
+            <h3 className="font-semibold">Attribuer un outil à un agent</h3>
+            <p className="mt-1 text-sm text-muted">Cette action crée ou met à jour les deux niveaux de contrôle : accès au fournisseur et délégation de l’outil. Seuls les agents actifs et les outils activés sont proposés.</p>
+          </div>
+          <form className="grid gap-3 md:grid-cols-2" onSubmit={event => {
+            event.preventDefault();
+            const agent = data.agents.find(item => String(item.id) === selectedAgent);
+            const tool = data.tools.find(item => String(item.id) === selectedTool);
+            if (!agent || !tool || tool.enabled !== true) return;
+            void act("grant:"+selectedAgent+":"+selectedTool, async () => {
+              const scopes = [String(tool.tool_key ?? "")].filter(Boolean);
+              await integrationApi.setPermission({agentId:selectedAgent,providerId:String(tool.provider_id),allowed:true,scopes});
+              await integrationApi.setGrant({agentId:selectedAgent,toolId:selectedTool},true);
+              setSelectedTool("");
+              return "Accès fournisseur et délégation de l’outil accordés à l’agent.";
+            });
+          }}>
+            <label className="grid gap-1 text-sm">Agent
+              <select required value={selectedAgent} onChange={event => setSelectedAgent(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">
+                <option value="">Choisir un agent actif</option>
+                {data.agents.filter(agent => agent.status === "active").map(agent => <option key={String(agent.id)} value={String(agent.id)}>{displayValue(agent.name)} · {displayValue(agent.role)}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">Outil
+              <select required value={selectedTool} onChange={event => setSelectedTool(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">
+                <option value="">Choisir un outil activé</option>
+                {data.tools.filter(tool => tool.enabled === true).map(tool => <option key={String(tool.id)} value={String(tool.id)}>{displayValue(tool.provider_name ?? tool.provider_id)} — {displayValue(tool.name ?? tool.tool_key)}</option>)}
+              </select>
+            </label>
+            <div className="md:col-span-2 flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={!!busy || !selectedAgent || !selectedTool || data.agents.every(agent => agent.status !== "active") || data.tools.every(tool => tool.enabled !== true)} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy.startsWith("grant:") ? "Attribution…" : "Accorder l’outil"}</button>
+              <span className="text-xs text-muted">{data.agents.filter(agent => agent.status === "active").length} agent(s) actif(s) · {data.tools.filter(tool => tool.enabled === true).length} outil(s) activé(s)</span>
+            </div>
+          </form>
+        </section>
         <IntegrationRows title="Catalogue fournisseurs" rows={data.catalog} />
         <IntegrationRows title="Connexions" rows={data.connections} action={row => {
           const id=String(row.id ?? "");

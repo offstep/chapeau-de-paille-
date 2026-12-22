@@ -2,14 +2,14 @@ name: Dashboard integration checks
 
 on:
   push:
-    branches: [feat/dashboard-backend-speckit]
+    branches: [feat/dashboard-backend-speckit, feat/integration-agent-permissions-ui]
     paths:
       - "chapeau-command-center.zip"
       - "dashboard-integration/**"
       - "deploy-dashboard.sh"
       - ".github/workflows/dashboard-ci.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/dashboard-backend-speckit]
     paths:
       - "chapeau-command-center.zip"
       - "dashboard-integration/**"
