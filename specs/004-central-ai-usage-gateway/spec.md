@@ -54,7 +54,7 @@ As President, I can inspect and update budgets and identity mappings.
 - **FR-009**: Provider requests MUST have a bounded timeout; ambiguous outcomes MUST never release reservations automatically.
 - **FR-010**: Only the President MAY inspect and resolve open reservations; settlement requires authoritative usage and provider reference.
 - **FR-011**: Reservation resolution, evidence persistence and audit logging MUST be atomic and concurrency-safe.
-- **FR-012**: Releasing an ambiguous reservation MUST require explicit evidence of no provider processing or charge; age and timeout are insufficient.
+- **FR-012**: Releasing an ambiguous reservation MUST require explicit evidence of no provider processing or charge; age and timeout are insufficient.\n- **FR-013**: Every paid inference MUST require a durable per-agent idempotency key and request fingerprint before provider dispatch. Reuse with different content MUST be rejected.\n- **FR-014**: A completed idempotent request MUST replay its stored response without provider dispatch. Processing and ambiguous requests MUST never be automatically redispatched.\n- **FR-015**: Definitive failures MUST be recorded; a new provider attempt MUST require a new idempotency key.
 
 ## Security, permissions and governance
 Least privilege; active agent only for inference; President-only administration; secrets in hosting secret manager; no secret in source control or logs. Budgets default disabled until explicit configuration. No automatic payment or top-up. Stop requests when identity, quota, price or audit integrity cannot be established.
