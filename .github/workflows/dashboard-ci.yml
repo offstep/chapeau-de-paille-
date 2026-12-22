@@ -30,7 +30,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Typecheck and build dashboard
+      - name: Typecheck, test and build dashboard
         run: bash deploy-dashboard.sh
-      - name: Verify static output
-        run: test -s dashboard-public/index.html
+      - name: Verify static output and secret boundary
+        run: |
+          test -s dashboard-public/index.html
+          if grep -R -n -E 'DATABASE_URL|NEON_AUTH_JWKS_URL|AUTH_TOKENS_JSON|NEON_AUTH_BASE_URL' dashboard-public; then
+            echo "Server-only environment key found in dashboard assets"
+            exit 1
+          fi

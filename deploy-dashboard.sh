@@ -24,9 +24,10 @@ if [ -d "$OVERRIDES" ]; then
 fi
 
 if [ -f "$APP_DIR/package.json" ]; then
-  echo "Installing and checking dashboard from $APP_DIR"
+  echo "Installing, testing and building dashboard from $APP_DIR"
   npm --prefix "$APP_DIR" install
   npm --prefix "$APP_DIR" run typecheck
+  npm --prefix "$APP_DIR" test
   npm --prefix "$APP_DIR" run build
   BUILD_DIR=""
   for candidate in "$APP_DIR/dist" "$APP_DIR/build" "$APP_DIR/out" "$APP_DIR/.output/public"; do

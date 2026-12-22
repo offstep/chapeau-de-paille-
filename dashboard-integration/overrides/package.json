@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/services/http.test.ts"
   },
   "dependencies": {
     "@neon/auth": "^0.9.0",
@@ -16,10 +17,12 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@types/node": "^22.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.0",
+    "tsx": "^4.20.6",
     "typescript": "^5.9.0"
   }
 }

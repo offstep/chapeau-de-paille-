@@ -1,0 +1,126 @@
+import { ApiError, type Api } from "./api";
+import { CATALOG } from "./catalog";
+import type { Integration } from "../types";
+
+/**
+ * Le JWT Neon Auth est demandé à chaque appel et n'est jamais écrit dans le stockage du navigateur.
+ * Les clés des fournisseurs et les identifiants de base de données restent côté backend.
+ */
+let tokenProvider: () => Promise<string | null> = async () => null;
+export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
+
+export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
+  async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<R> {
+    let token: string | null;
+    try {
+      token = await tokenProvider();
+    } catch {
+      throw new ApiError("unauthorized", "Session Neon Auth indisponible. Reconnectez-vous.");
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(baseUrl.replace(/\/$/, "") + path, {
+        method,
+        headers: {
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(token ? { authorization: "Bearer " + token } : {})
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal
+      });
+    } catch {
+      if (controller.signal.aborted) throw new ApiError("server", "Délai dépassé : le backend n'a pas répondu à temps.");
+      throw new ApiError("network", "Backend injoignable (réseau ou CORS).");
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (res.status === 404) throw new ApiError("not_implemented", "Route pas encore disponible côté backend : " + method + " " + path);
+    const data = await res.json().catch(() => null);
+    if (res.status === 401) throw new ApiError("unauthorized", "Authentification requise.");
+    if (res.status === 403) throw new ApiError("forbidden", data?.error ?? "Action non autorisée.");
+    if (!res.ok) throw new ApiError(res.status < 500 ? "invalid" : "server", data?.error ?? "Erreur du serveur.");
+    if (data === null) throw new ApiError("server", "Réponse illisible du backend.");
+    return data as R;
+  }
+
+  const get = <R>(path: string, key: string) => call<Record<string, R>>("GET", path).then(d => d[key]);
+  const post = (path: string, body: unknown = {}) => call<unknown>("POST", path, body).then(() => undefined);
+  const put = (path: string, body: unknown) => call<unknown>("PUT", path, body).then(() => undefined);
+  const message = (path: string, body: unknown = {}) => call<{ message: string }>("POST", path, body).then(d => d.message);
+  const e = encodeURIComponent;
+
+  return {
+    mode: "http",
+    system: {
+      status: async () => {
+        await call("GET", "/health");
+        const { user } = await call<{ user: { email: string | null; role: string | null } }>("GET", "/api/me");
+        return { api: "online", user: user.email ?? "Utilisateur", role: user.role ?? "non attribué" };
+      }
+    },
+    organisation: { roles: () => get("/api/organisation/roles", "roles") },
+    agents: { list: () => get("/api/agents", "agents"), save: a => put("/api/agents/" + e(a.id), a) },
+    missions: { list: () => get("/api/missions", "missions"), save: m => put("/api/missions/" + e(m.id), m) },
+    decisions: {
+      list: async () => {
+        const rows = await get<{ id: string; title: string; description: string; decision_type: string; status: "pending"; created_at: string }[]>("/api/decisions", "decisions");
+        return rows.map(r => ({ id: r.id, title: r.title, description: r.description, type: r.decision_type, status: r.status, createdAt: r.created_at }));
+      },
+      resolve: (id, outcome, rationale) => post("/api/decisions/" + e(id) + "/" + outcome, { rationale })
+    },
+    skills: { list: () => get("/api/skills", "skills"), save: s => put("/api/skills/" + e(s.id), s) },
+    integrations: {
+      catalog: () => get<Integration[]>("/api/integrations/catalog", "integrations").catch(err => {
+        if (err instanceof ApiError && err.code === "not_implemented") return CATALOG;
+        throw err;
+      }),
+      connections: () => get("/api/connections", "connections"),
+      tools: () => get("/api/tools", "tools"),
+      permissions: () => get("/api/permissions", "permissions"),
+      grants: () => get("/api/tool-grants", "grants"),
+      startOAuth: (providerId, returnUrl) => call("POST", "/api/integrations/" + e(providerId) + "/oauth/start", { returnUrl }),
+      oauthStatus: attemptId => call("GET", "/api/oauth/attempts/" + e(attemptId)),
+      connectApiKey: (id, input) => post("/api/integrations/" + e(id) + "/api-key", input),
+      connectMcp: (id, config) => post("/api/integrations/" + e(id) + "/mcp", config),
+      connectCustom: (id, config) => post("/api/integrations/" + e(id) + "/custom", config),
+      testDraft: (id, input) => message("/api/integrations/" + e(id) + "/test", input),
+      test: id => message("/api/connections/" + e(id) + "/test"),
+      refresh: id => message("/api/connections/" + e(id) + "/refresh"),
+      configure: (id, input) => put("/api/connections/" + e(id), input),
+      revoke: id => post("/api/connections/" + e(id) + "/revoke"),
+      disconnect: id => post("/api/connections/" + e(id) + "/disconnect"),
+      setPermission: p => put("/api/permissions/" + e(p.agentId) + "/" + e(p.providerId), p),
+      setToolEnabled: (id, enabled) => put("/api/tools/" + e(id), { enabled }),
+      setGrant: (g, granted) => put("/api/tool-grants/" + e(g.agentId) + "/" + e(g.toolId), { granted })
+    },
+    events: { list: () => get("/api/events", "events") },
+    companies: { list: () => get("/api/companies", "companies") },
+    reports: {
+      finance: async () => {
+        type R = Record<string, string | null>;
+        const f = await get<{
+          wallet: R[]; operatingExpenses: R[];
+          revenue: { totals: R[]; recent: R[] };
+          ai: { totals: R[]; byAgent: R[]; byModel: R[]; recent: R[] };
+          netProfit: R[];
+        }>("/api/finance/overview", "finance");
+        const n = (v: string | null | undefined) => Number(v ?? 0);
+        return {
+          wallet: f.wallet.map(r => ({ id: String(r.wallet_account_id), currency: String(r.currency), label: String(r.label ?? "Compte"), status: String(r.status ?? ""), balance: n(r.balance) })),
+          operatingExpenses: f.operatingExpenses.map(r => ({ currency: String(r.currency), expenses: n(r.expenses) })),
+          revenue: f.revenue.totals.map(r => ({ currency: String(r.currency), received: n(r.received) })),
+          revenueRecent: f.revenue.recent.map(r => ({ id: String(r.id), source: String(r.source), customer: r.customer, description: String(r.description), amount: n(r.amount), currency: String(r.currency), status: String(r.status), at: String(r.received_at ?? r.created_at) })),
+          aiCosts: f.ai.totals.map(r => ({ currency: String(r.currency), total: n(r.total_cost), today: n(r.today_cost), month: n(r.month_cost), inputTokens: n(r.input_tokens), outputTokens: n(r.output_tokens) })),
+          aiByAgent: f.ai.byAgent.map(r => ({ agentId: String(r.agent_id), currency: String(r.currency), cost: n(r.cost), tokens: n(r.tokens) })),
+          aiByModel: f.ai.byModel.map(r => ({ provider: String(r.provider), model: String(r.model), currency: String(r.currency), cost: n(r.cost), tokens: n(r.tokens) })),
+          aiRecent: f.ai.recent.map(r => ({ id: String(r.id), provider: String(r.provider), model: String(r.model), agentId: r.agent_id, tokens: n(r.input_tokens) + n(r.output_tokens), cost: n(r.cost_amount), currency: String(r.currency), at: String(r.occurred_at) })),
+          netProfit: f.netProfit.map(r => ({ currency: String(r.currency), revenue: n(r.revenue), operatingExpenses: n(r.operating_expenses), aiCosts: n(r.ai_costs), value: n(r.net_profit) }))
+        };
+      }
+    }
+  };
+}
