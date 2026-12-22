@@ -9,18 +9,18 @@
 - [x] T001 Inspect the dashboard archive `chapeau-command-center.zip`; record framework, package manager, scripts, routing, auth/session implementation, and exact source paths. Evidence: ZIP integrity verified with `unzip -t`; React 19 + TypeScript, npm, custom esbuild/Tailwind build, hash router in `src/lib/router.ts`; source in `src/App.tsx`, `src/components`, `src/pages`, `src/services`, `src/state`; no auth screen or SDK integration; `src/services/http.ts` already supports a token provider. Scripts: `npm run dev`, `npm run build`, `npm run typecheck`.
 - [x] T002 Inspect backend CORS, route registration, auth middleware and existing test conventions in `src/server.mjs`, `src/http/auth.mjs`, and `test/server.test.mjs`. Evidence: source files reviewed; backend uses Neon JWKS issuer verification and DB role assignment.
 - [ ] T003 Run baseline backend checks using the repository's declared scripts (inspect `package.json` first); record pre-existing failures without fixing unrelated issues.
-- [x] T004 Verify Neon Auth public client configuration needed by the inspected dashboard, without exposing or printing secrets. Confirm backend Neon JWKS/issuer configuration remains unchanged. Evidence: main branch uses Managed Better Auth; public Auth URL matches backend `NEON_AUTH_BASE_URL`; trusted origins currently do not include the dashboard production origin. Dashboard project has no environment variables yet.
+- [x] T004 Verify Neon Auth public client configuration needed by the inspected dashboard, without exposing or printing secrets. Confirm backend Neon JWKS/issuer configuration remains unchanged. Evidence: main branch uses Managed Better Auth; public Auth URL matches backend `NEON_AUTH_BASE_URL`; exact dashboard production origin was added to Neon Auth trusted origins and re-read successfully. Dashboard production public variables are configured.
 
 ## Phase 1 — Test-first security and API contract
 
-- [x] T005 Add regression tests in `test/server.test.mjs` for exact dashboard-origin CORS preflight, preservation of existing allowed origins, and rejection of an unlisted origin. Evidence: commit `de3f3857ea9484e4971222aa3b760b53a1734c0b`; execution still pending.
-- [ ] T006 Add or extend tests in `test/auth.test.mjs` proving the backend continues to accept only Neon-issued JWTs under its configured issuer/JWKS verification and does not trust client-supplied role claims. Depends on T002.
-- [ ] T007 Add dashboard API-client tests for bearer token attachment, missing session, 401, 403, 5xx, network failure and timeout. Existing client remains in `src/services/http.ts`; no dedicated test harness exists in the archive.
+- [x] T005 Add regression tests in `test/server.test.mjs` for exact dashboard-origin CORS preflight, preservation of existing allowed origins, and rejection of an unlisted origin. Evidence: commits `de3f3857ea9484e4971222aa3b760b53a1734c0b` and successful backend CI run `51146528478`.
+- [x] T006 Add or extend tests in `test/auth.test.mjs` proving the backend continues to accept only Neon-issued JWTs under its configured issuer/JWKS verification and does not trust client-supplied role claims. A locally signed EdDSA JWT is verified against a test JWKS; the DB-derived role overrides a forged JWT role claim; wrong issuer and unassigned user are denied. Passed in backend CI run `51146528478`.
+- [x] T007 Add dashboard API-client tests for bearer token attachment, missing session, 401, 403, 5xx, network failure and timeout. Six tests run through `tsx --test src/services/http.contract.ts`; passed in dashboard CI run `51146977719`.
 
 ## Phase 2 — Backend CORS integration (P1)
 
 - [x] T008 Add exactly `https://chapeau-de-paille-dashboard.vercel.app` to the backend's existing CORS allowlist in `src/server.mjs`; preserve every existing origin and avoid wildcard origins. Depends on T005. Evidence: commit `36ecbdcc4adf61b48aeb2e461edc4d22ce455f22`; existing City and GitHub Pages origins retained.
-- [ ] T009 Run backend tests and static checks; verify existing City 3D origins still pass the CORS tests. Depends on T008.
+- [x] T009 Run backend tests and static checks; verify existing City 3D origins still pass the CORS tests. `npm run check` passed; all 34 backend tests passed, including the exact dashboard CORS tests, in run `51146977719`.
 
 ## Phase 3 — Dashboard Neon Auth and live data (P1)
 
@@ -32,15 +32,15 @@
  
 ## Phase 4 — Verification and release readiness
 
-- [ ] T015 Run dashboard typecheck and build through `bash deploy-dashboard.sh`; resolve integration-caused failures. A GitHub Actions workflow now runs these checks on the feature branch. Depends on T010–T014.
-- [ ] T016 Run backend tests and check; verify CORS, Neon JWT, `/api/me`, decisions, finance overview and wallet contract. Depends on T009, T013.
-- [ ] T017 Inspect generated dashboard assets and deployment configuration for leaked secrets; verify only public API base URL and public Neon Auth client settings are present. Depends on T015.
+- [x] T015 Run dashboard typecheck and build through `bash deploy-dashboard.sh`; resolve integration-caused failures. `tsc --noEmit`, six API-client tests and static build passed in dashboard CI run `51146977719`.
+- [x] T016 Run backend tests and check; verify CORS, Neon JWT, `/api/me`, decisions, finance overview and wallet contract. `npm run check` and all 34 backend tests passed in run `51146977719`.
+- [x] T017 Inspect generated dashboard assets and deployment configuration for leaked secrets; verify only public API base URL and public Neon Auth client settings are present. CI scanned `dashboard-public/` for `DATABASE_URL`, `NEON_AUTH_JWKS_URL`, `AUTH_TOKENS_JSON` and `NEON_AUTH_BASE_URL`; no server-only keys found.
 - [x] T018 Document setup, required public environment variables, authentication flow and release boundaries in `dashboard-integration/overrides/README.md` and this plan. Depends on T015.
 
 ## Phase 5 — Deployment (approval gate)
 
 - [ ] T019 Prepare backend deployment containing only the verified CORS change; confirm exact project is `chapeau-de-paille`, not the City 3D project. Depends on T016.
-- [ ] T020 Configure dashboard Vercel public environment variables after checks pass; keep existing access protection unchanged. Depends on T017.
+- [x] T020 Configure dashboard Vercel public environment variables after checks pass; keep existing access protection unchanged. `CDP_API_URL` and `CDP_NEON_AUTH_URL` are configured for production only; Vercel deployment protection was not changed.
 - [ ] T021 Deploy backend then dashboard to their respective Vercel projects and verify production smoke tests. Requires explicit user approval before execution. Depends on T019, T020.
 - [ ] T022 Verify dashboard sign-in with an assigned Neon Auth user and confirm inactive/unassigned users cannot access protected data. Depends on T021.
 
@@ -48,10 +48,11 @@
 
 - The ZIP is valid and inspected. The dashboard is React 19 + TypeScript, built by a custom esbuild script; no Vite assumptions are used.
 - The source archive remains unchanged. Integration source overrides are kept in `dashboard-integration/overrides/` and applied by `deploy-dashboard.sh` before install/typecheck/build.
-- The existing backend auth verifier and issuer/JWKS settings are unchanged. The exact dashboard origin is already in backend CORS; Neon Auth trusted origins still need the dashboard production origin added before browser sign-in is verified.
-- The dashboard Vercel project currently has no environment variables. Required public build variables are `CDP_API_URL` and `CDP_NEON_AUTH_URL`; they have not been written yet.
-- Dashboard npm install timed out in this execution environment, so no typecheck/build success is claimed. GitHub Actions now provides a repeatable build check.
-- No production deployment has been run. Vercel protection is unchanged.
+- The existing backend auth verifier and issuer/JWKS settings are unchanged. The exact dashboard origin is in backend CORS and Neon Auth trusted origins.
+- The dashboard Vercel project has production-only public variables `CDP_API_URL` and `CDP_NEON_AUTH_URL`; no preview/development variables were added.
+- Backend CI passed `npm run check` and all 34 tests. Dashboard CI passed TypeScript typecheck, six API-client tests, static build and the static secret scan.
+- The initial dependency audit found a high-severity Zod 3 advisory. Zod was upgraded to `4.6.7`; the subsequent install and production audit both reported zero vulnerabilities, and typecheck/tests/build passed.
+- No production deployment has been run. Vercel deployment protection is unchanged.
 
 ## Explicitly out of scope
 

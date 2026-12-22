@@ -39,7 +39,7 @@ Connect the separately deployed command dashboard to the existing Chapeau de Pai
 | JWT retrieval | Neon Auth default client exposes `token()` with `data.token` | Use SDK token method | No custom JWT parsing or storage |
 | User role source | `GET /api/me` returns server-derived role/status | Backend response only | Browser-supplied role is never trusted |
 | CORS | Exact dashboard origin added to existing allowlist | Keep exact origin allowlist | No wildcard; City origins retained |
-| Auth trusted origins | Main branch Neon Auth config did not yet list the dashboard origin | Add exact dashboard production origin before sign-in verification | Required for browser auth redirect/origin validation |
+| Auth trusted origins | Main branch Neon Auth config initially did not list the dashboard origin | Exact dashboard production origin added and verified in the trusted-origin list | Browser auth origin validation now includes the dashboard |
 | Data routes | Backend exposes `/api/me`, `/api/decisions`, `/api/finance/overview`, `/api/wallet` | Use decisions + finance overview in active overview | Wallet balances are included in finance overview; no standalone wallet screen yet |
 | Unsupported modules | Backend does not expose the ZIP's agents/missions/skills/integrations/activity/company routes | Keep their navigation, but show an explicit not-connected state | Avoid fabricated values and false success claims |
 
@@ -78,9 +78,11 @@ No database migration, JWT verifier change, role policy change or schema change 
 ## Testing and verification
 
 - ZIP integrity and archive inspection: completed.
-- Backend CORS regression tests: added; execution pending.
-- Dashboard typecheck/build: wired into `deploy-dashboard.sh` and GitHub Actions; execution pending because npm install timed out in the current environment.
-- Verify sign-in, reload session restoration, sign-out, `/api/me`, decisions and finance overview with an assigned Neon Auth user.
+- Backend syntax check and all 34 tests passed in GitHub Actions; CORS allowlist and Neon JWT role-derivation tests pass.
+- Dashboard TypeScript typecheck, six API-client tests, static build and static secret scan passed in GitHub Actions.
+- Dependency audit initially identified a high-severity Zod 3 advisory. The dashboard dependency was upgraded to Zod `4.6.7`; npm install and production audit then reported zero vulnerabilities.
+- Production Vercel variables `CDP_API_URL` and `CDP_NEON_AUTH_URL` are configured; the dashboard production origin is now in Neon Auth trusted origins.
+- Still required after deployment: verify sign-in, reload session restoration, sign-out, `/api/me`, decisions and finance overview with an assigned Neon Auth user.
 - Verify unassigned/inactive users receive no protected data.
 - Inspect generated assets for server/database secrets.
 - Do not report the integration as fully verified until the build and live auth/API smoke tests pass.
@@ -89,8 +91,8 @@ No database migration, JWT verifier change, role policy change or schema change 
 
 - No database migration.
 - Backend CORS change must be deployed before the dashboard.
-- Add only the dashboard production origin to Neon Auth trusted origins.
-- Configure the dashboard's two public build variables only after build checks pass.
+- The exact dashboard production origin has been added to Neon Auth trusted origins.
+- The dashboard's two public build variables are configured for production only.
 - Deploy only after explicit user approval; keep Vercel deployment protection unchanged.
 - Roll back by reverting the CORS-only backend commit and/or redeploying the previous dashboard deployment. Do not touch City 3D or Neon data.
 
@@ -99,8 +101,8 @@ No database migration, JWT verifier change, role policy change or schema change 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Auth URL points at another Neon branch | JWT issuer mismatch | Use the existing main-branch Auth URL, matching backend issuer/JWKS |
-| Dashboard origin not trusted by Neon Auth | Browser sign-in may fail | Add exact production origin and verify |
+| Dashboard origin not trusted by Neon Auth | Browser sign-in may fail | Exact production origin is now added; verify sign-in after deployment |
 | Unassigned or inactive account | No protected data | Backend role/status checks remain authoritative |
 | Unsupported frontend modules | 404s or fabricated metrics | Explicit not-connected state; activate only after backend routes exist |
-| npm install/build failure | Broken release | GitHub Actions typecheck/build gate before deployment |
+| Dependency vulnerability | Exposed vulnerable client-side dependency | Zod upgraded to 4.6.7; npm audit now reports zero vulnerabilities; CI keeps the production audit gate |
 | Vercel protection blocks end-user access | Dashboard inaccessible | Review protection separately; never weaken silently |
