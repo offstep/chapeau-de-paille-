@@ -21,7 +21,7 @@ function fakeDb({ reserveFails = false, settleFails = false, reserveError = "Glo
         request.status = "completed"; request.response = JSON.parse(params[1]); request.providerRequestId = params[2];
         return [{ id: request.id }];
       }
-      if (query.includes("SET reservation_id")) request.reservationId = params[1];
+      if (query.includes("SET reservation_id")) { request.reservationId = params[1]; return [{ id: request.id }]; }
       if (query.includes("SET status=$2")) request.status = params[1];
       return [];
     }
