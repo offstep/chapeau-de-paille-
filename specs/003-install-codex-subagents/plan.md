@@ -5,7 +5,7 @@
 
 ## Summary
 
-Install 13 upstream VoltAgent Codex subagents as project-local agents under `.codex/agents/`. Preserve their task-specific instructions, omit upstream model routing fields so the parent session controls model selection, retain the MIT license, and document why only a curated subset is active.
+Install 14 upstream VoltAgent Codex subagents as project-local agents under `.codex/agents/`. Preserve their task-specific instructions, omit upstream model routing fields so the parent session controls model selection, retain the MIT license, and document why only a curated subset is active.
 
 ## Technical context
 
