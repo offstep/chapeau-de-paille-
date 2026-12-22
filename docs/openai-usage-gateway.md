@@ -71,3 +71,17 @@ Settlement requires the provider's authoritative input/output token counts, the 
 Release is deliberately stricter: it requires an explicit evidence category (`provider_confirmed_not_processed` or `operator_verified_no_charge`) and written supporting evidence that the provider did not process or bill the request. A timeout alone is not evidence. Never release a reservation merely because it is old.
 
 Both operations lock the reservation row and reject already-resolved reservations. The list endpoint is read-only and never changes accounting. Evidence must not contain API keys, credentials, personal data or other secrets. The additive schema change is `migrations/008_ai_usage_reconciliation.sql`; it must be applied and validated in an isolated Neon branch before production use.
+
+
+## Inference idempotency
+
+Every `POST /api/ai/responses` call MUST include an `Idempotency-Key` header (8–128 characters from `A-Z a-z 0-9 . _ : -`). Keys are scoped to the server-resolved agent identity. The backend hashes the normalized request parameters and rejects reuse of a key with different content.
+
+- A completed request returns the stored normalized response and does not call OpenAI again.
+- A request already processing returns HTTP 409; clients must not create a new key merely because the request is slow.
+- An ambiguous provider outcome (transport failure, timeout, 408/5xx, unreadable success, or failed settlement) is durably marked and returns HTTP 409 on every replay. It is never automatically dispatched again.
+- A definitive provider rejection is recorded as failed after the reservation is released. A genuinely new attempt requires a new key.
+- The idempotency record is persisted before quota reservation/provider dispatch. A crash can leave a processing record; this intentionally blocks redispatch until an operator investigates it.
+- Migration `010_ai_inference_idempotency.sql` creates the durable per-agent key registry. Apply and validate it in an isolated Neon branch before any deployment.
+
+The guarantee is **at-most-one application-level provider dispatch per agent/key**, not exactly-once delivery by the provider. A completed response is replayable; an ambiguous response is blocked for manual reconciliation. Never retry an ambiguous request with a fresh key unless an operator has established that the original provider request was not processed or billed.
