@@ -38,7 +38,7 @@ This feature is based on `feat/ai-usage-mainline` (PR #9) and must not merge or 
 | How to connect agent/mission safely? | `ai_usage_events.agent_id/mission_id` are legacy text; reservations use UUID FKs. | Use typed UUID references in the execution trace; do not guess or rewrite legacy rows. | Strong referential integrity for new executions and safe historical compatibility. |
 | How to preserve lifecycle history? | Generic `audit_events` is mutable by convention and not specific to execution sequence. | Add dedicated append-only `ai_execution_events` with sequence uniqueness and mutation-blocking trigger. | Durable chronological evidence and transactionally verifiable transitions. |
 | How to connect provider failures and retries? | `ai_provider_attempts` already records one provider request reference per attempt. | Add nullable trace FK and keep one row per actual provider dispatch. | Reuses existing model; trace can have multiple attempts without multiplying usage cost. |
-| Which currency is canonical for gateway cost? | Reservations store micro-USD; settled gateway events use USD. Other revenue/expenses may be EUR or XOF. | Store trace actual cost in micro-USD as a snapshot/reference; aggregate financial reporting from ledger events and never mix currencies. | Exact integer arithmetic for provider cost; no implicit FX. |
+| Which currency is canonical for gateway cost and reporting? | Reservations store micro-USD; settled gateway events use USD. Other revenue/expenses may be EUR or XOF. | USD is the sole primary reporting currency. Preserve original transaction currency/amount; convert non-USD to USD only with a verified, timestamped rate and recorded source. Display an indicative XOF estimate beneath USD totals. | Exact integer arithmetic for provider cost; transparent FX provenance; XOF display estimate is not authoritative. |
 | How to avoid a dispatch without trace evidence? | Runtime currently claims idempotency, reserves, then dispatches. | Create trace and initial event in the same transaction as reservation attachment; persist attempt-start before external fetch. | A provider call must never occur without a durable trace and reservation. |
 | Migration number | PR #9 branch has migration 010; PR #13 branch has separate overlapping 008–011 migrations. | Reserve migration 012 on this dependent branch, then reconcile ordering at integration. | Avoid silently overwriting another feature's migration history. |
 
@@ -68,10 +68,10 @@ This feature is based on `feat/ai-usage-mainline` (PR #9) and must not merge or 
 
 ### Read model and financial semantics
 
-- Add a President-only read API for trace details and a bounded list endpoint with filters.
+- Add a President + designated accounting-agent read-only API for trace details and a bounded list endpoint with filters; enforce the accounting agent's least-privilege scope server-side.
 - Derive actual AI cost from `ai_usage_events` where `execution_trace_id` is present; do not sum trace snapshots as a second ledger.
 - Derive confirmed revenue only from `revenue_entries.status='received'`.
-- Keep operating expenses separate from AI costs; show margin/profit only for a single currency and a clearly stated period.
+- Keep operating expenses separate from AI costs. Present USD as the primary reporting currency; preserve native currency values and conversion provenance. Show a clearly labelled indicative FCFA estimate below USD totals, never as the accounting source of truth.
 - Do not assign indirect model influence or mission revenue to an agent unless the existing attribution records are approved and evidence-backed. Do not invent attribution.
 - Expose legacy/unlinked events in separate totals.
 
@@ -79,8 +79,8 @@ This feature is based on `feat/ai-usage-mainline` (PR #9) and must not merge or 
 
 Proposed endpoints (exact shape to be finalized during implementation):
 
-- `GET /api/ai/executions?limit=50&cursor=...`: President-only, bounded list with optional `agentId`, `missionId`, `provider`, `model`, `status`, `from`, `to`.
-- `GET /api/ai/executions/:executionId`: President-only detail with trace, ordered events, reservation summary, provider attempt summaries and usage ledger reference.
+- `GET /api/ai/executions?limit=50&cursor=...`: President and designated accounting-agent read-only, bounded list with optional `agentId`, `missionId`, `provider`, `model`, `status`, `from`, `to`.
+- `GET /api/ai/executions/:executionId`: President and designated accounting-agent read-only detail with trace, ordered events, reservation summary, provider attempt summaries and usage ledger reference.
 - Responses MUST omit raw prompt/input, full provider response, API keys, service tokens, authorization headers and internal stack traces.
 - Errors use existing JSON error conventions; invalid filters return 400, missing traces 404, unauthorized actors 403.
 
@@ -129,10 +129,10 @@ No file will be changed outside this branch.
 | Partial provider outcome | Double billing or lost reservation | Preserve idempotency quarantine and existing evidence-backed reconciliation rules. |
 | Legacy text identifiers | Incorrect historical attribution | No speculative backfill; expose legacy/unlinked bucket. |
 | Sensitive prompt leakage | Confidentiality breach | Strict event allowlist and API response projection; no raw prompt/response persistence. |
-| Currency mixing | False margin/profit | Group by currency; FX only through a separately verified source and explicit conversion timestamp. |
+| Currency conversion errors | False USD totals or profit | Preserve native amounts; convert to primary USD only with verified rate/source/timestamp; show FCFA only as an indicative secondary estimate. |
 
 ## Open decisions before implementation
 
-- Confirm trace read access remains President-only, or identify exact operational roles.
-- Confirm no FX conversion is included in this feature; default is separate currency totals.
+- Access decision: President plus one designated accounting agent, read-only and least-privilege.
+- Currency decision: USD primary reporting currency; retain original transaction currencies; verified/timestamped FX conversion into USD only; indicative FCFA estimate displayed beneath USD totals and never used as authoritative accounting data.
 - Reconcile migration numbering and optional AI decision trace linkage with PR #13 before coding.
