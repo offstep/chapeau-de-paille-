@@ -163,15 +163,18 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const budget = validateGlobalAiBudget(await readJsonBody(request));
         const database = getDatabase(env);
-        const rows = await database.unsafe(`
-          INSERT INTO ai_usage_global_budget(singleton,enabled,monthly_limit_micro_usd)
-          VALUES(true,$1,$2)
-          ON CONFLICT(singleton) DO UPDATE SET enabled=EXCLUDED.enabled,
-            monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd, updated_at=now()
-          RETURNING enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,period_start
-        `, [budget.enabled,budget.monthlyLimitMicroUsd]);
-        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.global.updated','ai_budget','global',$2::jsonb)", [actor.actorId, JSON.stringify(budget)]);
-        return sendJson(response, 200, { global: rows[0] });
+        const global = await database.begin(async transaction => {
+          const rows = await transaction.unsafe(`
+            INSERT INTO ai_usage_global_budget(singleton,enabled,monthly_limit_micro_usd)
+            VALUES(true,$1,$2)
+            ON CONFLICT(singleton) DO UPDATE SET enabled=EXCLUDED.enabled,
+              monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd, updated_at=now()
+            RETURNING enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,period_start
+          `, [budget.enabled,budget.monthlyLimitMicroUsd]);
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.global.updated','ai_budget','global',$2::jsonb)", [actor.actorId, JSON.stringify(budget)]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { global });
       }
 
       const agentBudgetMatch = url.pathname.match(/^\/api\/ai\/budgets\/agents\/([0-9a-f-]{36})$/i);
@@ -180,22 +183,25 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
         const budget = validateAgentAiBudget(await readJsonBody(request), Object.keys(pricing));
         const database = getDatabase(env);
-        const globalBudget = await database.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true");
-        if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
-          throw Object.assign(new Error("Le plafond de l’agent ne peut pas dépasser le plafond global."), { statusCode: 400 });
-        }
-        const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [agentBudgetMatch[1]]);
-        if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
-        const rows = await database.unsafe(`
-          INSERT INTO ai_usage_agent_budgets(agent_id,enabled,monthly_limit_micro_usd,allowed_models)
-          VALUES($1,$2,$3,$4::text[])
-          ON CONFLICT(agent_id) DO UPDATE SET enabled=EXCLUDED.enabled,
-            monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd,
-            allowed_models=EXCLUDED.allowed_models, updated_at=now()
-          RETURNING agent_id,enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,allowed_models,period_start
-        `, [agentBudgetMatch[1],budget.enabled,budget.monthlyLimitMicroUsd,budget.allowedModels]);
-        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.agent.updated','agent_ai_budget',$2,$3::jsonb)", [actor.actorId, agentBudgetMatch[1], JSON.stringify(budget)]);
-        return sendJson(response, 200, { budget: rows[0] });
+        const savedBudget = await database.begin(async transaction => {
+          const globalBudget = await transaction.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true FOR UPDATE");
+          if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
+            throw Object.assign(new Error("Le plafond de l’agent ne peut pas dépasser le plafond global."), { statusCode: 400 });
+          }
+          const agent = await transaction.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [agentBudgetMatch[1]]);
+          if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+          const rows = await transaction.unsafe(`
+            INSERT INTO ai_usage_agent_budgets(agent_id,enabled,monthly_limit_micro_usd,allowed_models)
+            VALUES($1,$2,$3,$4::text[])
+            ON CONFLICT(agent_id) DO UPDATE SET enabled=EXCLUDED.enabled,
+              monthly_limit_micro_usd=EXCLUDED.monthly_limit_micro_usd,
+              allowed_models=EXCLUDED.allowed_models, updated_at=now()
+            RETURNING agent_id,enabled,monthly_limit_micro_usd,monthly_spent_micro_usd,monthly_reserved_micro_usd,allowed_models,period_start
+          `, [agentBudgetMatch[1],budget.enabled,budget.monthlyLimitMicroUsd,budget.allowedModels]);
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_budget.agent.updated','agent_ai_budget',$2,$3::jsonb)", [actor.actorId, agentBudgetMatch[1], JSON.stringify(budget)]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { budget: savedBudget });
       }
 
       // President-only inventory: metadata only, never hashes or raw secrets.
@@ -254,21 +260,24 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const identity = validateAiIdentity(await readJsonBody(request));
         const database = getDatabase(env);
-        const user = await database.unsafe('SELECT u.id FROM neon_auth."user" u JOIN app_user_roles r ON r.auth_user_id=u.id WHERE u.id=$1 AND r.role=$2 AND r.status=$3 LIMIT 1', [identity.authUserId,ROLE.AGENT,"active"]);
-        if (!user[0]) throw Object.assign(new Error("Un compte Neon Auth actif avec le rôle Agent est requis."), { statusCode: 400 });
-        const conflictingIdentity = await database.unsafe("SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND agent_id<>$2 LIMIT 1", [identity.authUserId,identity.agentId]);
-        if (conflictingIdentity[0]) throw Object.assign(new Error("Ce compte est déjà associé à un autre agent."), { statusCode: 409 });
-        const agent = await database.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [identity.agentId]);
-        if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
-        const rows = await database.unsafe(`
-          INSERT INTO agent_runtime_identities(auth_user_id,agent_id,status,assigned_by)
-          VALUES($1,$2,$3,$4)
-          ON CONFLICT(agent_id) DO UPDATE SET auth_user_id=EXCLUDED.auth_user_id,
-            status=EXCLUDED.status, assigned_by=EXCLUDED.assigned_by, updated_at=now()
-          RETURNING auth_user_id,agent_id,status,assigned_by,updated_at
-        `, [identity.authUserId,identity.agentId,identity.status,actor.actorId]);
-        await database.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_identity.updated','agent_runtime_identity',$2,$3::jsonb)", [actor.actorId, identity.authUserId, JSON.stringify({ agentId: identity.agentId, status: identity.status })]);
-        return sendJson(response, 200, { identity: rows[0] });
+        const savedIdentity = await database.begin(async transaction => {
+          const user = await transaction.unsafe('SELECT u.id FROM neon_auth."user" u JOIN app_user_roles r ON r.auth_user_id=u.id WHERE u.id=$1 AND r.role=$2 AND r.status=$3 LIMIT 1', [identity.authUserId,ROLE.AGENT,"active"]);
+          if (!user[0]) throw Object.assign(new Error("Un compte Neon Auth actif avec le rôle Agent est requis."), { statusCode: 400 });
+          const conflictingIdentity = await transaction.unsafe("SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND agent_id<>$2 LIMIT 1", [identity.authUserId,identity.agentId]);
+          if (conflictingIdentity[0]) throw Object.assign(new Error("Ce compte est déjà associé à un autre agent."), { statusCode: 409 });
+          const agent = await transaction.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [identity.agentId]);
+          if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+          const rows = await transaction.unsafe(`
+            INSERT INTO agent_runtime_identities(auth_user_id,agent_id,status,assigned_by)
+            VALUES($1,$2,$3,$4)
+            ON CONFLICT(agent_id) DO UPDATE SET auth_user_id=EXCLUDED.auth_user_id,
+              status=EXCLUDED.status, assigned_by=EXCLUDED.assigned_by, updated_at=now()
+            RETURNING auth_user_id,agent_id,status,assigned_by,updated_at
+          `, [identity.authUserId,identity.agentId,identity.status,actor.actorId]);
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_identity.updated','agent_runtime_identity',$2,$3::jsonb)", [actor.actorId, identity.authUserId, JSON.stringify({ agentId: identity.agentId, status: identity.status })]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { identity: savedIdentity });
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
