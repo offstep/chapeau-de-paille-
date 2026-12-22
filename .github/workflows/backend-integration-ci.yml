@@ -1,0 +1,32 @@
+name: Backend integration checks
+
+on:
+  push:
+    branches: [feat/dashboard-backend-speckit]
+    paths:
+      - "src/http/auth.mjs"
+      - "src/server.mjs"
+      - "test/**"
+      - "package.json"
+      - ".github/workflows/backend-integration-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Check syntax
+        run: npm run check
+      - name: Run backend tests
+        run: npm test
