@@ -1,6 +1,6 @@
 import './style.css';
 import './diagnostic.js';
-import { neonAuth, API_BASE } from './auth.js';
+import { supabase, API_BASE } from './auth.js';
 
 import * as THREE from 'three';
 
