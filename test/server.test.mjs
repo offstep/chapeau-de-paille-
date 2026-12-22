@@ -27,7 +27,7 @@ test("health endpoint is public and reports process availability", async () => {
 });
 
 test("protected endpoints reject missing and unknown bearer tokens", async () => {
-  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+  const env = { NODE_ENV: "test", AUTH_TOKENS_JSON: JSON.stringify([
     { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
   ]) };
   await withServer(env, async baseUrl => {
@@ -50,7 +50,7 @@ test("protected endpoints fail closed when server authentication is misconfigure
 });
 
 test("wallet access is denied to an agent before database access", async () => {
-  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+  const env = { NODE_ENV: "test", AUTH_TOKENS_JSON: JSON.stringify([
     { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
   ]) };
   await withServer(env, async baseUrl => {
@@ -62,7 +62,7 @@ test("wallet access is denied to an agent before database access", async () => {
 });
 
 test("technical admin cannot execute wallet operations reserved for the President", async () => {
-  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+  const env = { NODE_ENV: "test", AUTH_TOKENS_JSON: JSON.stringify([
     { token: adminToken, role: ROLE.ADMIN, actorId: "admin-test" }
   ]) };
   await withServer(env, async baseUrl => {
@@ -74,7 +74,7 @@ test("technical admin cannot execute wallet operations reserved for the Presiden
 });
 
 test("invalid wallet request payload returns 400 instead of an internal error", async () => {
-  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+  const env = { NODE_ENV: "test", AUTH_TOKENS_JSON: JSON.stringify([
     { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
   ]) };
   await withServer(env, async baseUrl => {

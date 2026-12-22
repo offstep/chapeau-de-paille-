@@ -1,6 +1,6 @@
 import './style.css';
 import './diagnostic.js';
-import { neonAuth, API_BASE } from './auth.js';
+import { supabase, API_BASE } from './auth.js';
 
 import * as THREE from 'three';
 
@@ -343,17 +343,20 @@ document.querySelectorAll('.dashboard-tab').forEach(b=>b.addEventListener('click
 document.querySelector('#dashboard-close').addEventListener('click',closeDashboard);
 
 
-/* Secure identity gate and presidential account administration. */
+/* Supabase identity gate and presidential account administration. */
 const authGate = document.querySelector('#auth-gate');
 const authForm = document.querySelector('#auth-form');
 const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
 const authName = document.querySelector('#auth-name');
+const authNameField = document.querySelector('#auth-name-field');
 const authNameLabel = document.querySelector('#auth-name-label');
 const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
 let authMode = 'signin';
+let resetMode = new URLSearchParams(location.search).get('reset') === '1'
+  || new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
 const accountButton = document.querySelector('#account-button');
 const accountOverlay = document.querySelector('#account-overlay');
 const accountList = document.querySelector('#account-list');
@@ -364,34 +367,34 @@ function showAuthMessage(message, error=false) {
   authMessage.textContent = message;
   authMessage.style.color = error ? '#e69b8c' : '#d9bd8d';
 }
+
 async function getSessionToken() {
-  // Neon Auth Managed Better Auth exposes the API JWT through token(),
-  // not through session.access_token.
-  const result = await neonAuth.token();
-  if (result?.error) {
-    throw new Error(result.error.message || 'Impossible de récupérer le jeton sécurisé.');
-  }
-  accessToken = result?.data?.token ?? null;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new Error(error.message || 'Impossible de récupérer la session.');
+  accessToken = data.session?.access_token ?? null;
   return accessToken;
 }
+
 async function apiRequest(path, options={}) {
-  if (!accessToken) throw new Error('Session expirée. Reconnectez-vous.');
+  const token = await getSessionToken();
+  if (!token) throw new Error('Session expirée. Reconnectez-vous.');
   const response = await fetch(API_BASE + path, {
     ...options,
-    headers: { 'content-type':'application/json', authorization:'Bearer '+accessToken, ...(options.headers||{}) }
+    headers: { 'content-type':'application/json', authorization:'Bearer '+token, ...(options.headers||{}) }
   });
   const payload = await response.json().catch(()=>({}));
   if (!response.ok) throw new Error(payload.error || 'Erreur API ('+response.status+').');
   return payload;
 }
+
 async function completeLogin() {
   const token = await getSessionToken();
-  if (!token) throw new Error('La session Neon Auth est introuvable.');
+  if (!token) throw new Error('La session Supabase est introuvable.');
   const result = await apiRequest('/api/me');
   currentIdentity = result.user;
   if (currentIdentity.status !== 'active' || !['admin', 'president'].includes(currentIdentity.role)) {
     if (currentIdentity.status === 'unassigned' || !currentIdentity.role) {
-      showAuthMessage('Compte créé et connecté. Activation du rôle admin en attente : ne créez pas un deuxième compte.');
+      showAuthMessage('Compte créé et vérifié. Votre fonction doit être attribuée séparément avant l’accès à la cité.');
       return false;
     }
     throw new Error('Ce compte ne possède pas un rôle autorisé pour accéder à la cité.');
@@ -406,6 +409,7 @@ async function completeLogin() {
 function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const registering = authMode === 'signup';
+  authNameField.hidden = !registering;
   authName.hidden = !registering;
   authNameLabel.hidden = !registering;
   authName.required = registering;
@@ -413,93 +417,119 @@ function setAuthMode(mode) {
   authPassword.autocomplete = registering ? 'new-password' : 'current-password';
   document.querySelector('#auth-title').innerHTML = registering ? 'Créer votre<br><em>compte.</em>' : 'Bienvenue,<br><em>à la cité.</em>';
   document.querySelector('#auth-description').textContent = registering
-    ? 'Créez votre identité. Les accès administrateur seront activés séparément après vérification.'
+    ? 'Créez votre identité. Les accès et fonctions seront attribués séparément après vérification.'
     : 'Connectez-vous pour accéder au siège général de Chapeau de paille.';
   authForm.querySelector('button[type="submit"]').innerHTML = registering ? 'CRÉER MON COMPTE <span>↗</span>' : 'SE CONNECTER <span>↗</span>';
   authModeToggle.textContent = registering ? 'J’ai déjà un compte' : 'Créer un compte';
-  authModeToggle.hidden = Boolean(resetToken);
-  forgotPasswordButton.hidden = registering || Boolean(resetToken);
+  authModeToggle.hidden = resetMode;
+  forgotPasswordButton.hidden = registering || resetMode;
   showAuthMessage('');
 }
+
+for (const [field, label] of [[authName, 'Nom complet'], [authEmail, 'Adresse e-mail'], [authPassword, 'Mot de passe']]) {
+  field.addEventListener('invalid', () => showAuthMessage(label+': vérifiez le champ avant de continuer.', true));
+}
+
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (resetToken) return;
   const submit = authForm.querySelector('button[type="submit"]');
   submit.disabled = true;
-  showAuthMessage(authMode === 'signup' ? 'Création sécurisée du compte…' : 'Vérification sécurisée en cours…');
   try {
+    if (resetMode) {
+      if (authPassword.value.length < 8 || authPassword.value.length > 128) throw new Error('Le mot de passe doit contenir entre 8 et 128 caractères.');
+      const { error } = await supabase.auth.updateUser({ password: authPassword.value });
+      if (error) throw new Error(error.message || 'Mise à jour du mot de passe impossible.');
+      await supabase.auth.signOut();
+      history.replaceState({}, '', location.pathname);
+      resetMode = false;
+      authEmail.hidden = false;
+      const emailLabel = authEmail.previousElementSibling;
+      if (emailLabel?.tagName === 'LABEL') emailLabel.hidden = false;
+      authPassword.value = '';
+      authPassword.placeholder = 'Saisissez votre mot de passe';
+      authPassword.autocomplete = 'current-password';
+      setAuthMode('signin');
+      showAuthMessage('Mot de passe mis à jour. Vous pouvez vous connecter.');
+      return;
+    }
+
+    showAuthMessage(authMode === 'signup' ? 'Création sécurisée du compte…' : 'Vérification sécurisée en cours…');
     if (authMode === 'signup') {
       const name = authName.value.trim();
       const email = authEmail.value.trim().toLowerCase();
       const password = authPassword.value;
       if (name.length < 2 || name.length > 120) throw new Error('Saisissez un nom de 2 à 120 caractères.');
       if (password.length < 8 || password.length > 128) throw new Error('Le mot de passe doit contenir entre 8 et 128 caractères.');
-      const signupResult = await neonAuth.signUp.email({ name, email, password });
-      if (signupResult?.error) throw new Error(signupResult.error.message || 'Création du compte impossible.');
-      const token = await getSessionToken();
-      if (!token) {
-        showAuthMessage('Compte créé. Connectez-vous avec vos identifiants pour terminer la vérification.');
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: name },
+          emailRedirectTo: location.origin + location.pathname
+        }
+      });
+      if (error) throw new Error(error.message || 'Création du compte impossible.');
+      if (!data.session) {
         setAuthMode('signin');
         authEmail.value = email;
         authPassword.value = '';
+        showAuthMessage('Compte créé. Ouvrez le lien envoyé par e-mail pour confirmer votre adresse, puis connectez-vous.');
         return;
       }
       await completeLogin();
     } else {
-      const signInResult = await neonAuth.signIn.email({ email:authEmail.value.trim(), password:authPassword.value, rememberMe:true });
-      if (signInResult?.error) throw new Error(signInResult.error.message || 'Adresse e-mail ou mot de passe incorrect.');
+      const { error } = await supabase.auth.signInWithPassword({
+        email: authEmail.value.trim().toLowerCase(),
+        password: authPassword.value
+      });
+      if (error) throw new Error(error.message || 'Adresse e-mail ou mot de passe incorrect.');
       await completeLogin();
     }
   } catch (error) {
-    showAuthMessage(error.message || (authMode === 'signup' ? 'Création impossible.' : 'Connexion impossible.'), true);
-  } finally { submit.disabled = false; }
+    showAuthMessage(error?.message || 'Une erreur est survenue.', true);
+  } finally {
+    submit.disabled = false;
+  }
 });
+
 authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'signin' : 'signup'));
+
 forgotPasswordButton.addEventListener('click', async () => {
   try {
-    if (!authEmail.value.trim()) {
+    const email = authEmail.value.trim().toLowerCase();
+    if (!email) {
       authEmail.focus();
       showAuthMessage('Saisissez votre adresse e-mail pour recevoir le lien.', true);
       return;
     }
-    const resetResult = await neonAuth.requestPasswordReset({ email:authEmail.value.trim(), redirectTo:location.origin+'/?reset=1' });
-    if (resetResult?.error) throw new Error(resetResult.error.message || 'Envoi du lien impossible.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: location.origin + location.pathname + '?reset=1'
+    });
+    if (error) throw new Error(error.message || 'Envoi du lien impossible.');
     showAuthMessage('Si cette adresse est enregistrée, un e-mail de réinitialisation vient d’être envoyé. Vérifiez aussi vos courriers indésirables.');
-  } catch (error) { showAuthMessage(error.message || 'Envoi impossible.', true); }
+  } catch (error) {
+    showAuthMessage(error?.message || 'Envoi impossible.', true);
+  }
 });
-let resetToken = new URLSearchParams(location.search).get('token');
-if (resetToken) {
+
+if (resetMode) {
   setAuthMode('signin');
   document.querySelector('#auth-title').innerHTML='Définir votre<br><em>mot de passe.</em>';
-  document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte.';
+  document.querySelector('#auth-description').textContent='Choisissez un nouveau mot de passe pour votre compte.';
   authModeToggle.hidden = true;
   const emailLabel = authEmail.previousElementSibling;
   if (emailLabel?.tagName === 'LABEL') emailLabel.hidden = true;
   authEmail.hidden = true;
   authPassword.autocomplete='new-password';
   authPassword.placeholder='Nouveau mot de passe (8 caractères minimum)';
-  document.querySelector('#forgot-password').hidden=true;
-  authForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    try {
-      await neonAuth.resetPassword({ newPassword:authPassword.value, token:resetToken });
-      history.replaceState({},'',location.pathname);
-      resetToken = null;
-      showAuthMessage('Mot de passe défini. Vous pouvez maintenant vous connecter.');
-      setAuthMode('signin');
-      authEmail.hidden = false;
-      if (emailLabel) emailLabel.hidden = false;
-      authPassword.autocomplete='current-password';
-      authPassword.placeholder='';
-      forgotPasswordButton.hidden=false;
-      authModeToggle.hidden=false;
-    } catch (error) { showAuthMessage(error.message || 'Réinitialisation impossible.', true); }
-  }, { once:true });
+  forgotPasswordButton.hidden=true;
 }
+
 const roleOptions = [
   ['etat_major','État-major'],['premier_ministre','Premier ministre'],['ministre','Ministre'],
   ['gouverneur','Gouverneur'],['maire','Maire'],['chef_quartier','Chef de quartier'],['agent','Agent']
 ];
+
 async function loadAccounts() {
   accountList.replaceChildren();
   const { users } = await apiRequest('/api/users');
@@ -520,24 +550,48 @@ async function loadAccounts() {
     save.addEventListener('click',async()=>{
       if(!select.value){document.querySelector('#account-message').textContent='Choisissez une fonction.';return;}
       save.disabled=true;
-      try { await apiRequest('/api/users/'+encodeURIComponent(user.id)+'/role',{method:'PUT',body:JSON.stringify({role:select.value})}); document.querySelector('#account-message').textContent='Fonction attribuée à '+user.email+'.'; await loadAccounts(); }
-      catch(error){document.querySelector('#account-message').textContent=error.message;}
-      finally{save.disabled=false;}
+      try {
+        await apiRequest('/api/users/'+encodeURIComponent(user.id)+'/role',{method:'PUT',body:JSON.stringify({role:select.value})});
+        document.querySelector('#account-message').textContent='Fonction attribuée à '+user.email+'.';
+        await loadAccounts();
+      } catch(error) {
+        document.querySelector('#account-message').textContent=error.message;
+      } finally { save.disabled=false; }
     });
     row.append(save); accountList.append(row);
   }
 }
+
 accountButton.addEventListener('click',async()=>{
   accountOverlay.classList.add('visible'); accountOverlay.setAttribute('aria-hidden','false');
   document.querySelector('#account-message').textContent='Chargement des comptes…';
   try { await loadAccounts(); document.querySelector('#account-message').textContent='Les changements sont enregistrés immédiatement.'; }
   catch(error){document.querySelector('#account-message').textContent=error.message;}
 });
-document.querySelector('#account-close').addEventListener('click',()=>{accountOverlay.classList.remove('visible');accountOverlay.setAttribute('aria-hidden','true');});
-document.querySelector('#sign-out').addEventListener('click',async()=>{
-  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
+
+document.querySelector('#account-close').addEventListener('click',()=>{
+  accountOverlay.classList.remove('visible'); accountOverlay.setAttribute('aria-hidden','true');
 });
+
+document.querySelector('#sign-out').addEventListener('click',async()=>{
+  try { await supabase.auth.signOut(); }
+  finally {
+    accessToken=null; currentIdentity=null;
+    accountOverlay.classList.remove('visible'); accountButton.hidden=true; authGate.hidden=false;
+    showAuthMessage('Vous êtes déconnecté.');
+  }
+});
+
 (async()=>{
-  try { await getSessionToken(); if(accessToken) await completeLogin(); }
-  catch(error) { showAuthMessage(error.message || 'Veuillez vous connecter.', true); }
+  try {
+    const token = await getSessionToken();
+    if (token) {
+      if (resetMode) showAuthMessage('Choisissez votre nouveau mot de passe.');
+      else await completeLogin();
+    } else if (resetMode) {
+      showAuthMessage('Ouvrez le lien de réinitialisation depuis le même navigateur pour continuer.', true);
+    }
+  } catch(error) {
+    showAuthMessage(error?.message || 'Veuillez vous connecter.', true);
+  }
 })();

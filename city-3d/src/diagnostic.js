@@ -1,4 +1,4 @@
-import { neonAuth, API_BASE } from './auth.js';
+import { supabase, API_BASE } from './auth.js';
 
 const rows = new Map();
 const recentRequests = [];
@@ -81,26 +81,26 @@ async function runTests() {
   record('webgl','Rendu 3D','À VÉRIFIER',document.querySelector('#scene canvas') ? 'Canvas 3D présent.' : 'Canvas 3D pas encore détecté (ou WebGL indisponible).');
   record('runtime','Erreurs JavaScript','OK',runtimeErrors.length ? runtimeErrors.length+' erreur(s) capturée(s).' : 'Aucune erreur capturée jusqu’ici.');
   try {
-    const auth = await neonAuth.token();
-    if (auth?.error) record('neon','Neon Auth / session','À VÉRIFIER',auth.error.message || 'Session absente ou non récupérable.');
-    else if (auth?.data?.token) record('neon','Neon Auth / session','OK','Session active ; jeton obtenu (valeur masquée).');
-    else record('neon','Neon Auth / session','À VÉRIFIER','Aucune session active. C’est normal avant la connexion.');
-  } catch (error) { record('neon','Neon Auth / session','ERREUR',error.message); }
+    const auth = await supabase.auth.getSession();
+    if (auth?.error) record('supabase','Supabase Auth / session','À VÉRIFIER',auth.error.message || 'Session absente ou non récupérable.');
+    else if (auth?.data?.session?.access_token) record('supabase','Supabase Auth / session','OK','Session active ; jeton obtenu (valeur masquée).');
+    else record('supabase','Supabase Auth / session','À VÉRIFIER','Aucune session active. C’est normal avant la connexion.');
+  } catch (error) { record('supabase','Supabase Auth / session','ERREUR',error.message); }
   try {
     const response = await fetch(API_BASE + '/health', { method:'GET', cache:'no-store' });
     record('api-health','API backend · /health',response.ok?'OK':'ERREUR','HTTP '+response.status+' · '+API_BASE.replace(/^https?:\/\//,''));
   } catch (error) { record('api-health','API backend · /health','ERREUR',error.message+' — vérifier réseau et CORS pour '+pathOf(API_BASE)); }
   try {
-    const auth = await neonAuth.token();
-    if (auth?.error) throw new Error(auth.error.message || 'Impossible de lire la session Neon Auth.');
-    const token = auth?.data?.token;
+    const auth = await supabase.auth.getSession();
+    if (auth?.error) throw new Error(auth.error.message || 'Impossible de lire la session Supabase Auth.');
+    const token = auth?.data?.session?.access_token;
     const headers = token ? { authorization: 'Bearer ' + token } : {};
     const response = await fetch(API_BASE + '/api/me', { method:'GET', headers, cache:'no-store' });
     if (token && response.ok) {
       const payload = await response.json().catch(() => ({}));
-      record('api-auth','Route protégée · /api/me','OK','Jeton Neon Auth accepté · HTTP '+response.status+' · rôle : '+(payload.user?.role || 'non attribué')+' · statut : '+(payload.user?.status || 'inconnu')+'.');
+      record('api-auth','Route protégée · /api/me','OK','Jeton Supabase Auth accepté · HTTP '+response.status+' · rôle : '+(payload.user?.role || 'non attribué')+' · statut : '+(payload.user?.status || 'inconnu')+'.');
     } else if (token && response.status === 401) {
-      record('api-auth','Route protégée · /api/me','ERREUR','Un jeton a été obtenu mais l’API le refuse (HTTP 401). Vérifier la configuration Neon Auth/JWKS du backend.');
+      record('api-auth','Route protégée · /api/me','ERREUR','Un jeton a été obtenu mais l’API le refuse (HTTP 401). Vérifier la configuration Supabase Auth/JWKS du backend.');
     } else if (!token && response.status === 401) {
       record('api-auth','Route protégée · /api/me','À VÉRIFIER','Aucune session active : HTTP 401 attendu avant connexion. Relancer après connexion.');
     } else if (response.status === 503) {
@@ -108,7 +108,7 @@ async function runTests() {
     } else {
       record('api-auth','Route protégée · /api/me',response.ok?'À VÉRIFIER':'ERREUR','HTTP '+response.status+(token?' avec jeton':' sans session')+'.');
     }
-  } catch (error) { record('api-auth','Route protégée · /api/me','ERREUR',error.message+' — vérifier CORS, réseau et configuration Neon Auth.'); }
+  } catch (error) { record('api-auth','Route protégée · /api/me','ERREUR',error.message+' — vérifier CORS, réseau et configuration Supabase Auth.'); }
   record('requests','Journal réseau','OK',recentRequests.length+' requête(s) suivie(s).');
   record('runtime','Erreurs JavaScript','OK',runtimeErrors.length ? runtimeErrors.length+' erreur(s) capturée(s) ; voir le tableau ci-dessous.' : 'Aucune erreur JavaScript capturée.');
 }
