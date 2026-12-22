@@ -442,7 +442,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.connection.credential_stored','integration_connection',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,connections[0].id,JSON.stringify({provider_id:providerId,auth_type:"api_key",status:"pending"})]);
           return connections[0];
         });
-        return sendJson(response, 201, { connection: result, message: "Clé chiffrée et enregistrée. Vérification fournisseur en attente d'un adaptateur compatible." });
+        return sendJson(response, 201, { connection: result, message: "Clé chiffrée et enregistrée. Lancez le test de connexion avant d’accorder cet outil à un agent." });
       }
 
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
