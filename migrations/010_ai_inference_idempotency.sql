@@ -2,7 +2,7 @@
 -- A key is scoped to an agent; payload reuse with different content is rejected.
 CREATE TABLE IF NOT EXISTS ai_inference_idempotency (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  agent_id uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  agent_id uuid NOT NULL REFERENCES agents(id),
   idempotency_key text NOT NULL CHECK (length(idempotency_key) BETWEEN 8 AND 128),
   request_hash text NOT NULL CHECK (request_hash ~ '^[0-9a-f]{64}$'),
   status text NOT NULL DEFAULT 'processing'
