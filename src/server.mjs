@@ -236,6 +236,9 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const reservationId = validateReconciliationId(reconciliationMatch[1]);
         const operation = reconciliationMatch[2].toLowerCase();
+        const body = await readJsonBody(request);
+        const settlementInput = operation === "settle" ? validateReconciliationSettlement(body) : null;
+        const releaseInput = operation === "release" ? validateReconciliationRelease(body) : null;
         const database = getDatabase(env);
         const result = await database.begin(async transaction => {
           const rows = await transaction.unsafe(`
@@ -247,7 +250,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           if (reservation.status !== "reserved") throw Object.assign(new Error("Cette réservation n'est plus ouverte ; aucune seconde résolution n'est autorisée."), { statusCode: 409 });
 
           if (operation === "settle") {
-            const settlement = validateReconciliationSettlement(await readJsonBody(request));
+            const settlement = settlementInput;
             await transaction.unsafe(
               "SELECT public.settle_ai_usage_reservation($1::uuid,$2::bigint,$3::bigint,$4::bigint,$5::bigint,$6::text)",
               [reservationId,settlement.inputTokens,settlement.outputTokens,settlement.inputCostMicroUsd,settlement.outputCostMicroUsd,settlement.providerRequestId]
@@ -265,7 +268,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
             return { reservation: resolution[0], resolution: "settled" };
           }
 
-          const release = validateReconciliationRelease(await readJsonBody(request));
+          const release = releaseInput;
           await transaction.unsafe("SELECT public.release_ai_usage_reservation($1::uuid)", [reservationId]);
           const resolution = await transaction.unsafe(`
             UPDATE ai_usage_reservations
