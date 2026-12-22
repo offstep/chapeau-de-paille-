@@ -92,11 +92,13 @@ test("invalid wallet request payload returns 400 instead of an internal error", 
 });
 
 
-test("agent cannot issue or revoke internal service credentials", async () => {
+test("agent cannot list, issue or revoke internal service credentials", async () => {
   const env = { AUTH_TOKENS_JSON: JSON.stringify([
     { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
   ]) };
   await withServer(env, async baseUrl => {
+    const list = await fetch(`${baseUrl}/api/ai/credentials`, { headers: { authorization: `Bearer ${agentToken}` } });
+    assert.equal(list.status, 403);
     const issue = await fetch(`${baseUrl}/api/ai/credentials`, {
       method: "POST",
       headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
