@@ -29,7 +29,7 @@
 
 ## Phase 6 — Verification and rollout
 - [x] T012 Run backend tests and build CI on PR head.
-- [ ] T020 Re-run full CI after production-hardening changes and inspect all job results.
+- [x] T020 Re-run full CI after reconciliation changes and inspect all job results (74 tests, syntax checks and dashboard build passed).
 - [x] T021 Apply migration 008 to isolated Neon branch `ai-usage-governor-validation`; verify four columns, two constraints and two indexes.
 - [x] T022 Exercise settlement and release SQL functions on isolated Neon with synthetic reservations; verify final states and restore all test counters/rows.
 - [x] T023 Add API integration tests for President listing, settlement, release, duplicate resolution and rollback when audit persistence fails.
