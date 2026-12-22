@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "three": "^0.170.0",
-    "@neon/neon-js": "latest"
+    "@supabase/supabase-js": "2.120.1"
   },
   "devDependencies": {
     "vite": "^6.0.5"
