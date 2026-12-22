@@ -6,7 +6,25 @@ const agentId = "11111111-1111-4111-8111-111111111111";
 const pricingByModel = { "gpt-test": { inputRateMicroUsdPerMillion: 1_000_000, outputRateMicroUsdPerMillion: 2_000_000 } };
 function fakeDb({ reserveFails = false, settleFails = false } = {}) {
   const calls = [];
-  return { calls, async unsafe(query, params) {
+  let request = null;
+  const run = async (query, params = []) => {
+    if (query.includes("INSERT INTO ai_inference_idempotency")) {
+      if (request) return [];
+      request = { id: "33333333-3333-4333-8333-333333333333", agentId: params[0], key: params[1], hash: params[2], status: "processing" };
+      return [{ id: request.id, status: request.status }];
+    }
+    if (query.includes("SELECT id,request_hash,status,reservation_id,response_json,provider_request_id")) {
+      return request ? [{ id: request.id, request_hash: request.hash, status: request.status, reservation_id: request.reservationId, response_json: request.response, provider_request_id: request.providerRequestId }] : [];
+    }
+    if (query.includes("UPDATE ai_inference_idempotency")) {
+      if (query.includes("status='completed'")) {
+        request.status = "completed"; request.response = JSON.parse(params[1]); request.providerRequestId = params[2];
+        return [{ id: request.id }];
+      }
+      if (query.includes("SET reservation_id")) request.reservationId = params[1];
+      if (query.includes("SET status=$2")) request.status = params[1];
+      return [];
+    }
     calls.push({ query, params });
     if (query.includes("reserve_ai_usage")) {
       if (reserveFails) throw new Error("Global AI usage budget exceeded");
@@ -14,9 +32,14 @@ function fakeDb({ reserveFails = false, settleFails = false } = {}) {
     }
     if (query.includes("settle_ai_usage_reservation") && settleFails) throw new Error("db unavailable");
     return [];
-  } };
+  };
+  return {
+    calls,
+    async unsafe(query, params) { return run(query,params); },
+    async begin(callback) { return callback({ unsafe: run }); }
+  };
 }
-const base = { agentId, model: "gpt-test", input: "hello", maxOutputTokens: 100, env: { OPENAI_API_KEY: "server-secret" }, pricingByModel };
+const base = { agentId, model: "gpt-test", input: "hello", maxOutputTokens: 100, idempotencyKey: "test-request-0001", env: { OPENAI_API_KEY: "server-secret" }, pricingByModel };
 
 test("reserves quota, calls OpenAI once and settles actual usage", async () => {
   const db = fakeDb();
@@ -131,4 +154,42 @@ test("keeps reservation for provider HTTP 408 because the request outcome is amb
     error => error.statusCode === 503 && Boolean(error.reservationId)
   );
   assert.equal(db.calls.length, 1);
+});
+
+
+test("replays a completed idempotent request without a second provider call", async () => {
+  const db = fakeDb();
+  let providerCalls = 0;
+  const fetchImpl = async () => {
+    providerCalls++;
+    return { ok: true, json: async () => ({ id: "resp_replay", model: "gpt-test", output_text: "cached", usage: { input_tokens: 3, output_tokens: 2 } }) };
+  };
+  const first = await runOpenAiForAgent({ ...base, database: db, fetchImpl });
+  const second = await runOpenAiForAgent({ ...base, database: db, fetchImpl });
+  assert.deepEqual(second, first);
+  assert.equal(providerCalls, 1);
+});
+
+test("rejects reuse of an idempotency key with a different payload", async () => {
+  const db = fakeDb();
+  let providerCalls = 0;
+  const fetchImpl = async () => {
+    providerCalls++;
+    return { ok: true, json: async () => ({ id: "resp_hash", model: "gpt-test", output_text: "ok", usage: { input_tokens: 1, output_tokens: 1 } }) };
+  };
+  await runOpenAiForAgent({ ...base, database: db, fetchImpl });
+  await assert.rejects(
+    runOpenAiForAgent({ ...base, input: "different payload", database: db, fetchImpl }),
+    error => error.statusCode === 409 && /contenu différent/.test(error.message)
+  );
+  assert.equal(providerCalls, 1);
+});
+
+test("requires a valid idempotency key before reserving quota", async () => {
+  const db = fakeDb();
+  await assert.rejects(
+    runOpenAiForAgent({ ...base, idempotencyKey: "short", database: db }),
+    error => error.statusCode === 400
+  );
+  assert.equal(db.calls.length, 0);
 });
