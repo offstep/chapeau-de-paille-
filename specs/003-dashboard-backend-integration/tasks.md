@@ -7,19 +7,19 @@
 ## Phase 0 — Reconnaissance and baseline
 
 - [ ] T001 Inspect the dashboard archive `chapeau-command-center.zip`; record its framework, package manager, scripts, routing, auth/session implementation, and exact source paths. Verify archive integrity with `unzip -t chapeau-command-center.zip`.
-- [ ] T002 Inspect backend CORS, route registration, auth middleware and existing test conventions in `src/server.mjs`, `src/http/auth.mjs`, and `test/server.test.mjs`.
+- [x] T002 Inspect backend CORS, route registration, auth middleware and existing test conventions in `src/server.mjs`, `src/http/auth.mjs`, and `test/server.test.mjs`. Evidence: source files reviewed; backend uses Neon JWKS issuer verification and DB role assignment.
 - [ ] T003 Run baseline backend checks using the repository's declared scripts (inspect `package.json` first); record pre-existing failures without fixing unrelated issues.
 - [ ] T004 Verify Neon Auth public client configuration needed by the inspected dashboard, without exposing or printing secrets. Confirm backend Neon JWKS/issuer configuration remains unchanged.
 
 ## Phase 1 — Test-first security and API contract
 
-- [ ] T005 Add regression tests in `test/server.test.mjs` for exact dashboard-origin CORS preflight, preservation of existing allowed origins, and rejection of an unlisted origin. Depends on T002.
+- [x] T005 Add regression tests in `test/server.test.mjs` for exact dashboard-origin CORS preflight, preservation of existing allowed origins, and rejection of an unlisted origin. Depends on T002. Evidence: commit `de3f3857ea9484e4971222aa3b760b53a1734c0b`; execution still pending.
 - [ ] T006 Add or extend tests in `test/auth.test.mjs` proving the backend continues to accept only Neon-issued JWTs under its configured issuer/JWKS verification and does not trust client-supplied role claims. Depends on T002.
 - [ ] T007 Add dashboard API-client tests in the archive's existing test structure for bearer token attachment, missing session, 401, 403, 5xx, network failure and timeout. Depends on T001.
 
 ## Phase 2 — Backend CORS integration (P1)
 
-- [ ] T008 Add exactly `https://chapeau-de-paille-dashboard.vercel.app` to the backend's existing CORS allowlist in `src/server.mjs`; preserve every existing origin and avoid wildcard origins. Depends on T005.
+- [x] T008 Add exactly `https://chapeau-de-paille-dashboard.vercel.app` to the backend's existing CORS allowlist in `src/server.mjs`; preserve every existing origin and avoid wildcard origins. Depends on T005. Evidence: commit `36ecbdcc4adf61b48aeb2e461edc4d22ce455f22`; existing City and GitHub Pages origins retained.
 - [ ] T009 Run backend tests and static checks; verify existing City 3D origins still pass the CORS tests. Depends on T008.
 
 ## Phase 3 — Dashboard Neon Auth and live data (P1)
@@ -43,6 +43,12 @@
 - [ ] T020 Configure dashboard Vercel public environment variables after confirming framework-specific names; keep existing access protection unchanged unless separately approved. Depends on T017.
 - [ ] T021 Deploy backend then dashboard to their respective Vercel projects and verify production smoke tests. Requires explicit user approval before execution. Depends on T019, T020.
 - [ ] T022 Verify dashboard sign-in with an assigned Neon Auth user and confirm inactive/unassigned users cannot access protected data. Depends on T021.
+
+## Current execution notes
+
+- Backend source reconnaissance (T002) is complete. Neon Auth verification and server-side role lookup were confirmed in `src/http/auth.mjs`.
+- The dashboard ZIP is present in the repository, but binary archive inspection is currently blocked in this environment; do not guess its framework or source paths.
+- Backend test execution and dashboard archive inspection remain pending; code changes must not be described as tested until commands run successfully.
 
 ## Explicitly out of scope
 
