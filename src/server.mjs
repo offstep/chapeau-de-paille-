@@ -188,8 +188,9 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { skills });
       }
 
-      const skillMatch = url.pathname.match(/^\\/api\\/skills\\/([0-9a-f-]{36})$/i);
-      if (request.method === "PUT" && skillMatch) {
+      const skillPath = url.pathname.split("/");
+      const skillId = skillPath.length === 4 && skillPath[1] === "api" && skillPath[2] === "skills" && /^[0-9a-f-]{36}$/i.test(skillPath[3]) ? skillPath[3] : null;
+      if (request.method === "PUT" && skillId) {
         requirePermission(actor, ACTION.MANAGE_CATALOG);
         const body = await readJsonBody(request);
         const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -201,7 +202,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {};
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
         const saved = await sql.begin(async tx => {
-          const rows = await tx.unsafe("INSERT INTO skills (id,name,description,category,proficiency_level,status,metadata) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, category=EXCLUDED.category, proficiency_level=EXCLUDED.proficiency_level, status=EXCLUDED.status, metadata=EXCLUDED.metadata, updated_at=now() RETURNING *", [skillMatch[1],name,description,category,proficiency,status,JSON.stringify(metadata)]);
+          const rows = await tx.unsafe("INSERT INTO skills (id,name,description,category,proficiency_level,status,metadata) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, category=EXCLUDED.category, proficiency_level=EXCLUDED.proficiency_level, status=EXCLUDED.status, metadata=EXCLUDED.metadata, updated_at=now() RETURNING *", [skillId,name,description,category,proficiency,status,JSON.stringify(metadata)]);
           await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'skill.saved','skill',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,rows[0].id,JSON.stringify({name,status,category})]);
           return rows[0];
         });
