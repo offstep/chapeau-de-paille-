@@ -55,6 +55,7 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
 
   return {
     mode: "http",
+    skillUsage: { overview: () => get("/api/skill-usage/overview", "skillUsage") },
     system: {
       status: async () => {
         await call("GET", "/health");
@@ -122,5 +123,5 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
         };
       }
     }
-  };
+  } as Api & { skillUsage: { overview: () => Promise<unknown> } };
 }
