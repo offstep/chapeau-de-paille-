@@ -1,7 +1,7 @@
 /**
- * Deterministic OpenAI usage governor.
+ * Deterministic multi-provider AI usage governor.
  * Quota checks are ordinary code/database work and do not consume model tokens.
- * Prices are supplied by server configuration in micro-USD per million tokens.
+ * Prices are supplied by the server-side model catalog in micro-USD per million tokens.
  */
 function validInt(value) { return Number.isSafeInteger(value) && value >= 0; }
 function deny(reason) { return Object.freeze({ allowed: false, status: "denied", reason }); }

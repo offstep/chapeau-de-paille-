@@ -27,14 +27,14 @@ jobs:
         run: |
           set -o pipefail
           npm install --prefix city-3d 2>&1 | tee city-install.log
-      - name: Build city dashboard
-        run: |
-          set -o pipefail
-          npm run build --prefix city-3d 2>&1 | tee city-build.log
       - name: Check syntax
         run: |
           set -o pipefail
           npm run check 2>&1 | tee check.log
+      - name: Build city dashboard
+        run: |
+          set -o pipefail
+          npm run build --prefix city-3d 2>&1 | tee city-build.log
       - name: Run tests
         run: |
           set -o pipefail

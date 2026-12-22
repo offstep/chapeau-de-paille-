@@ -1,5 +1,6 @@
 const TYPES = new Set(["deposit", "expense", "payment", "refund"]);
 const CURRENCIES = new Set(["EUR", "USD", "XOF"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function validateWalletRequest(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Une demande valide est requise.");
@@ -16,9 +17,13 @@ export function validateWalletRequest(input) {
   if (input.beneficiary !== undefined && (typeof input.beneficiary !== "string" || input.beneficiary.length > 200)) {
     throw new Error("Bénéficiaire invalide.");
   }
+  if (input.missionId !== undefined && input.missionId !== null && input.missionId !== "" && (typeof input.missionId !== "string" || !UUID.test(input.missionId))) {
+    throw new Error("Identifiant de mission invalide.");
+  }
   return Object.freeze({
     requestType: input.requestType, amount, currency, reason: input.reason.trim(),
-    beneficiary: input.beneficiary?.trim() || null, paymentMethodId: input.paymentMethodId || null
+    beneficiary: input.beneficiary?.trim() || null, paymentMethodId: input.paymentMethodId || null,
+    missionId: input.missionId || null
   });
 }
 

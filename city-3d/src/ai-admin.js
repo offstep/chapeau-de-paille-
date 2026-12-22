@@ -1,3 +1,4 @@
+import { renderAiModelLab } from "./ai-lab.js";
 const USD_MICRO = 1_000_000;
 
 function el(tag, className, text) {
@@ -80,7 +81,7 @@ export async function renderAiAdminDashboard({ apiRequest, identity, container, 
   );
 
   const globalPanel=el("section","ai-admin-panel");
-  globalPanel.append(el("div","eyebrow","01 · BUDGET CENTRAL"),el("h3","","Plafond mensuel OpenAI"),el("p","","Le plafond global constitue la limite absolue de consommation, tous agents confondus."));
+  globalPanel.append(el("div","eyebrow","01 · BUDGET CENTRAL"),el("h3","","Plafond mensuel global IA"),el("p","","Le plafond global constitue la limite absolue de consommation, tous agents confondus."));
   const globalForm=el("form","ai-admin-form");
   const globalToggle=toggle("Autoriser les appels IA",global.enabled);
   const globalLimit=document.createElement("input"); globalLimit.type="number"; globalLimit.min="0.01"; globalLimit.step="0.01"; globalLimit.required=true; globalLimit.value=usdInput(global.monthly_limit_micro_usd);
@@ -106,7 +107,7 @@ export async function renderAiAdminDashboard({ apiRequest, identity, container, 
     for(const model of models) chips.append(el("span","ai-model-chip",model));
     modelsPanel.append(chips);
   } else {
-    modelsPanel.append(el("p","ai-admin-warning","Aucun modèle tarifé n’est exposé. Configure OPENAI_MODEL_PRICING_JSON côté serveur avant d’activer un budget d’agent."));
+    modelsPanel.append(el("p","ai-admin-warning","Aucun modèle activé. Configurez les fournisseurs, tarifs et plafonds dans le laboratoire IA ci-dessous."));
   }
   container.append(modelsPanel);
 
@@ -117,6 +118,9 @@ export async function renderAiAdminDashboard({ apiRequest, identity, container, 
 
   if(!agents.length) {
     container.append(el("div","ai-admin-alert","Aucun agent actif n’est encore enregistré dans la base de données."));
+    const labMount=el("div","ai-lab-mount");
+    container.append(labMount);
+    await renderAiModelLab({apiRequest,identity,container:labMount,kpis});
     return;
   }
   for(const agent of agents) {
@@ -179,4 +183,7 @@ export async function renderAiAdminDashboard({ apiRequest, identity, container, 
     card.append(identityForm);
     container.append(card);
   }
+  const labMount=el("div","ai-lab-mount");
+  container.append(labMount);
+  await renderAiModelLab({apiRequest,identity,container:labMount,kpis});
 }
