@@ -231,7 +231,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { reservations, filters: { olderThanMinutes, limit }, automaticResolution: false });
       }
 
-      const reconciliationMatch = url.pathname.match(/^\\/api\\/ai\\/reconciliation\\/([0-9a-f-]{36})\\/(settle|release)$/i);
+      const reconciliationMatch = url.pathname.match(/^\/api\/ai\/reconciliation\/([0-9a-f-]{36})\/(settle|release)$/i);
       if (request.method === "POST" && reconciliationMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const reservationId = validateReconciliationId(reconciliationMatch[1]);
