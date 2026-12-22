@@ -48,9 +48,9 @@ test("identités de service : intégration PostgreSQL (validité, expiration, r�
     await insertCredential(activeAgentId, tokens.revoked, { revokedAt: new Date() });
     await insertCredential(inactiveAgentId, tokens.inactive);
 
-    const validActor = await authenticateBearer(`Bearer ${tokens.valid}`, {});
+    const validActor = await authenticateBearer(`Bearer ${tokens.valid}`, process.env);
     assert.deepEqual(validActor, {
-      role: "Agent",
+      role: "agent",
       actorId: activeAgentId,
       status: "active",
       identityType: "service"
@@ -61,10 +61,10 @@ test("identités de service : intégration PostgreSQL (validité, expiration, r�
     );
     assert.ok(lastUsed[0]?.last_used_at, "last_used_at doit être actualisé pour un token valide");
 
-    assert.equal(await authenticateBearer(`Bearer ${tokens.expired}`, {}), null, "un token expiré doit être refusé");
-    assert.equal(await authenticateBearer(`Bearer ${tokens.revoked}`, {}), null, "un token révoqué doit être refusé");
-    assert.equal(await authenticateBearer(`Bearer cpa_${randomBytes(32).toString("base64url")}`, {}), null, "un token inconnu doit être refusé");
-    assert.equal(await authenticateBearer(`Bearer ${tokens.inactive}`, {}), null, "un token lié à un agent inactif doit être refusé");
+    assert.equal(await authenticateBearer(`Bearer ${tokens.expired}`, process.env), null, "un token expiré doit être refusé");
+    assert.equal(await authenticateBearer(`Bearer ${tokens.revoked}`, process.env), null, "un token révoqué doit être refusé");
+    assert.equal(await authenticateBearer(`Bearer cpa_${randomBytes(32).toString("base64url")}`, process.env), null, "un token inconnu doit être refusé");
+    assert.equal(await authenticateBearer(`Bearer ${tokens.inactive}`, process.env), null, "un token lié à un agent inactif doit être refusé");
   } finally {
     await sql.unsafe("DELETE FROM agent_service_credentials WHERE agent_id = ANY($1::uuid[])", [[activeAgentId, inactiveAgentId]]);
     await sql.unsafe("DELETE FROM agents WHERE id = ANY($1::uuid[])", [[activeAgentId, inactiveAgentId]]);
