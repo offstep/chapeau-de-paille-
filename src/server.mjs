@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createHash, randomBytes } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import {
@@ -146,7 +147,8 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           SELECT a.id, a.name, a.role, a.status,
             b.enabled AS budget_enabled, b.monthly_limit_micro_usd,
             b.monthly_spent_micro_usd, b.monthly_reserved_micro_usd,
-            b.allowed_models, i.auth_user_id, i.status AS identity_status
+            b.allowed_models, i.auth_user_id, i.status AS identity_status,
+            EXISTS(SELECT 1 FROM agent_service_credentials sc WHERE sc.agent_id=a.id AND sc.revoked_at IS NULL AND sc.expires_at>now()) AS service_credential_active
           FROM agents a
           LEFT JOIN ai_usage_agent_budgets b ON b.agent_id=a.id
           LEFT JOIN agent_runtime_identities i ON i.agent_id=a.id
@@ -196,6 +198,58 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { budget: rows[0] });
       }
 
+      // President-only inventory: metadata only, never hashes or raw secrets.
+      if (request.method === "GET" && url.pathname === "/api/ai/credentials") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const database = getDatabase(env);
+        const credentials = await database.unsafe(`
+          SELECT c.id,c.agent_id,a.name AS agent_name,c.label,c.token_prefix,c.created_at,c.expires_at,c.last_used_at,c.revoked_at,
+            CASE WHEN c.revoked_at IS NOT NULL THEN 'revoked' WHEN c.expires_at<=now() THEN 'expired' ELSE 'active' END AS status
+          FROM agent_service_credentials c JOIN agents a ON a.id=c.agent_id
+          ORDER BY c.created_at DESC LIMIT 500
+        `);
+        return sendJson(response, 200, { credentials });
+      }
+
+      // Issue a one-time machine credential for an internal agent identity.
+      if (request.method === "POST" && url.pathname === "/api/ai/credentials") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (typeof body.agentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.agentId)) throw Object.assign(new Error("Identifiant d'agent invalide."), { statusCode: 400 });
+        const label = typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0,100) : "runtime";
+        const expiresInDays = body.expiresInDays ?? 90;
+        if (!Number.isSafeInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 365) throw Object.assign(new Error("La durée doit être comprise entre 1 et 365 jours."), { statusCode: 400 });
+        const database = getDatabase(env);
+        const token = "cpa_" + randomBytes(32).toString("base64url");
+        const tokenHash = createHash("sha256").update(token).digest("hex");
+        const credential = await database.begin(async transaction => {
+          const agent = await transaction.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [body.agentId]);
+          if (!agent[0]) throw Object.assign(new Error("Agent actif introuvable."), { statusCode: 404 });
+          const rows = await transaction.unsafe(`
+            INSERT INTO agent_service_credentials(agent_id,token_hash,token_prefix,label,created_by,expires_at)
+            VALUES($1,$2,$3,$4,$5,now()+($6::int * interval '1 day'))
+            RETURNING id,agent_id,label,created_at,expires_at,token_prefix
+          `, [body.agentId,tokenHash,token.slice(0,12),label,actor.actorId,expiresInDays]);
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_service_credential.issued','agent_service_credential',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({agentId:body.agentId,label,expiresInDays})]);
+          return rows[0];
+        });
+        return sendJson(response, 201, { credential, token, warning: "Ce secret ne sera plus affiché. Stockez-le uniquement dans le gestionnaire de secrets du runtime de l'agent." });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai/credentials/revoke") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (typeof body.credentialId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.credentialId)) throw Object.assign(new Error("Identifiant de credential invalide."), { statusCode: 400 });
+        const database = getDatabase(env);
+        const credential = await database.begin(async transaction => {
+          const rows = await transaction.unsafe("UPDATE agent_service_credentials SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id,agent_id,revoked_at", [body.credentialId]);
+          if (!rows[0]) throw Object.assign(new Error("Credential introuvable ou déjà révoqué."), { statusCode: 404 });
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'ai_service_credential.revoked','agent_service_credential',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({agentId:rows[0].agent_id})]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { credential });
+      }
+
       if (request.method === "PUT" && url.pathname === "/api/ai/identities") {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const identity = validateAiIdentity(await readJsonBody(request));
@@ -231,15 +285,19 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const maxOutputTokens = body.maxOutputTokens ?? 2048;
         const missionId = body.missionId ?? null;
         const database = getDatabase(env);
-        const identities = await database.unsafe(
-          "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
-          [actor.actorId]
-        );
-        if (!identities[0]?.agent_id) {
-          throw Object.assign(new Error("Aucun agent actif n'est associé à ce compte."), { statusCode: 403 });
+        let agentId = actor.identityType === "service" ? actor.actorId : null;
+        if (!agentId) {
+          const identities = await database.unsafe(
+            "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
+            [actor.actorId]
+          );
+          agentId = identities[0]?.agent_id ?? null;
+        }
+        if (!agentId) {
+          throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
         }
         const result = await runOpenAiForAgent({
-          agentId: identities[0].agent_id,
+          agentId,
           missionId,
           model: body.model.trim(),
           input: body.input,
