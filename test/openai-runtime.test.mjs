@@ -193,3 +193,19 @@ test("requires a valid idempotency key before reserving quota", async () => {
   );
   assert.equal(db.calls.length, 0);
 });
+
+
+test("blocks replay after an ambiguous provider outcome instead of redispatching", async () => {
+  const db = fakeDb();
+  let providerCalls = 0;
+  const fetchImpl = async () => { providerCalls++; throw new Error("socket closed"); };
+  await assert.rejects(
+    runOpenAiForAgent({ ...base, database: db, fetchImpl }),
+    error => error.statusCode === 503 && Boolean(error.reservationId)
+  );
+  await assert.rejects(
+    runOpenAiForAgent({ ...base, database: db, fetchImpl }),
+    error => error.statusCode === 409 && /incertain/.test(error.message)
+  );
+  assert.equal(providerCalls, 1);
+});
