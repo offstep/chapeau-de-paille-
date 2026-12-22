@@ -451,6 +451,39 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
       }
 
+      const executeToolPath = url.pathname.match(/^\/api\/agents\/([0-9a-f-]{36})\/tools\/([0-9a-f-]{36})\/execute$/i);
+      if (request.method === "POST" && executeToolPath) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const agentId = executeToolPath[1];
+        const toolId = executeToolPath[2];
+        const body = await readJsonBody(request);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.unsafe(
+          "SELECT a.id AS agent_id,a.status AS agent_status,t.id AS tool_id,t.provider_id,t.tool_key,t.enabled,ip.allowed AS provider_allowed,ip.scopes AS provider_scopes,g.granted,c.id AS connection_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM agents a JOIN integration_permissions ip ON ip.agent_id=a.id AND ip.allowed=true JOIN integration_tools t ON t.id=$2 AND t.provider_id=ip.provider_id JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE a.id=$1 AND a.status='active' AND t.enabled=true ORDER BY c.updated_at DESC LIMIT 1",
+          [agentId,toolId]
+        );
+        if (!rows[0]) throw Object.assign(new Error("Agent inactif, outil désactivé ou autorisation/connexion manquante."), { statusCode: 403 });
+        const row = rows[0];
+        if (Array.isArray(row.provider_scopes) && row.provider_scopes.length && !row.provider_scopes.includes(row.tool_key) && !row.provider_scopes.includes("*")) {
+          throw Object.assign(new Error("La portée accordée à cet agent ne couvre pas cet outil."), { statusCode: 403 });
+        }
+        if (!row.secret_ref || !row.ciphertext) throw Object.assign(new Error("Aucun secret actif n'est associé à la connexion."), { statusCode: 409 });
+        const { validateIntegrationToolInput } = await import("./integrations/tool-runtime.mjs");
+        const input = validateIntegrationToolInput(row.provider_id,row.tool_key,body.input);
+        const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
+        const adapter = getIntegrationAdapter(row.provider_id);
+        if (typeof adapter?.execute !== "function") throw Object.assign(new Error("Aucun exécuteur n'est enregistré pour ce fournisseur."), { statusCode: 501 });
+        const { decryptSecret } = await import("./integrations/secret-vault.mjs");
+        const secret = decryptSecret(row,env);
+        const outcome = await adapter.execute({ toolKey:row.tool_key,input,secret,connection:{id:row.connection_id,providerId:row.provider_id},agent:{id:row.agent_id} });
+        await sql.unsafe(
+          "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.executed','integration_tool',$3,$4::jsonb,$5::jsonb)",
+          [actor.role === "president" ? "president" : "agent",actor.actorId,row.tool_id,JSON.stringify({agent_id:row.agent_id,provider_id:row.provider_id,tool_key:row.tool_key,ok:outcome.ok===true}),JSON.stringify({connection_id:row.connection_id})]
+        );
+        if (!outcome || outcome.ok !== true) return sendJson(response, 502, { error: typeof outcome?.message === "string" ? outcome.message : "Échec de l'appel fournisseur." });
+        return sendJson(response, 200, { provider:row.provider_id,tool:row.tool_key,agent_id:row.agent_id,result:outcome.output ?? null,usage:outcome.usage ?? null });
+      }
+
       if (request.method === "GET" && url.pathname === "/api/finance/overview") {
         requirePermission(actor, ACTION.VIEW_WALLET);
         const overview = await getFinanceOverview();
