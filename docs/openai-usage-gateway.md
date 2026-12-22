@@ -97,3 +97,14 @@ President-only endpoints expose a read-only inventory and an explicit recovery a
 - A stale claim with an attached reservation is marked `ambiguous`; its reservation remains untouched and must go through evidence-backed usage reconciliation.
 - Concurrent recovery workers skip rows already locked by another worker. Audit failure rolls back all state changes in the batch.
 - Recovery never calls the provider, never releases budget and never re-enables a key for dispatch. Clients must use a new key only for a genuinely new operation after the previous one has been investigated.
+
+
+### Isolated PostgreSQL validation (2026-12-22)
+
+Migration 010 was applied and schema-verified on the isolated Neon child branch `ai-idempotency-concurrency-validation` (parent: `ai-usage-governor-validation`). Real concurrent sessions verified:
+- Two simultaneous inserts for the same agent/key produced exactly one inserted claim; the competing transaction observed the existing row.
+- When the first claimant transaction failed and rolled back after holding the unique-key conflict, the waiting second transaction inserted successfully.
+- Two concurrent stale-recovery workers using `FOR UPDATE SKIP LOCKED` claimed different rows and both completed without overlap.
+- All four synthetic idempotency rows were deleted and a follow-up query confirmed zero remaining test rows.
+
+These tests ran only on the isolated Neon child branch. They do not establish production migration or provider readiness.
