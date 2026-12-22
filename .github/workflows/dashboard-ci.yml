@@ -9,7 +9,7 @@ on:
       - "deploy-dashboard.sh"
       - ".github/workflows/dashboard-ci.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/dashboard-backend-speckit]
     paths:
       - "chapeau-command-center.zip"
       - "dashboard-integration/**"
