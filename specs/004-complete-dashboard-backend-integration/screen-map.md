@@ -14,10 +14,10 @@ This matrix combines the navigation in the current Layout override, the source-f
 | Organisation — `pages/Organisation.tsx` | `GET /api/organisation/roles` | Implemented (Neon roles + units) |
 | Agents — `pages/Agents.tsx` | `GET /api/agents`, `PUT /api/agents/:id` | GET implemented; PUT pending governed mutation contract |
 | Missions — `pages/Missions.tsx` | `GET /api/missions`, `PUT /api/missions/:id` | GET implemented; PUT pending governed state-transition contract |
-| Skills — `pages/Skills.tsx` | `GET /api/skills`, `PUT /api/skills/:id` | Missing; no public skills table |
-| Integrations — `pages/integrations/index.tsx` | catalog, connections, tools, permissions, grants, OAuth, API key, MCP, custom connection, tests, refresh, configure, revoke, disconnect | Missing; no public integration tables |
+| Skills — `pages/Skills.tsx` | `GET /api/skills`, `PUT /api/skills/:id` | Routes implemented; migration `006_dashboard_modules.sql` adds persistence; PUT restricted to President/Admin |
+| Integrations — `pages/integrations/index.tsx` | catalog, connections, tools, permissions, grants, OAuth, API key, MCP, custom connection, tests, refresh, configure, revoke, disconnect | Read routes implemented for catalog/connections/tools/permissions/grants; migration adds registry tables. External OAuth/API-key/MCP lifecycle remains unimplemented until provider credentials and secret vault are configured |
 | Activity — `pages/Activity.tsx` | `GET /api/events` | Implemented (latest 200 audit events) |
-| Companies — `pages/Companies.tsx` | `GET /api/companies` | Missing; no public companies table |
+| Companies — `pages/Companies.tsx` | `GET /api/companies` | Route implemented; migration `006_dashboard_modules.sql` adds persistence |
 | Reports — `pages/Reports.tsx` | `GET /api/finance/overview` through `reports.finance`; `GET /api/reports` | Finance route exists; report listing API implemented |
 | Settings — `pages/Settings.tsx` | Theme/session settings in current source override; full archive contract to verify | Auth session and theme are frontend-managed; persisted settings API not declared by current override client |
 
@@ -39,11 +39,10 @@ This matrix combines the navigation in the current Layout override, the source-f
 
 The live `public` schema includes: `agents`, `ai_usage_events`, `app_user_roles`, `app_users`, `audit_events`, `budget_ledger`, `decisions`, `missions`, `opportunities`, `organizational_units`, `reports`, `revenue_entries`, `staffing_requests`, `system_settings`, `wallet_accounts`, `wallet_funding_requests`, `wallet_payment_methods`, and `wallet_transactions`; `wallet_balances` is a view.
 
-No public `skills`, `companies`, `integration_providers`, `integration_connections`, `integration_oauth_attempts`, `integration_tools`, `integration_permissions` or `integration_grants` tables were found. Any new persistence must be justified by the inspected archive contract and designed in a versioned migration.
+Migration `006_dashboard_modules.sql` now defines `skills`, `companies`, `integration_providers`, `integration_connections`, `integration_tools`, `integration_permissions` and `integration_grants`. It has been committed but could not be applied to Neon because the connected Neon credentials returned HTTP 401. Provider secrets are intentionally not stored in these tables.
 
 ## Required next steps
 
-1. Complete source-level inspection of the archive's page components, shared API/types, state store and integration subcomponents.
-2. Finalize the exact per-screen request/response and permission matrix.
-3. Implement the remaining backend routes and persistence in tested vertical slices.
-4. Bind every source page and action to those contracts; only then remove the unsupported-module gate.
+1. Restore Neon connector authentication and apply migration `006_dashboard_modules.sql`.
+2. Add and configure provider-specific OAuth/API-key/MCP secret handling before enabling external connection actions.
+3. Add mutation forms for company and integration management where the archive contract requires them.
