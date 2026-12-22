@@ -84,7 +84,7 @@ export async function runOpenAiForAgent({
 
   if (!http.ok) {
     const detail = await http.json().catch(() => ({}));
-    const definitiveFailure = http.status >= 400 && http.status < 500;
+    const definitiveFailure = http.status >= 400 && http.status < 500 && http.status !== 408;
     if (definitiveFailure) {
       await database.unsafe("SELECT public.release_ai_usage_reservation($1::uuid)", [reservationId]);
     }
