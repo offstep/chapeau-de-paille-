@@ -1,3 +1,5 @@
+import { registerIntegrationAdapter } from "./adapter-registry.mjs";
+
 const PROVIDERS = {
   openai: {
     url: "https://api.openai.com/v1/models",
@@ -78,11 +80,7 @@ export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs
 }
 
 export function registerBuiltInIntegrationAdapters(register = undefined) {
-  const registerAdapter = register ?? ((awaitlessProviderId, adapter) => {
-    // Loaded lazily to keep adapter construction independently testable.
-    return globalRegistryRegister(awaitlessProviderId, adapter);
-  });
+  const registerAdapter = register ?? registerIntegrationAdapter;
   return Object.entries(createProviderAdapters()).map(([providerId, adapter]) => registerAdapter(providerId, adapter));
 }
 
-import { registerIntegrationAdapter as globalRegistryRegister } from "./adapter-registry.mjs";

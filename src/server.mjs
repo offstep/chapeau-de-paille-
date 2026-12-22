@@ -319,7 +319,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { grants });
       }
 
-      // Integration administration: provider credentials are never accepted or stored by this API.
+      // Integration administration: API keys are accepted only by the dedicated encrypted-vault route.
       const toolPath = url.pathname.split("/");
       const toolId = toolPath.length === 4 && toolPath[1] === "api" && toolPath[2] === "tools" && /^[0-9a-f-]{36}$/i.test(toolPath[3]) ? toolPath[3] : null;
       if (request.method === "PUT" && toolId) {

@@ -190,19 +190,19 @@ export function IntegrationsPage() {
       {notice && <p role="status" className="mb-3 rounded-xl border border-line p-3 text-sm">{notice}</p>}
       <div className="mb-5 rounded-xl border border-line bg-raised p-4 text-sm">
         <p className="font-semibold">Connecteurs externes</p>
-        <p className="mt-1 text-muted">Les clés API peuvent être chiffrées et stockées côté serveur. Les tests de connexion, OAuth et MCP nécessitent encore un adaptateur propre au fournisseur. Aucun secret n'est affiché dans le tableau.</p>
+        <p className="mt-1 text-muted">Les clés API sont chiffrées côté serveur. Les sept fournisseurs du catalogue disposent maintenant d’un contrôle de connexion dédié ; OAuth et MCP restent à intégrer. Le test Tavily lance une recherche minimale et consomme 1 crédit. Aucun secret n’est affiché dans le tableau.</p>
       </div>
       {loading ? <p role="status" className="text-sm text-muted">Chargement des intégrations…</p> : <>
         {data.catalog.some(provider => provider.auth_type === "api_key" && provider.status !== "disabled") && <section className="mb-6 rounded-xl border border-line p-4">
           <h3 className="font-semibold">Enregistrer une clé API</h3>
-          <p className="mt-1 text-sm text-muted">La clé est chiffrée côté serveur. La connexion reste en attente jusqu'à ce qu'un adaptateur fournisseur puisse la vérifier.</p>
+          <p className="mt-1 text-sm text-muted">La clé est chiffrée côté serveur. Après enregistrement, utilisez « Tester » pour vérifier la connexion auprès du fournisseur.</p>
           <form className="mt-3 grid gap-3 md:grid-cols-2" onSubmit={event => {
             event.preventDefault();
             if (!selectedProvider || !apiKey.trim() || !credentialName.trim()) return;
             void act("credential", async () => {
               await integrationApi.connectApiKey(selectedProvider, { apiKey: apiKey.trim(), displayName: credentialName.trim() });
               setApiKey(""); setCredentialName("");
-              return "Clé chiffrée et enregistrée. Vérification fournisseur en attente.";
+              return "Clé chiffrée et enregistrée. Lancez « Tester » pour vérifier la connexion.";
             });
           }}>
             <label className="grid gap-1 text-sm">Fournisseur
