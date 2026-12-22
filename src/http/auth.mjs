@@ -29,7 +29,7 @@ export async function authenticateBearer(authorization, env = process.env, { dat
         SELECT c2.id FROM agent_service_credentials c2
         JOIN agents a ON a.id=c2.agent_id
         WHERE c2.token_hash=$1 AND c2.revoked_at IS NULL
-          AND (c2.expires_at IS NULL OR c2.expires_at > now())
+          AND c2.expires_at > now()
           AND a.status='active'
         LIMIT 1
       )
