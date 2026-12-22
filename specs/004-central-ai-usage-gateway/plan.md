@@ -20,7 +20,7 @@ Add a server-side OpenAI inference gateway with server-derived agent identity, r
 - [ ] Production migration, secret configuration and live provider smoke test (deployment operations, not part of PR).
 
 ## Architecture and data model
-HTTP auth resolves a Neon Auth actor to an active agent UUID through `agent_runtime_identities`. The runtime validates request/model, reserves estimated maximum cost atomically in Neon, calls OpenAI with `store:false`, settles using authoritative usage tokens, and exposes a normalized response. Reservation failures block provider calls; ambiguous provider or settlement outcomes remain reconcilable.
+HTTP auth resolves a Neon Auth actor to an active agent UUID through `agent_runtime_identities`. The runtime validates request/model, reserves estimated maximum cost atomically in Neon, calls OpenAI with `store:false` and a bounded timeout, settles using authoritative usage tokens, and exposes a normalized response. Definitive provider rejections release reservations; transport errors, timeouts, provider 5xx and unreadable success responses retain reservations for reconciliation. Budget/identity writes and their audit records share one database transaction.
 
 ## API contracts
 - `POST /api/ai/responses`: active agent inference.
@@ -52,5 +52,7 @@ Keep budgets disabled by default. Apply migration to isolated Neon first; valida
 | Stale pricing | Versioned server-side price config and review before activation |
 | Concurrent spend race | Atomic database reservation functions |
 | Provider success but settlement failure | Preserve reservation for reconciliation |
+| Provider timeout or connection loss | Treat outcome as ambiguous; retain reservation |
+| Audit insert failure | Roll back the associated governance mutation |
 | Unauthorized spend | Auth-derived identity, model allowlist and quotas |
 | External services billed separately | Keep tools/images/search out of this token ledger until separately accounted |
