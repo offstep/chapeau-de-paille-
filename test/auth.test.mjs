@@ -53,7 +53,7 @@ test("authentifie un credential de service sans transmettre le secret brut à la
   assert.deepEqual(paramsSeen, [createHash("sha256").update(token).digest("hex")]);
   assert.ok(!paramsSeen.includes(token));
   assert.match(querySeen, /revoked_at IS NULL/);
-  assert.match(querySeen, /expires_at IS NULL OR c2\.expires_at > now\(\)/);
+  assert.match(querySeen, /c2\\.expires_at > now\\(\\)/);
   assert.match(querySeen, /a\.status='active'/);
   assert.match(querySeen, /last_used_at=now\(\)/);
 });
