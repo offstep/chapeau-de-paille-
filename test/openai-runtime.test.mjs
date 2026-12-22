@@ -4,7 +4,7 @@ import { runOpenAiForAgent } from "../src/ai/openai-runtime.mjs";
 
 const agentId = "11111111-1111-4111-8111-111111111111";
 const pricingByModel = { "gpt-test": { inputRateMicroUsdPerMillion: 1_000_000, outputRateMicroUsdPerMillion: 2_000_000 } };
-function fakeDb({ reserveFails = false, settleFails = false } = {}) {
+function fakeDb({ reserveFails = false, settleFails = false, reserveError = "Global AI usage budget exceeded" } = {}) {
   const calls = [];
   let request = null;
   const run = async (query, params = []) => {
@@ -27,7 +27,7 @@ function fakeDb({ reserveFails = false, settleFails = false } = {}) {
     }
     calls.push({ query, params });
     if (query.includes("reserve_ai_usage")) {
-      if (reserveFails) throw new Error("Global AI usage budget exceeded");
+      if (reserveFails) throw new Error(reserveError);
       return [{ reservation_id: "22222222-2222-4222-8222-222222222222" }];
     }
     if (query.includes("settle_ai_usage_reservation") && settleFails) throw new Error("db unavailable");
