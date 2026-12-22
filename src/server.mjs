@@ -181,6 +181,75 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { reports });
       }
 
+      if (request.method === "GET" && url.pathname === "/api/skills") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const skills = await sql.unsafe("SELECT id, name, description, category, proficiency_level, status, metadata, created_at, updated_at FROM skills ORDER BY category, name");
+        return sendJson(response, 200, { skills });
+      }
+
+      const skillMatch = url.pathname.match(/^\\/api\\/skills\\/([0-9a-f-]{36})$/i);
+      if (request.method === "PUT" && skillMatch) {
+        requirePermission(actor, ACTION.MANAGE_CATALOG);
+        const body = await readJsonBody(request);
+        const name = typeof body.name === "string" ? body.name.trim() : "";
+        if (name.length < 2 || name.length > 120) throw Object.assign(new Error("Le nom de la compétence doit contenir entre 2 et 120 caractères."), { statusCode: 400 });
+        const description = typeof body.description === "string" ? body.description.trim().slice(0, 2000) : "";
+        const category = typeof body.category === "string" ? body.category.trim().slice(0, 80) : "general";
+        const proficiency = ["beginner","intermediate","advanced","expert"].includes(body.proficiency_level) ? body.proficiency_level : "intermediate";
+        const status = ["draft","active","archived"].includes(body.status) ? body.status : "active";
+        const metadata = body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {};
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const saved = await sql.begin(async tx => {
+          const rows = await tx.unsafe("INSERT INTO skills (id,name,description,category,proficiency_level,status,metadata) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, category=EXCLUDED.category, proficiency_level=EXCLUDED.proficiency_level, status=EXCLUDED.status, metadata=EXCLUDED.metadata, updated_at=now() RETURNING *", [skillMatch[1],name,description,category,proficiency,status,JSON.stringify(metadata)]);
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'skill.saved','skill',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,rows[0].id,JSON.stringify({name,status,category})]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { skill: saved });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/companies") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const companies = await sql.unsafe("SELECT id, name, industry, website, status, contact_name, contact_email, notes, metadata, created_at, updated_at FROM companies ORDER BY name");
+        return sendJson(response, 200, { companies });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/integrations/catalog") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const integrations = await sql.unsafe("SELECT id, name, category, auth_type, status, description, metadata FROM integration_providers ORDER BY category, name");
+        return sendJson(response, 200, { integrations });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/connections") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const connections = await sql.unsafe("SELECT c.id, c.provider_id, p.name AS provider_name, c.display_name, c.auth_type, c.status, c.scopes, c.metadata, c.last_tested_at, c.created_at, c.updated_at FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id ORDER BY c.created_at DESC");
+        return sendJson(response, 200, { connections });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/tools") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const tools = await sql.unsafe("SELECT t.id, t.provider_id, p.name AS provider_name, t.tool_key, t.name, t.description, t.enabled, t.input_schema, t.created_at, t.updated_at FROM integration_tools t JOIN integration_providers p ON p.id=t.provider_id ORDER BY p.name, t.name");
+        return sendJson(response, 200, { tools });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/permissions") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const permissions = await sql.unsafe("SELECT id, agent_id, provider_id, allowed, scopes, metadata, created_at, updated_at FROM integration_permissions ORDER BY created_at DESC");
+        return sendJson(response, 200, { permissions });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/tool-grants") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const grants = await sql.unsafe("SELECT g.id, g.agent_id, g.tool_id, t.tool_key, t.name AS tool_name, g.granted, g.metadata, g.created_at, g.updated_at FROM integration_grants g JOIN integration_tools t ON t.id=g.tool_id ORDER BY g.created_at DESC");
+        return sendJson(response, 200, { grants });
+      }
+
       if (request.method === "GET" && url.pathname === "/api/finance/overview") {
         requirePermission(actor, ACTION.VIEW_WALLET);
         const overview = await getFinanceOverview();
