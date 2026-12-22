@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api } from "../services";
 import { Card, Empty, PageHeader } from "../components/ui";
 
@@ -87,11 +87,11 @@ export function SkillsPage() {
   const [saveError, setSaveError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  async function saveSkill(event: React.FormEvent<HTMLFormElement>) {
+  async function saveSkill(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true); setSaveError(""); setSaved(false);
     try {
-      const save = api.skills.save as (skill: DataRecord) => Promise<void>;
+      const save = api.skills.save as unknown as (skill: DataRecord) => Promise<void>;
       await save({ id: crypto.randomUUID(), name: name.trim(), description: description.trim(), category: category.trim() || "general", proficiency_level: level, status, metadata: {} });
       setName(""); setDescription(""); setCategory("general"); setLevel("intermediate"); setStatus("active"); setSaved(true);
     } catch (cause) {
