@@ -30,7 +30,10 @@
 ## Phase 6 — Verification and rollout
 - [x] T012 Run backend tests and build CI on PR head.
 - [ ] T020 Re-run full CI after production-hardening changes and inspect all job results.
-- [ ] T021 Apply migration 008 to an isolated Neon branch; test listing, settle, release, duplicate resolution, transaction rollback and concurrent resolution.
+- [x] T021 Apply migration 008 to isolated Neon branch `ai-usage-governor-validation`; verify four columns, two constraints and two indexes.
+- [x] T022 Exercise settlement and release SQL functions on isolated Neon with synthetic reservations; verify final states and restore all test counters/rows.
+- [x] T023 Add API integration tests for President listing, settlement, release, duplicate resolution and rollback when audit persistence fails.
+- [ ] T024 Validate real PostgreSQL concurrent resolution and transaction rollback under competing sessions.
 - [x] T013 Validate migration on isolated Neon branch `ai-usage-governor-validation`: identity/budget tables and reserve/settle/release functions are present; global and agent budgets remain disabled; no reservation is open. Existing 600 micro-USD usage/spend is isolated test evidence, not production usage.
 - [ ] T014 Configure production secret/pricing and perform approved live smoke test.
 - [ ] T015 Obtain review before merge; do not merge automatically.
