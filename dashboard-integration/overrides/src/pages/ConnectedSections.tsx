@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../services";
 import { Card, Empty, PageHeader } from "../components/ui";
 
@@ -134,7 +134,7 @@ type IntegrationApi = {
   setGrant: (input: { agentId: string; toolId: string }, granted: boolean) => Promise<void>;
 };
 
-function IntegrationRows({ title, rows, action }: { title: string; rows: DataRecord[]; action?: (row: DataRecord) => React.ReactNode }) {
+function IntegrationRows({ title, rows, action }: { title: string; rows: DataRecord[]; action?: (row: DataRecord) => ReactNode }) {
   return <section className="mb-6 last:mb-0">
     <h3 className="mb-3 text-sm font-semibold">{title} <span className="text-muted">({rows.length})</span></h3>
     {rows.length === 0 ? <p className="text-sm text-muted">Aucun élément enregistré.</p> :
