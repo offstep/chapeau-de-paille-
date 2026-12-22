@@ -65,7 +65,7 @@ As President, I want trustworthy cost and revenue aggregation by agent and missi
 
 - Given multiple provider attempts for one execution, when cost is aggregated, then only the authoritative settled usage event is counted once; failed or retried attempts do not create duplicate usage cost.
 - Given an unconfirmed revenue entry, when profit is calculated, then it contributes zero confirmed revenue.
-- Given revenue, AI cost and operating expenses in different currencies, then the system does not combine them without a verified conversion rate.
+- Given revenue, AI cost and operating expenses in different currencies, then the ledger preserves each original currency and amount; the primary financial reporting view is USD, with conversion into USD allowed only through a verified, timestamped exchange rate. A secondary FCFA (XOF) estimate is displayed beneath USD and is clearly labelled as an estimate, with its rate/source timestamp; it is never treated as the authoritative ledger amount.
 - Given a mission with AI cost but no confirmed revenue, then its report shows cost and unknown/zero confirmed revenue without inventing a positive profit.
 - Given historical usage rows with text identifiers or missing links, then they remain visible as legacy/unlinked records and are not silently assigned to a guessed agent or mission.
 
@@ -96,7 +96,7 @@ As an authorized operator, I want a bounded, permission-controlled read API and 
 - **FR-013**: Trace reads MUST enforce server-side authorization, bounded pagination and allowlisted response fields; prompts, secrets and raw credentials MUST NOT be exposed.
 - **FR-014**: AI cost aggregation MUST count settled ledger events once and MUST distinguish reservation estimates, actual settled cost and released reservations.
 - **FR-015**: Revenue aggregation MUST include only confirmed revenue; pending and voided revenue MUST remain separately visible.
-- **FR-016**: Profit and margin MUST be computed only within a single currency unless a verified, timestamped FX conversion is available; no implicit currency conversion is permitted.
+- **FR-016**: The ledger MUST preserve original transaction currency and amount. USD MUST be the sole primary reporting currency. Non-USD amounts may be included in USD totals only through a verified, timestamped FX rate with recorded source and conversion metadata; otherwise they remain separately visible and are excluded from USD totals. A secondary FCFA (XOF) estimate MUST be displayed beneath USD totals, explicitly labelled approximate/indicative and calculated from a timestamped rate. The FCFA estimate MUST NOT replace ledger values or drive authoritative profit, budget, settlement or approval decisions.
 - **FR-017**: Legacy events without reliable UUID links MUST be retained and labelled unlinked; no inferred identity backfill is permitted.
 - **FR-018**: New indexes MUST support trace lookup by agent, mission, status, provider/model and time without unbounded scans.
 - **FR-019**: The implementation MUST include migration, API, transaction, concurrency, privacy and aggregate tests on an isolated database branch.
@@ -104,7 +104,7 @@ As an authorized operator, I want a bounded, permission-controlled read API and 
 
 ## Security, permissions and governance
 
-- Roles and permissions: inference traces are readable only by the President and explicitly authorized operational roles; agents may not inspect other agents' traces.
+- Roles and permissions: inference traces and the financial audit chain are readable by the President and one explicitly designated accounting agent identity/role only. The accounting agent receives read-only, least-privilege access to the records needed for reconciliation and reporting; it cannot alter traces, ledger entries, budgets, reservations, approvals or other agents' permissions. No other agent may inspect traces or financial records unless separately authorized by the President.
 - Approval boundary: no change to institutional authority, budget limits, model permissions or deployment powers.
 - Sensitive data: never persist raw prompts, full model responses, API keys, authorization headers, credentials or chain-of-thought in audit events. Store bounded error codes, safe summaries, provider request IDs and optional response digests only.
 - Audit evidence: state transition event, actor identity, source record IDs, provider/model, timestamps, token counts and settled cost where authoritative.
@@ -148,6 +148,6 @@ As an authorized operator, I want a bounded, permission-controlled read API and 
 ## Assumptions and unresolved questions
 
 - The gateway's existing idempotency claim is the logical root of one paid inference execution; provider retries, if later supported, are child attempts under the same trace and remain subject to the existing no-retry-on-ambiguous rule.
-- **[NEEDS CLARIFICATION]** Which non-President operational roles, if any, should be permitted to read execution traces? The safe default is President-only.
-- **[NEEDS CLARIFICATION]** Should mission-level business margin be displayed only when revenue and all included costs share a currency, or should a separately approved FX source be introduced later? The safe default is same-currency only.
+- **DECIDED**: Read access is limited to the President and one designated accounting agent with read-only, least-privilege permissions.
+- **DECIDED**: USD is the primary reporting currency. Preserve original transaction currencies; convert to USD only with a verified, timestamped FX rate. Show an indicative FCFA (XOF) estimate beneath USD totals, clearly labelled with its rate timestamp/source; never use this estimate as the authoritative accounting value.
 - The multi-provider evaluation branch currently contains overlapping migration numbering and decision-trace work; migration sequencing and any optional decision-trace FK must be reconciled before implementation.
