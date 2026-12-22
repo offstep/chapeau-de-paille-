@@ -105,4 +105,4 @@ No database migration, JWT verifier change, role policy change or schema change 
 | Unassigned or inactive account | No protected data | Backend role/status checks remain authoritative |
 | Unsupported frontend modules | 404s or fabricated metrics | Explicit not-connected state; activate only after backend routes exist |
 | Dependency vulnerability | Exposed vulnerable client-side dependency | Zod upgraded to 4.6.7; npm audit now reports zero vulnerabilities; CI keeps the production audit gate |
-| Vercel protection blocks end-user access | Dashboard inaccessible | Review protection separately; never weaken silently |
+| Vercel protection blocks end-user access | Dashboard SSO protection is enabled for all deployments, so users outside the Vercel team cannot reach the Neon Auth login page | Ask for explicit approval before changing SSO protection; do not weaken silently |

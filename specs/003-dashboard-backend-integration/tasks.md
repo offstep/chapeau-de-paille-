@@ -52,7 +52,7 @@
 - The dashboard Vercel project has production-only public variables `CDP_API_URL` and `CDP_NEON_AUTH_URL`; no preview/development variables were added.
 - Backend CI passed `npm run check` and all 34 tests. Dashboard CI passed TypeScript typecheck, six API-client tests, static build and the static secret scan.
 - The initial dependency audit found a high-severity Zod 3 advisory. Zod was upgraded to `4.6.7`; the subsequent install and production audit both reported zero vulnerabilities, and typecheck/tests/build passed.
-- No production deployment has been run. Vercel deployment protection is unchanged.
+- No production deployment has been run. The dashboard Vercel project has SSO protection enabled for all deployments; external users will be blocked before reaching Neon Auth until that access policy is explicitly changed. No protection change has been made.
 
 ## Explicitly out of scope
 
