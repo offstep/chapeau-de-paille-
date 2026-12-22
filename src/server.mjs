@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import {
@@ -9,6 +10,8 @@ import {
 import { listPendingDecisions } from "./repositories/decision-repository.mjs";
 import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEntry } from "./repositories/finance-repository.mjs";
 import { validateWalletRequest } from "./domain/wallet.mjs";
+import { normalizeProviderTokenUsage, validateSkillUsage } from "./domain/skill-usage.mjs";
+import { getSkillUsageOverview, recordSkillUsage } from "./repositories/skill-usage-repository.mjs";
 import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
 import {
   createWalletRequest,
@@ -476,12 +479,41 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const { decryptSecret } = await import("./integrations/secret-vault.mjs");
         const secret = decryptSecret(row,env);
         const outcome = await adapter.execute({ toolKey:row.tool_key,input,secret,connection:{id:row.connection_id,providerId:row.provider_id},agent:{id:row.agent_id} });
+        if (outcome?.ok === true && row.tool_key === "generate_text" && body.skillContext && typeof body.skillContext === "object" && !Array.isArray(body.skillContext)) {
+          const tokenUsage = normalizeProviderTokenUsage(row.provider_id, outcome.usage);
+          const skillUsage = validateSkillUsage({
+            agentId: row.agent_id,
+            missionId: body.skillContext.missionId,
+            skillId: body.skillContext.skillId,
+            skillVersion: body.skillContext.skillVersion,
+            phase: body.skillContext.phase ?? "execution",
+            provider: row.provider_id,
+            model: body.input?.model,
+            ...tokenUsage,
+            requestReference: `skill-provider-${randomUUID()}`,
+            metadata: { source: "integration_tool", toolId: row.tool_id, tokenUsageReported: tokenUsage.tokenCountSource === "provider" }
+          });
+          await recordSkillUsage({ usage: skillUsage });
+        }
         await sql.unsafe(
           "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.executed','integration_tool',$3,$4::jsonb,$5::jsonb)",
           [actor.role === "president" ? "president" : "agent",actor.actorId,row.tool_id,JSON.stringify({agent_id:row.agent_id,provider_id:row.provider_id,tool_key:row.tool_key,ok:outcome.ok===true}),JSON.stringify({connection_id:row.connection_id})]
         );
         if (!outcome || outcome.ok !== true) return sendJson(response, 502, { error: typeof outcome?.message === "string" ? outcome.message : "Échec de l'appel fournisseur." });
         return sendJson(response, 200, { provider:row.provider_id,tool:row.tool_key,agent_id:row.agent_id,result:outcome.output ?? null,usage:outcome.usage ?? null });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/skill-usage") {
+        requirePermission(actor, ACTION.RECORD_AI_USAGE);
+        const usage = validateSkillUsage(await readJsonBody(request));
+        const event = await recordSkillUsage({ usage });
+        return sendJson(response, 201, { usage: event });
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/skill-usage/overview") {
+        requirePermission(actor, ACTION.VIEW_WALLET);
+        const overview = await getSkillUsageOverview();
+        return sendJson(response, 200, { skillUsage: overview });
       }
 
       if (request.method === "GET" && url.pathname === "/api/finance/overview") {
