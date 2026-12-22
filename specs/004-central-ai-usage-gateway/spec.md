@@ -32,6 +32,10 @@ As President, I can set global and per-agent monthly limits and allowed models.
 - Given a successful provider response, when actual token usage is received, then the reservation is settled against actual cost.
 - Given a definitive provider rejection (4xx other than timeout), when the request ends, then the reservation is released.
 - Given a transport error, timeout, provider 5xx, unreadable success body, or settlement failure, then the reservation remains open and is returned as a reconciliation reference.
+- Given an old open reservation, when the President lists reconciliation candidates, then the API returns read-only metadata and never resolves it automatically.
+- Given authoritative provider usage and written evidence, when the President settles a reservation, then usage, reservation state and audit evidence commit atomically.
+- Given evidence that the provider did not process or bill a request, when the President releases a reservation, then the release and audit evidence commit atomically; age or timeout alone MUST NOT authorize release.
+- Given an already-resolved reservation or a non-President actor, when a resolution is attempted, then no accounting mutation occurs.
 
 ### US3 — Auditable administration (P1)
 As President, I can inspect and update budgets and identity mappings.
@@ -48,6 +52,9 @@ As President, I can inspect and update budgets and identity mappings.
 - **FR-007**: Only the President MAY manage budgets and identity mappings.
 - **FR-008**: Budget and identity changes MUST be audited in the same database transaction as the change.
 - **FR-009**: Provider requests MUST have a bounded timeout; ambiguous outcomes MUST never release reservations automatically.
+- **FR-010**: Only the President MAY inspect and resolve open reservations; settlement requires authoritative usage and provider reference.
+- **FR-011**: Reservation resolution, evidence persistence and audit logging MUST be atomic and concurrency-safe.
+- **FR-012**: Releasing an ambiguous reservation MUST require explicit evidence of no provider processing or charge; age and timeout are insufficient.
 
 ## Security, permissions and governance
 Least privilege; active agent only for inference; President-only administration; secrets in hosting secret manager; no secret in source control or logs. Budgets default disabled until explicit configuration. No automatic payment or top-up. Stop requests when identity, quota, price or audit integrity cannot be established.
