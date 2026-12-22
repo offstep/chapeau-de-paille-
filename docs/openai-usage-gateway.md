@@ -39,7 +39,7 @@ Amounts use integer micro-USD: 1 USD = 1,000,000 micro-USD. Reservations are ato
 - Input payload: 96 KiB maximum.
 - Output ceiling: 8,192 tokens maximum per request.
 - Text input estimation is conservative; actual provider usage is authoritative.
-- Failed provider calls release reservations. If OpenAI succeeds but settlement fails, the reservation remains open for reconciliation.
+- Definitive provider rejections (4xx except timeout) release reservations. Transport errors, timeouts, provider 5xx, unreadable success responses and settlement failures remain open for reconciliation.
 - This gateway covers model token charges only. Hosted tools, image generation, web search, and other separately billed services need their own cost accounting before being enabled.
 - The API key is not exposed to agents. Payment/recharge of the OpenAI account remains separate from agent quotas.
 - The migration must be applied to the intended Neon environment before activation. No database migration is applied automatically by this code change.
@@ -56,3 +56,18 @@ Les agents logiciels n'ont pas besoin de compte Neon Auth, de Gmail ni d'adresse
 - Chaque credential possède obligatoirement une expiration : 90 jours par défaut, configurable de 1 à 365 jours. Le schéma interdit les dates nulles. Chaque credential est limité à un agent actif. Les quotas et modèles autorisés restent appliqués par le gateway central.
 
 Les anciennes liaisons Neon Auth restent disponibles pour compatibilité avec des comptes humains ayant le rôle Agent, mais elles ne sont plus une condition pour créer ou exécuter un agent technique. Aucun compte e-mail n'est créé automatiquement.
+
+
+## Operator reconciliation
+
+Ambiguous reservations are never released automatically. The President can inspect reservations that have remained open beyond a chosen age:
+
+- `GET /api/ai/reconciliation?olderThanMinutes=15&limit=100`
+- `POST /api/ai/reconciliation/:reservationId/settle`
+- `POST /api/ai/reconciliation/:reservationId/release`
+
+Settlement requires the provider's authoritative input/output token counts, the actual input/output costs in integer micro-USD, a provider response/request ID and written evidence. The API settles the original reservation, appends the usage ledger event, records the resolution evidence and writes the audit event in one database transaction.
+
+Release is deliberately stricter: it requires an explicit evidence category (`provider_confirmed_not_processed` or `operator_verified_no_charge`) and written supporting evidence that the provider did not process or bill the request. A timeout alone is not evidence. Never release a reservation merely because it is old.
+
+Both operations lock the reservation row and reject already-resolved reservations. The list endpoint is read-only and never changes accounting. Evidence must not contain API keys, credentials, personal data or other secrets. The additive schema change is `migrations/008_ai_usage_reconciliation.sql`; it must be applied and validated in an isolated Neon branch before production use.
