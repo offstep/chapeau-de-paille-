@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS ai_inference_idempotency (
     OR (status<>'completed' AND response_json IS NULL AND completed_at IS NULL)
   )
 );
-CREATE INDEX IF NOT EXISTS idx_ai_inference_idempotency_status_created
-  ON ai_inference_idempotency(status,created_at)
+CREATE INDEX IF NOT EXISTS idx_ai_inference_idempotency_recovery
+  ON ai_inference_idempotency(status,updated_at,id)
   WHERE status IN ('processing','ambiguous');
 COMMENT ON TABLE ai_inference_idempotency IS
   'Durable idempotency records. Processing/ambiguous requests are never automatically re-dispatched.';
