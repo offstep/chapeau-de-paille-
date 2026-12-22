@@ -31,7 +31,7 @@ Connect every existing Chapeau de Paille dashboard screen to the current Node AP
 | Question | Evidence / options | Decision | Reason |
 |---|---|---|---|
 | Frontend screen inventory | `Layout.tsx` names 10 navigation destinations; original archive contains full page implementation | Inspect archive before UI changes and record every page, form and action | Avoid replacing or overlooking existing UI |
-| Persistence | Migrations already define units, agents, opportunities, decisions, missions, staffing, reports, audit, settings, wallet and finance | Reuse existing schema first; add versioned migrations only for confirmed gaps | Avoid duplicate entities and unnecessary schema |
+| Persistence | Live Neon schema inventory confirms units, agents, opportunities, decisions, missions, staffing, reports, audit, settings, wallet, finance and user-role tables. No public skills, companies or integration-connection tables are present. | Reuse confirmed tables; design migrations only for skills, companies and integration data if the archive contract requires them. | Avoid duplicate entities and unnecessary schema |
 | Authorization | `src/domain/policy.mjs` is server-side authority | Add explicit action grants only where already consistent with approved governance; any policy expansion is separately flagged for presidential approval | UI visibility cannot grant authority |
 | Integrations | Existing frontend service describes OAuth, API key, MCP, tools and grants, but backend route support is absent | Build a provider-neutral, server-side integration contract only after inspecting exact UI and provider requirements; no fake connection states | Keep credentials secure and functionality honest |
 | Release | User requires grouped deployments | Build and test all coherent slices, then deploy backend and dashboard together | Avoid exhausting deployment quota |
@@ -39,9 +39,9 @@ Connect every existing Chapeau de Paille dashboard screen to the current Node AP
 ## Architecture and data model
 
 1. **Archive reconnaissance**
-   - Extract and inspect `chapeau-command-center.zip`.
-   - Inventory routes, components, types, service methods, forms, status enums, filters, actions, and expected request/response shapes.
-   - Record a screen-to-endpoint matrix in this spec folder.
+   - ZIP directory inventory confirms the complete source includes pages for Organisation, Agents, Missions, Skills, Activity, Companies, Settings, Overview, Finance, Reports and an integrations submodule (Connections, Catalog, Permissions, ConnectDialog, Tools).
+   - The archive's full component/type/form source still needs line-by-line inspection before finalizing every payload shape.
+   - The current override API client already declares endpoint families for these screens. A screen-to-endpoint matrix is recorded in `screen-map.md`.
 2. **Backend foundation**
    - Reuse existing repositories and database helpers.
    - Add request validation and stable response contracts.
@@ -65,6 +65,8 @@ Connect every existing Chapeau de Paille dashboard screen to the current Node AP
    - Ensure mutations invalidate/refetch relevant resources and only show success after server confirmation.
 
 ## API / contracts
+
+The current API-client route matrix and live backend coverage are recorded in `screen-map.md`. Final request/response definitions must be verified against the archive's TypeScript contracts before implementing each page.
 
 Create a route matrix after archive inspection. At minimum, assess these resource families:
 
