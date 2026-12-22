@@ -12,6 +12,7 @@ import { getFinanceOverview, recordAiUsage, createRevenueEntry, confirmRevenueEn
 import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
+import { validateReconciliationId, validateReconciliationList, validateReconciliationRelease, validateReconciliationSettlement } from "./ai/reconciliation.mjs";
 import { getDatabase } from "./infrastructure/database.mjs";
 import {
   createWalletRequest,
@@ -209,6 +210,76 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           return rows[0];
         });
         return sendJson(response, 200, { budget: savedBudget });
+      }
+
+      // AI usage reconciliation is a President-only, evidence-backed operation.
+      if (request.method === "GET" && url.pathname === "/api/ai/reconciliation") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const { olderThanMinutes, limit } = validateReconciliationList(url);
+        const database = getDatabase(env);
+        const reservations = await database.unsafe(`
+          SELECT r.id,r.agent_id,a.name AS agent_name,r.mission_id,r.model,
+            r.estimated_cost_micro_usd,r.provider_request_id,r.created_at,
+            floor(extract(epoch FROM (now()-r.created_at))/60)::bigint AS age_minutes
+          FROM ai_usage_reservations r
+          JOIN agents a ON a.id=r.agent_id
+          WHERE r.status='reserved'
+            AND r.created_at <= now()-($1::int * interval '1 minute')
+          ORDER BY r.created_at ASC
+          LIMIT $2::int
+        `, [olderThanMinutes, limit]);
+        return sendJson(response, 200, { reservations, filters: { olderThanMinutes, limit }, automaticResolution: false });
+      }
+
+      const reconciliationMatch = url.pathname.match(/^\\/api\\/ai\\/reconciliation\\/([0-9a-f-]{36})\\/(settle|release)$/i);
+      if (request.method === "POST" && reconciliationMatch) {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const reservationId = validateReconciliationId(reconciliationMatch[1]);
+        const operation = reconciliationMatch[2].toLowerCase();
+        const database = getDatabase(env);
+        const result = await database.begin(async transaction => {
+          const rows = await transaction.unsafe(`
+            SELECT id,agent_id,mission_id,model,estimated_cost_micro_usd,provider_request_id,status
+            FROM ai_usage_reservations WHERE id=$1 FOR UPDATE
+          `, [reservationId]);
+          const reservation = rows[0];
+          if (!reservation) throw Object.assign(new Error("Réservation introuvable."), { statusCode: 404 });
+          if (reservation.status !== "reserved") throw Object.assign(new Error("Cette réservation n'est plus ouverte ; aucune seconde résolution n'est autorisée."), { statusCode: 409 });
+
+          if (operation === "settle") {
+            const settlement = validateReconciliationSettlement(await readJsonBody(request));
+            await transaction.unsafe(
+              "SELECT public.settle_ai_usage_reservation($1::uuid,$2::bigint,$3::bigint,$4::bigint,$5::bigint,$6::text)",
+              [reservationId,settlement.inputTokens,settlement.outputTokens,settlement.inputCostMicroUsd,settlement.outputCostMicroUsd,settlement.providerRequestId]
+            );
+            const resolution = await transaction.unsafe(`
+              UPDATE ai_usage_reservations
+              SET resolution_type='settled_from_provider_usage',resolution_evidence=$2,
+                  resolved_by=$3,resolution_recorded_at=now()
+              WHERE id=$1 RETURNING id,status,actual_cost_micro_usd,provider_request_id,settled_at
+            `, [reservationId,settlement.evidence,actor.actorId]);
+            await transaction.unsafe(`
+              INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,before_state,after_state,metadata)
+              VALUES('president',$1,'ai_usage.reservation.reconciled_settled','ai_usage_reservation',$2,$3::jsonb,$4::jsonb,$5::jsonb)
+            `, [actor.actorId,reservationId,JSON.stringify({status:"reserved",estimatedCostMicroUsd:reservation.estimated_cost_micro_usd}),JSON.stringify({status:"settled",actualCostMicroUsd:resolution[0].actual_cost_micro_usd,providerRequestId:settlement.providerRequestId}),JSON.stringify({evidence:settlement.evidence,inputTokens:settlement.inputTokens,outputTokens:settlement.outputTokens})]);
+            return { reservation: resolution[0], resolution: "settled" };
+          }
+
+          const release = validateReconciliationRelease(await readJsonBody(request));
+          await transaction.unsafe("SELECT public.release_ai_usage_reservation($1::uuid)", [reservationId]);
+          const resolution = await transaction.unsafe(`
+            UPDATE ai_usage_reservations
+            SET resolution_type='released_after_no_charge_verification',resolution_evidence=$2,
+                resolved_by=$3,resolution_recorded_at=now()
+            WHERE id=$1 RETURNING id,status,estimated_cost_micro_usd,settled_at
+          `, [reservationId,release.evidence,actor.actorId]);
+          await transaction.unsafe(`
+            INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,before_state,after_state,metadata)
+            VALUES('president',$1,'ai_usage.reservation.reconciled_released','ai_usage_reservation',$2,$3::jsonb,$4::jsonb,$5::jsonb)
+          `, [actor.actorId,reservationId,JSON.stringify({status:"reserved",estimatedCostMicroUsd:reservation.estimated_cost_micro_usd}),JSON.stringify({status:"released"}),JSON.stringify({evidenceType:release.evidenceType,evidence:release.evidence})]);
+          return { reservation: resolution[0], resolution: "released" };
+        });
+        return sendJson(response, 200, result);
       }
 
       // President-only inventory: metadata only, never hashes or raw secrets.
