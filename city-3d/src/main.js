@@ -330,6 +330,7 @@ const dashboardCopy = {
  ai:{title:'Coût de l’intelligence artificielle',subtitle:'Mesure de la consommation IA par agent, modèle et mission.',kpis:[['Coût aujourd’hui','—','Consommation du jour'],['Coût ce mois','—','Cumul mensuel'],['Tokens utilisés','—','Entrées + sorties'],['Coût par mission','—','Moyenne calculée']],heading:'Contrôle de la consommation',body:'Chaque appel IA devra enregistrer le modèle, les tokens entrants et sortants, le coût estimé, l’agent et la mission. Des plafonds et alertes pourront ensuite limiter les dépenses.',items:[['Par agent','Identifier les agents les plus coûteux'],['Par modèle','Comparer les modèles utilisés'],['Par mission','Mesurer le coût réel de chaque opération']]},
  profits:{title:'Revenus & profits générés',subtitle:'Vision des revenus encaissés et de la rentabilité réelle.',kpis:[['Revenus générés','—','Sommes effectivement encaissées'],['Dépenses','—','Coûts opérationnels + IA'],['Bénéfice net','—','Revenus moins dépenses'],['Marge nette','—','Calculée sur les revenus']],heading:'Performance économique',body:'Les revenus seront comptabilisés uniquement lorsqu’ils sont confirmés. Le bénéfice net déduira les coûts opérationnels, les coûts IA et les autres charges enregistrées.',items:[['Sources de revenus','Clients, produits et missions'],['Coûts opérationnels','Personnel, outils et services'],['Rentabilité par mission','Revenu, coût total et marge']]}
 };
+// Indicative reference from PWIC: ECB USD/EUR rate converted at BCEAO's fixed EUR/XOF parity.
 const USD_XOF_REFERENCE_RATE=612.6431;
 const USD_XOF_RATE_DATE='21/12/2026';
 function financeMoney(value,currency='USD'){
@@ -388,7 +389,7 @@ async function renderDashboard(tab='budget'){
   }
   if(!list.children.length){const empty=document.createElement('p');empty.textContent='Aucune donnée financière enregistrée pour le moment.';list.append(empty);}
   panel.append(list);dashboardContent.append(panel);
-  const note=document.createElement('p');note.className='dashboard-note';note.textContent='Les montants comptables restent séparés par devise. L’équivalent FCFA est une estimation indicative calculée au taux de référence USD/XOF de 612,6431 publié le 21/12/2026 ; il ne modifie jamais les soldes comptables.';dashboardContent.append(note);
+  const note=document.createElement('p');note.className='dashboard-note';note.textContent='Les montants comptables restent séparés par devise. L’équivalent FCFA est une estimation indicative au taux USD/XOF de 612,6431 du '+USD_XOF_RATE_DATE+' (source : PWIC, référence BCE/ECB convertie via la parité fixe BCEAO) ; il ne modifie jamais les soldes comptables.';dashboardContent.append(note);
   if(dashboardNote)dashboardNote.textContent='DONNÉES RÉELLES · Dernière lecture : '+new Date().toLocaleString('fr-FR');
  }catch(error){
   const panel=document.createElement('section');panel.className='dashboard-panel';
