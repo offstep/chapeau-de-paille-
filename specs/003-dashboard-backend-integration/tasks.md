@@ -13,14 +13,14 @@
 
 ## Phase 1 — Test-first security and API contract
 
-- [x] T005 Add regression tests in `test/server.test.mjs` for exact dashboard-origin CORS preflight, preservation of existing allowed origins, and rejection of an unlisted origin. Evidence: commits `de3f3857ea9484e4971222aa3b760b53a1734c0b` and successful backend CI run `51146528478`.
-- [x] T006 Add or extend tests in `test/auth.test.mjs` proving the backend continues to accept only Neon-issued JWTs under its configured issuer/JWKS verification and does not trust client-supplied role claims. A locally signed EdDSA JWT is verified against a test JWKS; the DB-derived role overrides a forged JWT role claim; wrong issuer and unassigned user are denied. Passed in backend CI run `51146528478`.
+- [x] T005 Add regression tests in `test/server.test.mjs` for exact dashboard-origin CORS preflight, preservation of existing allowed origins, and rejection of an unlisted origin. Evidence: commits `de3f3857ea9484e4971222aa3b760b53a1734c0b` and successful backend CI run `51146977704`.
+- [x] T006 Add or extend tests in `test/auth.test.mjs` proving the backend continues to accept only Neon-issued JWTs under its configured issuer/JWKS verification and does not trust client-supplied role claims. A locally signed EdDSA JWT is verified against a test JWKS; the DB-derived role overrides a forged JWT role claim; wrong issuer and unassigned user are denied. Passed in backend CI run `51146977704`.
 - [x] T007 Add dashboard API-client tests for bearer token attachment, missing session, 401, 403, 5xx, network failure and timeout. Six tests run through `tsx --test src/services/http.contract.ts`; passed in dashboard CI run `51146977719`.
 
 ## Phase 2 — Backend CORS integration (P1)
 
 - [x] T008 Add exactly `https://chapeau-de-paille-dashboard.vercel.app` to the backend's existing CORS allowlist in `src/server.mjs`; preserve every existing origin and avoid wildcard origins. Depends on T005. Evidence: commit `36ecbdcc4adf61b48aeb2e461edc4d22ce455f22`; existing City and GitHub Pages origins retained.
-- [x] T009 Run backend tests and static checks; verify existing City 3D origins still pass the CORS tests. `npm run check` passed; all 34 backend tests passed, including the exact dashboard CORS tests, in run `51146977719`.
+- [x] T009 Run backend tests and static checks; verify existing City 3D origins still pass the CORS tests. `npm run check` passed; all 34 backend tests passed, including the exact dashboard CORS tests, in backend CI run `51146977704`.
 
 ## Phase 3 — Dashboard Neon Auth and live data (P1)
 
