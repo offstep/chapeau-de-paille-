@@ -1,0 +1,26 @@
+name: Inspect command center archive
+on:
+  push:
+    branches: [chore/inspect-command-center-archive]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract uploaded archive
+        run: |
+          test -f chapeau-command-center.zip
+          mkdir -p /tmp/command-center
+          unzip -q chapeau-command-center.zip -d /tmp/command-center
+          echo "Archive contents:"
+          find /tmp/command-center -maxdepth 4 -type f -printf '%P (%s bytes)\n' | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: command-center-extracted
+          path: /tmp/command-center/
+          if-no-files-found: error
+          retention-days: 3
