@@ -49,36 +49,30 @@
 - T019–T022 close the delivery.
 - No real provider keys, paid provider requests, production migration, provider activation, deployment or merge are authorized by this task list.
 
-
 ## Addendum — Budgets multi-niveaux
 
-- [x] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — migration exists on isolated Neon and defaults remain disabled.
+- [x] T023 Add provider, model and optional agent × model budget ledgers with reservation-safe monthly rollover — `migrations/009_ai_layered_budgets.sql` — amended migration applied and exercised on isolated Neon; defaults restored to disabled.
 - [x] T024 Add President-only APIs for provider, model and agent × model budget controls; reject activation without a configured secret and positive cap — `src/server.mjs`, `src/repositories/ai-lab-repository.mjs`, `test/ai-lab-api.test.mjs` — tests cover role denial, positive-budget requirement, missing provider secret and malformed agent budget identity.
 - [x] T025 Add dashboard controls for provider secrets status, provider/model prices and caps, and agent × model caps — `city-3d/src/ai-lab.js`, `city-3d/src/ai-admin.js`, `city-3d/src/style.css` — UI build and interaction checks.
-
 
 ## Addendum — Traçabilité financière par mission
 
 - [x] T026 Link wallet funding requests and posted transactions to a mission, then calculate direct expenses only from posted debit transactions linked to that mission — `migrations/010_mission_finance_linkage.sql`, `src/domain/wallet.mjs`, `src/repositories/wallet-repository.mjs`, `test/wallet-mission-linkage.test.mjs`, `test/ai-lab-repository.test.mjs` — tests reject malformed mission references and assert the financial query excludes unlinked, non-debit, unposted and AI-usage transactions.
-
 
 ## Addendum — Routage gouverné par mission
 
 - [x] T027 Add mission-category routing policies with fixed, lowest-cost, best-quality, best-value and balanced strategies — `migrations/011_ai_mission_routing_policies.sql`, `src/ai/ai-runtime.mjs` — routing policy schema exists on isolated Neon and runtime tests cover fixed and lowest-cost selection.
 - [x] T028 Add explicit presidential failover configuration; allow fallback only after definitive HTTP 429/5xx responses, never after ambiguous timeouts — `src/server.mjs`, `src/ai/ai-runtime.mjs`, `city-3d/src/ai-lab.js` — tests verify disabled policy, enabled policy and timeout safety.
 
-
 ## Phase 6 — Isolated database validation
 
 - [x] T029 Apply migrations 008–011 to the isolated Neon branch `ai-usage-governor-validation`; all 45 SQL statements completed in one transaction.
 - [x] T030 Verify provider/model/routing defaults remain disabled and provider reservation, settlement and release functions exist.
 - [x] T031 Exercise the attribution trigger with a temporary mission: a 60% verified direct allocation was accepted and a second allocation taking the total above 100% was rejected; temporary fixture rows were removed.
-- [ ] T032 Reapply the amended migration 009 on the isolated Neon branch, then exercise reservation/settlement/release across global, agent, provider, model and agent×model budgets with controlled fixtures, including month rollover, overrun reconciliation, and creating an optional agent×model budget while a reservation is already in flight.
-- [x] T033 Run the complete backend suite and provider/model runtime tests on the final PR head after all changes — GitHub Actions run 50923256466 succeeded on the latest PR head; 80 tests passed, 0 failed, build and syntax checks passed.
+- [x] T032 Reapply amended migration 009 on isolated Neon and exercise reservation/settlement/release across global, agent, provider, model and agent×model budgets, including month rollover, overrun reconciliation and creating the optional agent×model budget while a reservation is already in flight. All assertions passed; temporary rows/events/reservations were removed and original budget values restored.
+- [x] T033 Run the complete backend suite and provider/model runtime tests on the final PR head after all changes — GitHub Actions run 50923440697 succeeded: 80 tests passed, 0 failed; build and syntax checks passed.
 
-**Validation environment:** isolated Neon branch only; no production migration or provider activation. The migration transaction and attribution test passed on 2026-12-22.
+**Validation environment:** isolated Neon branch `ai-usage-governor-validation` (`br-square-poetry-bjobw9vb`) only. No production migration or provider activation.
 
-
-- [x] T034 Perform read-only post-migration inspection of isolated branch `ai-usage-governor-validation`: OpenAI/Anthropic/xAI are disabled; no model catalog or routing policies are enabled; all 3 existing reservations are settled/released (0 open); 2 usage events remain as test evidence; no evaluation, decision, attribution or provider-attempt rows exist.
-
+- [x] T034 Perform read-only post-migration inspection: OpenAI/Anthropic/xAI remain disabled; no model catalog or routing policies are enabled; baseline reservations/events remain unchanged; no reservation is open.
 - [x] T035 Snapshot whether the optional agent×model ledger was charged at reservation time; settlement/release update that ledger only when the reservation flag is true, preventing a budget created mid-flight from decrementing a ledger it never reserved against.
