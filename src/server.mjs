@@ -13,6 +13,7 @@ import { validateWalletRequest } from "./domain/wallet.mjs";
 import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { validateReconciliationId, validateReconciliationList, validateReconciliationRelease, validateReconciliationSettlement } from "./ai/reconciliation.mjs";
+import { recoverStaleInferenceRequests, validateIdempotencyRecoveryList } from "./ai/idempotency-recovery.mjs";
 import { getDatabase } from "./infrastructure/database.mjs";
 import {
   createWalletRequest,
@@ -210,6 +211,43 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           return rows[0];
         });
         return sendJson(response, 200, { budget: savedBudget });
+      }
+
+      // Stale inference recovery is an explicit President-only action.
+      if (request.method === "GET" && url.pathname === "/api/ai/idempotency/recovery") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const { olderThanMinutes, limit } = validateIdempotencyRecoveryList(url);
+        const database = databaseFactory(env);
+        const requests = await database.unsafe(`
+          SELECT i.id,i.agent_id,a.name AS agent_name,i.reservation_id,i.status,
+            i.error_code,i.created_at,i.updated_at,
+            floor(extract(epoch FROM (now()-i.updated_at))/60)::bigint AS age_minutes,
+            CASE WHEN i.reservation_id IS NULL
+              THEN 'safe_to_mark_failed_no_provider_dispatch'
+              ELSE 'ambiguous_requires_reservation_reconciliation'
+            END AS recovery_class
+          FROM ai_inference_idempotency i
+          JOIN agents a ON a.id=i.agent_id
+          WHERE i.status='processing'
+            AND i.updated_at <= now()-($1::int * interval '1 minute')
+          ORDER BY i.updated_at ASC,i.id ASC
+          LIMIT $2::int
+        `, [olderThanMinutes,limit]);
+        return sendJson(response, 200, {
+          requests, filters: { olderThanMinutes, limit },
+          automaticRecovery: false, automaticProviderRetry: false, automaticBudgetRelease: false
+        });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/ai/idempotency/recovery") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const { olderThanMinutes, limit } = validateIdempotencyRecoveryList(url);
+        const database = databaseFactory(env);
+        const recovered = await recoverStaleInferenceRequests(database,{olderThanMinutes,limit,presidentId:actor.actorId});
+        return sendJson(response, 200, {
+          recovered, count: recovered.length,
+          automaticProviderRetry: false, automaticBudgetRelease: false
+        });
       }
 
       // AI usage reconciliation is a President-only, evidence-backed operation.
