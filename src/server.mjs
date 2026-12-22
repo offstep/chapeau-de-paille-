@@ -261,6 +261,26 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         return sendJson(response, 200, { companies });
       }
 
+      if (request.method === "POST" && url.pathname === "/api/integrations/catalog") {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        const id = typeof body.id === "string" ? body.id.trim().toLowerCase() : "";
+        const name = typeof body.name === "string" ? body.name.trim().slice(0,160) : "";
+        const category = typeof body.category === "string" ? body.category.trim().slice(0,80) : "other";
+        const authType = ["api_key","oauth","mcp","manual"].includes(body.auth_type) ? body.auth_type : null;
+        const description = typeof body.description === "string" ? body.description.trim().slice(0,1000) : "";
+        if (!/^[a-z0-9][a-z0-9._-]{1,100}$/.test(id)) throw Object.assign(new Error("Identifiant invalide : utilisez 2 à 101 caractères alphanumériques, points, tirets ou underscores."), { statusCode: 400 });
+        if (name.length < 2 || !authType) throw Object.assign(new Error("Nom et type d'authentification valides obligatoires."), { statusCode: 400 });
+        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        const rows = await sql.begin(async tx => {
+          const created = await tx.unsafe("INSERT INTO integration_providers (id,name,category,auth_type,description,status) VALUES ($1,$2,$3,$4,$5,'available') ON CONFLICT (id) DO NOTHING RETURNING id,name,category,auth_type,description,status", [id,name,category,authType,description]);
+          if (!created[0]) throw Object.assign(new Error("Cet identifiant fournisseur existe déjà."), { statusCode: 409 });
+          await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.provider.created','integration_provider',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,id,JSON.stringify({name,category,auth_type:authType})]);
+          return created[0];
+        });
+        return sendJson(response, 201, { integration: rows });
+      }
+
       if (request.method === "GET" && url.pathname === "/api/integrations/catalog") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
