@@ -106,7 +106,7 @@ function validateRevenue(body) {
   return { source: body.source.trim(), customer: typeof body.customer === "string" ? body.customer.trim().slice(0, 200) : null, missionId: typeof body.missionId === "string" ? body.missionId.trim().slice(0, 120) : null, description: body.description.trim(), amount, currency, metadata: body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : {} };
 }
 
-export function createAppServer({ env = process.env, logger = console } = {}) {
+export function createAppServer({ env = process.env, logger = console, databaseFactory = getDatabase } = {}) {
   return createServer(async (request, response) => {
     try {
       const origin = request.headers.origin;
@@ -216,7 +216,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (request.method === "GET" && url.pathname === "/api/ai/reconciliation") {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
         const { olderThanMinutes, limit } = validateReconciliationList(url);
-        const database = getDatabase(env);
+        const database = databaseFactory(env);
         const reservations = await database.unsafe(`
           SELECT r.id,r.agent_id,a.name AS agent_name,r.mission_id,r.model,
             r.estimated_cost_micro_usd,r.provider_request_id,r.created_at,
@@ -239,7 +239,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         const body = await readJsonBody(request);
         const settlementInput = operation === "settle" ? validateReconciliationSettlement(body) : null;
         const releaseInput = operation === "release" ? validateReconciliationRelease(body) : null;
-        const database = getDatabase(env);
+        const database = databaseFactory(env);
         const result = await database.begin(async transaction => {
           const rows = await transaction.unsafe(`
             SELECT id,agent_id,mission_id,model,estimated_cost_micro_usd,provider_request_id,status
