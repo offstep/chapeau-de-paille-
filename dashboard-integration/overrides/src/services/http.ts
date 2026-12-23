@@ -64,7 +64,15 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
     return data as R;
   }
 
-  const get = <R>(path: string, key: string) => call<Record<string, R>>("GET", path).then(d => d[key]);
+  const pendingGets = new Map<string, Promise<Record<string, unknown>>>();
+  const get = <R>(path: string, key: string): Promise<R> => {
+    let pending = pendingGets.get(path);
+    if (!pending) {
+      pending = call<Record<string, unknown>>("GET", path).finally(() => pendingGets.delete(path));
+      pendingGets.set(path, pending);
+    }
+    return pending.then(data => data[key] as R);
+  };
   const post = (path: string, body: unknown = {}) => call<unknown>("POST", path, body).then(() => undefined);
   const put = (path: string, body: unknown) => call<unknown>("PUT", path, body).then(() => undefined);
   const message = (path: string, body: unknown = {}) => call<{ message: string }>("POST", path, body).then(d => d.message);
