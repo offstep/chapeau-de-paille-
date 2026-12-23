@@ -1,4 +1,5 @@
 import { getDatabase } from "../infrastructure/database.mjs";
+import { rankAgents } from "../domain/orchestration.mjs";
 import { normalizeLeaseSeconds, validateWorkItemWorkerInput, validateWorkItemDispatcherInput, normalizeDirectorDelegations } from "../domain/work-items.mjs";
 
 const readControl = async tx => {
@@ -24,7 +25,7 @@ export async function claimNextAssignedWorkItem({ workerId, leaseSeconds = 120 }
       "UPDATE orchestration_runs r SET status='failed',completed_at=now(),updated_at=now() WHERE r.status IN ('queued','running') AND EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r.id AND wi.status IN ('failed','blocked')) AND NOT EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r.id AND wi.status IN ('queued','assigned','running','review'))"
     );
     const rows = await tx.unsafe(
-      "WITH candidate AS (SELECT wi0.id FROM orchestration_work_items wi0 JOIN agents a ON a.id=wi0.assigned_agent_id JOIN orchestration_runs r ON r.id=wi0.run_id JOIN organizational_units u ON u.id=wi0.pole_id WHERE a.status='active' AND a.unit_id=wi0.pole_id AND u.status='active' AND r.status IN ('queued','running') AND (wi0.status='assigned' OR (wi0.status='running' AND wi0.lease_expires_at < now() AND wi0.attempt_count < wi0.max_attempts)) ORDER BY CASE wi0.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,wi0.created_at,wi0.id LIMIT 1 FOR UPDATE OF wi0 SKIP LOCKED) UPDATE orchestration_work_items wi SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(wi.started_at,now()),attempt_count=wi.attempt_count+1,updated_at=now() FROM candidate WHERE wi.id=candidate.id RETURNING wi.id,wi.run_id,wi.parent_work_item_id,wi.mission_id,wi.pole_id,wi.assigned_agent_id,wi.title,wi.objective,wi.priority,wi.required_capabilities,wi.assignment_rationale,wi.attempt_count,wi.max_attempts,wi.lease_expires_at",
+      "WITH candidate AS (SELECT wi0.id FROM orchestration_work_items wi0 JOIN agents a ON a.id=wi0.assigned_agent_id JOIN orchestration_runs r ON r.id=wi0.run_id JOIN organizational_units u ON u.id=wi0.pole_id WHERE a.status='active' AND a.unit_id=wi0.pole_id AND u.status='active' AND r.status IN ('queued','running') AND NOT EXISTS (SELECT 1 FROM orchestration_work_items active_item WHERE active_item.assigned_agent_id=wi0.assigned_agent_id AND active_item.status='running' AND active_item.lease_expires_at > now()) AND (wi0.status='assigned' OR (wi0.status='running' AND wi0.lease_expires_at < now() AND wi0.attempt_count < wi0.max_attempts)) ORDER BY CASE wi0.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,wi0.created_at,wi0.id LIMIT 1 FOR UPDATE OF wi0 SKIP LOCKED) UPDATE orchestration_work_items wi SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(wi.started_at,now()),attempt_count=wi.attempt_count+1,updated_at=now() FROM candidate WHERE wi.id=candidate.id RETURNING wi.id,wi.run_id,wi.parent_work_item_id,wi.mission_id,wi.pole_id,wi.assigned_agent_id,wi.title,wi.objective,wi.priority,wi.required_capabilities,wi.assignment_rationale,wi.attempt_count,wi.max_attempts,wi.lease_expires_at",
       [input.workerId,lease]
     );
     if (!rows[0]) return {claimed:false,reason:"queue_empty"};
@@ -143,6 +144,13 @@ export async function delegateAssignedWorkItems({ workItemId, agentId, workerId,
       return {delegated:false,reason:"recipient_not_active_in_pole"};
     }
     const recipients = new Map(recipientRows.map(agent=>[agent.id,agent]));
+    const incapable = tasks.filter(task => task.requiredCapabilities.length > 0 && !rankAgents({
+      requiredCapabilities:task.requiredCapabilities,
+      agents:[recipients.get(task.assignedAgentId)]
+    }).length);
+    if (incapable.length) {
+      return {delegated:false,reason:"recipient_lacks_required_capabilities",agentIds:incapable.map(task=>task.assignedAgentId)};
+    }
     const created = [];
     for (const task of tasks) {
       const recipient = recipients.get(task.assignedAgentId);
@@ -151,6 +159,12 @@ export async function delegateAssignedWorkItems({ workItemId, agentId, workerId,
         [parent.run_id,parent.id,parent.mission_id,parent.pole_id,task.assignedAgentId,task.title,task.objective,task.priority,JSON.stringify(task.requiredCapabilities),JSON.stringify({assignedByDirector:input.agentId,recipientName:recipient.name,requiredCapabilities:task.requiredCapabilities})]
       );
       created.push(rows[0]);
+      if (parent.mission_id) {
+        await tx.unsafe(
+          "INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,'contributor') ON CONFLICT(mission_id,agent_id) DO UPDATE SET assignment_role='contributor'",
+          [parent.mission_id,task.assignedAgentId]
+        );
+      }
     }
     await tx.unsafe(
       "UPDATE orchestration_work_items SET status='review',lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL,assignment_rationale=assignment_rationale || $2::jsonb,updated_at=now() WHERE id=$1",
