@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chooseAgents, choosePole, createRunIdempotencyKey, rankAgents } from "../src/domain/orchestration.mjs";
+
+test("chooses the pole whose mandate best matches the mission", () => {
+  const selected = choosePole({ mission:{title:"Lancer une campagne marketing",objective:"Acquisition et contenu"}, poles:[
+    {id:"ops",name:"Opérations",status:"active",mandate:"support logistique administratif"},
+    {id:"growth",name:"Croissance",status:"active",mandate:"marketing acquisition contenu publicité"},
+    {id:"paused",name:"Pôle fermé",status:"paused",mandate:"marketing acquisition"}
+  ]});
+  assert.equal(selected.id,"growth");
+  assert.ok(selected.rationale.mandateFit > 0);
+});
+
+test("selects capable active agents and factors in experience and workload", () => {
+  const ranked = rankAgents({requiredCapabilities:["analyse financière","prévisions"],agents:[
+    {id:"junior",name:"Junior",status:"active",capabilities:["analyse financière","prévisions"],experience_xp:10,active_workload:0},
+    {id:"senior",name:"Senior",status:"active",capabilities:["analyse financière","prévisions"],experience_xp:800,active_workload:0},
+    {id:"busy",name:"Busy",status:"active",capabilities:["analyse financière","prévisions"],experience_xp:800,active_workload:8},
+    {id:"paused",name:"Paused",status:"paused",capabilities:["analyse financière","prévisions"]}
+  ]});
+  assert.equal(ranked[0].id,"senior");
+  assert.equal(ranked.length,3);
+});
+
+test("does not invent agent capability matches", () => {
+  assert.deepEqual(chooseAgents({requiredCapabilities:["cybersécurité"],agents:[
+    {id:"a",name:"A",status:"active",capabilities:["design graphique"]}
+  ]}),[{id:"a",name:"A",status:"active",capabilities:["design graphique"],experience_xp:undefined,active_workload:undefined,score:0.15,rationale:{capabilityFit:0,experienceXp:0,activeWorkload:0,capacityScore:1}}]);
+});
+
+test("creates deterministic idempotency keys", () => {
+  assert.equal(createRunIdempotencyKey({missionId:"m1",poleId:"p1"}),"mission:m1:pole:p1");
+});
