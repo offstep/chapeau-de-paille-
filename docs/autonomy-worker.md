@@ -14,9 +14,9 @@ This scheduler is a durable queue foundation, not an enabled autonomous agent ru
 All internal routes require the `x-autonomy-worker-secret` header and are unavailable when the server secret is missing.
 
 - `POST /internal/autonomy/tick`: enqueue due cycles for enabled poles (maximum 10 per call).
-- `POST /internal/autonomy/claim`: atomically claim one proactive cycle. JSON: `{"workerId":"worker-01","leaseSeconds":120}`.
-- `POST /internal/autonomy/runs/:runId/heartbeat`: renew a worker-owned lease.
-- `POST /internal/autonomy/runs/:runId/finish`: persist a worker-owned result or failure.
+- `POST /internal/autonomy/tick`: enqueue a proactive run **and** its director work item in the shared work queue.
+- `POST /internal/work-items/claim`: the single dispatcher claims either a commanded-mission task or a proactive director task. The legacy `/internal/autonomy/claim` endpoint only sees old proactive runs that have no work item, preventing two workers from claiming the same run.
+- `/internal/work-items/:workItemId/heartbeat`, `/finish` and `/delegate`: the same lease, completion and delegation lifecycle is used for both kinds of work.
 
 Claims use PostgreSQL row locks with `SKIP LOCKED`, lease expiry, attempt ceilings, and deterministic idempotency keys. A worker must heartbeat while processing and stop when heartbeat reports `stopRequested: true`. It may finish only a run whose lease it owns.
 
@@ -31,14 +31,14 @@ Commanded missions are routed to the pole's active designated director. The Prim
 
 ## Not yet implemented
 
-This branch does not contain the agent reasoning/execution worker, initiative discovery, tool execution, recurring trigger infrastructure, or provider integration for proactive work. The queue endpoints alone do not make agents autonomous. Do not activate pole autonomy or deploy a recurring trigger until those pieces and the approval/budget gates have been reviewed and tested.
+This branch now places scheduled proactive cycles into the same assigned-work queue as commanded missions. It still does not contain the model-driven agent reasoning/execution worker, initiative discovery, tool execution, recurring trigger infrastructure, or provider integration for proactive work. The queue endpoints alone do not make agents autonomous. Do not activate pole autonomy or deploy a recurring trigger until those pieces and the approval/budget gates have been reviewed and tested.
 
 
 ## Assigned work-item worker contract
 
 A single internal dispatcher claims the next work item globally and receives the assigned active agent profile. This is an event/queue-driven activation boundary: agents do not receive their own recurring schedules. The dispatcher wakes an agent only after a director has created an assignment.
 
-- `POST /internal/work-items/claim`: JSON `{"workerId":"dispatcher-01","leaseSeconds":120}`. The dispatcher claims the next assigned item globally and receives the assigned agent profile with it; it does not poll each agent separately.
+- `POST /internal/work-items/claim`: JSON `{"workerId":"dispatcher-01","leaseSeconds":120}`. The dispatcher claims the next assigned item globally and receives the assigned agent profile with it; it does not poll each agent separately. Both commanded missions and scheduled proactive cycles enter this queue.
 - `POST /internal/work-items/:workItemId/heartbeat`: renew the lease for the assigned agent and worker.
 - `POST /internal/work-items/:workItemId/finish`: persist a result or failure and release the lease.
 - `POST /internal/work-items/:workItemId/delegate`: director-only; create child assignments, then sleep the director until the team reports back.
