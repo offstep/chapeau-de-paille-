@@ -2,9 +2,9 @@ name: Autonomy scheduler checks
 
 on:
   push:
-    branches: [feat/autonomy-scheduler-foundation]
+    branches: [feat/autonomy-scheduler-foundation, feat/director-led-autonomy]
   pull_request:
-    branches: [main]
+    branches: [main, feat/autonomy-scheduler-foundation]
 
 permissions:
   contents: read
