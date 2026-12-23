@@ -121,7 +121,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         url.pathname === "/internal/autonomy/claim" ||
         /^\/internal\/autonomy\/runs\/[0-9a-f-]{36}\/(heartbeat|finish)$/i.test(url.pathname) ||
         url.pathname === "/internal/work-items/claim" ||
-        /^\/internal\/work-items\/[0-9a-f-]{36}\/(heartbeat|finish)$/i.test(url.pathname);
+        /^\/internal\/work-items\/[0-9a-f-]{36}\/(heartbeat|finish|delegate)$/i.test(url.pathname);
       if (workerRoute) {
         const expected = typeof env.AUTONOMY_WORKER_SECRET === "string" ? env.AUTONOMY_WORKER_SECRET : "";
         const supplied = typeof request.headers["x-autonomy-worker-secret"] === "string" ? request.headers["x-autonomy-worker-secret"] : "";
