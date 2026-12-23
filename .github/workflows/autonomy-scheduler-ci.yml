@@ -4,7 +4,7 @@ on:
   push:
     branches: [feat/autonomy-scheduler-foundation]
   pull_request:
-    branches: [main, feat/autonomy-scheduler-foundation]
+    branches: [main]
 
 permissions:
   contents: read
