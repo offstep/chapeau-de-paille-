@@ -9,8 +9,8 @@ Sources:
 ## Decision summary
 
 - 14 VoltAgent profiles reviewed.
-- 11 recommended as distinct VoltAgent specialist profiles.
-- 3 recommended for consolidation into existing ECC counterparts.
+- 12 VoltAgent profiles remain represented in the final roster (including the canonical `postgres-pro`).
+- 3 consolidation operations are recommended: two VoltAgent roles into ECC profiles, and ECC `database-reviewer` into VoltAgent `postgres-pro`.
 - 72 ECC profiles remain the baseline reserve.
 - Expected consolidated count: **83 distinct profiles** (72 + 14 - 3), before any future deeper deduplication.
 - Keep original source files in their respective libraries. Consolidation means one canonical runtime profile with merged best practices, not destructive deletion of source material.
