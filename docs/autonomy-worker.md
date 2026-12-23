@@ -32,3 +32,14 @@ Commanded missions are now routed to the pole's active designated director. The 
 ## Not yet implemented
 
 This branch does not contain the agent reasoning/execution worker, initiative discovery, tool execution, recurring trigger infrastructure, or provider integration for proactive work. The queue endpoints alone do not make agents autonomous. Do not activate pole autonomy or deploy a recurring trigger until those pieces and the approval/budget gates have been reviewed and tested.
+
+
+## Assigned work-item worker contract
+
+The internal worker can claim a work item only for the specified active agent, and only when that item is assigned to that agent in the same active pole. This is an event/queue-driven activation boundary: agents do not receive their own recurring schedules. A central dispatcher may poll the queue, but an agent's reasoning should run only after an assignment exists.
+
+- `POST /internal/work-items/claim`: JSON `{"agentId":"...","workerId":"worker-01","leaseSeconds":120}`.
+- `POST /internal/work-items/:workItemId/heartbeat`: renew the lease for the assigned agent and worker.
+- `POST /internal/work-items/:workItemId/finish`: persist a result or failure and release the lease.
+
+Migration 013 adds the work-item lease and retry fields. Apply it only after migrations 011 and 012, first on an isolated validation database. This queue does not yet implement director delegation, agent reasoning, provider calls, budget reservation, or result-quality review.
