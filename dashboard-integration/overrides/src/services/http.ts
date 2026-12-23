@@ -59,14 +59,14 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api & { skil
       overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),
       projects: () => get<any[]>("/api/projects", "projects"),
       poles: () => get<any[]>("/api/poles", "poles"),
-      createProject: body => call<{ project: any }>("POST", "/api/projects", body).then(d => d.project),
-      updateProject: (id, body) => call<{ project: any }>("PUT", "/api/projects/" + e(id), body).then(d => d.project),
-      createPole: body => call<{ pole: any }>("POST", "/api/poles", body).then(d => d.pole),
-      updatePole: (id, body) => call<{ pole: any }>("PUT", "/api/poles/" + e(id), body).then(d => d.pole),
-      createMission: body => call<{ mission: any }>("POST", "/api/missions", body).then(d => d.mission),
-      updateMission: (id, body) => call<{ mission: any }>("PUT", "/api/missions/" + e(id), body).then(d => d.mission),
-      createAgent: body => call<{ agent: any }>("POST", "/api/agents", body).then(d => d.agent),
-      updateAgent: (id, body) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
+      createProject: (body: any) => call<{ project: any }>("POST", "/api/projects", body).then(d => d.project),
+      updateProject: (id: string, body: any) => call<{ project: any }>("PUT", "/api/projects/" + e(id), body).then(d => d.project),
+      createPole: (body: any) => call<{ pole: any }>("POST", "/api/poles", body).then(d => d.pole),
+      updatePole: (id: string, body: any) => call<{ pole: any }>("PUT", "/api/poles/" + e(id), body).then(d => d.pole),
+      createMission: (body: any) => call<{ mission: any }>("POST", "/api/missions", body).then(d => d.mission),
+      updateMission: (id: string, body: any) => call<{ mission: any }>("PUT", "/api/missions/" + e(id), body).then(d => d.mission),
+      createAgent: (body: any) => call<{ agent: any }>("POST", "/api/agents", body).then(d => d.agent),
+      updateAgent: (id: string, body: any) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
     },
     skillUsage: { overview: () => get("/api/skill-usage/overview", "skillUsage") },
     system: {
