@@ -9,10 +9,10 @@ Sources:
 ## Decision summary
 
 - 14 VoltAgent profiles reviewed.
-- 12 recommended as distinct specialist profiles.
-- 2 recommended for consolidation into existing ECC counterparts.
+- 11 recommended as distinct VoltAgent specialist profiles.
+- 3 recommended for consolidation into existing ECC counterparts.
 - 72 ECC profiles remain the baseline reserve.
-- Expected consolidated count: **84 distinct profiles** (72 + 14 - 2), before any future deeper deduplication.
+- Expected consolidated count: **83 distinct profiles** (72 + 14 - 3), before any future deeper deduplication.
 - Keep original source files in their respective libraries. Consolidation means one canonical runtime profile with merged best practices, not destructive deletion of source material.
 
 ## Canonical decisions
@@ -29,7 +29,7 @@ Sources:
 | llm-architect | architect; rag-pipeline-reviewer; mle-reviewer | Keep VoltAgent | Dedicated LLM workflow architecture across context, prompts, tools, retrieval, fallbacks, evaluation and cost. |
 | mcp-developer | No direct ECC equivalent identified | Keep VoltAgent | Dedicated MCP protocol/client/server integration specialist. |
 | node-specialist | typescript-reviewer; fastapi-reviewer (not Node-specific) | Keep VoltAgent | Runtime-specific Node.js expertise: event loop, streams, backpressure, pooling and shutdown. |
-| postgres-pro | database-reviewer | Keep VoltAgent, merge best practices | Both cover PostgreSQL. Use one canonical PostgreSQL specialist, retaining the stronger PostgreSQL-specific material from both profiles. |
+| postgres-pro | database-reviewer | Merge into one PostgreSQL specialist | Use `postgres-pro` as canonical for PostgreSQL depth; import relevant query, schema, security and operational checks from ECC `database-reviewer`. Do not activate two agents for the same DBA lane. |
 | reviewer | code-reviewer; commit-reviewer | Merge into ECC code-reviewer | Same core PR/code review mission. Preserve VoltAgent's explicit confidence threshold, risk ordering and finding-quality gates where stronger. |
 | security-auditor | security-reviewer; network-config-reviewer | Merge into ECC security-reviewer | Same core security-audit mission. Preserve VoltAgent's cryptography, infrastructure exposure and supply-chain coverage where it adds depth. |
 | test-automator | tdd-guide; pr-test-analyzer; e2e-runner | Keep VoltAgent | Owns test automation/harness implementation; ECC profiles provide TDD discipline, PR coverage analysis and E2E execution. Complementary. |
@@ -57,13 +57,14 @@ Sources:
 ### Consolidated into ECC
 - `reviewer` → `code-reviewer`
 - `security-auditor` → `security-reviewer`
+- `database-reviewer` → `postgres-pro`
 
 ## Important comparison notes
 
 1. A shared subject area does not automatically mean a duplicate. For example, `frontend-developer` implements UI while `react-reviewer` reviews React changes; they should coexist.
 2. `eval-engineer` designs evaluation methodology while `agent-evaluator` evaluates a particular agent output; they should coexist.
 3. `test-automator` builds automation while `tdd-guide`, `pr-test-analyzer` and `e2e-runner` enforce or execute testing workflows; they should coexist.
-4. `postgres-pro` and `database-reviewer` have substantial overlap. The recommendation is to avoid two active PostgreSQL specialists and consolidate their best instructions into one canonical profile.
+4. `postgres-pro` and `database-reviewer` have substantial overlap. Consolidate into one canonical `postgres-pro` profile, retaining useful ECC checks without keeping a second active DBA agent.
 5. `reviewer` and `security-auditor` are the two strongest functional duplicates. Keep the ECC profile IDs as canonical to avoid unnecessary identity churn in the 72-agent registry.
 
 ## Chapeau de Paille integration contract
