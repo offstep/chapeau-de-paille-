@@ -45,6 +45,6 @@
 - Added edit actions and prefilled edit forms for projects, poles, missions and agent profiles. Status changes are exposed only for the supported lifecycle values; no destructive delete action was added.
 - Mission edit now exposes progress, status, project, lead agent and multi-agent assignment. The overview returns the assigned agent IDs, and the API replaces assignment rows transactionally only when an assignment list is supplied; audit metadata records the assignment count without storing prompts or outputs.
 - Agent profile edits preserve existing capabilities and permission JSON and remain profile-only (no runtime launch).
-- Validation of the new UI/backend changes is running through GitHub Actions on the latest PR commit. Production migration and deployment remain untouched.
+- Backend CI and dashboard CI both passed on source commit `7a4e60403f9a05e062e9258b4d7844b24d8b9abf` (backend run `51302942510`, dashboard run `51302942657`). The PR head later advanced with a documentation-only task update. Production migration and deployment remain untouched.
 
 - The workspace HTTP client now exposes explicit record/overview contracts and deduplicates concurrent GET requests by path while the request is in flight; it does not cache stale mutable data.
