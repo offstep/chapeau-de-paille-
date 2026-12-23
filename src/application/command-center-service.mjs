@@ -34,7 +34,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   const sql = getDatabase();
   if (method === "GET" && pathname === "/api/command-center/overview") {
     const [agents, missions, projects, poles, events] = await Promise.all([
-      sql.unsafe("SELECT id,name,status,role,unit_id,project_id,updated_at FROM agents ORDER BY updated_at DESC LIMIT 100"),
+      sql.unsafe("SELECT a.id,a.name,a.status,a.role,a.unit_id,a.project_id,a.updated_at,work.title AS current_mission_title,work.status AS current_mission_status,work.progress AS current_mission_progress FROM agents a LEFT JOIN LATERAL (SELECT m.title,m.status,m.progress FROM mission_agents ma JOIN missions m ON m.id=ma.mission_id WHERE ma.agent_id=a.id AND m.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN ma.assignment_role='lead' THEN 0 ELSE 1 END,m.updated_at DESC LIMIT 1) work ON true ORDER BY a.updated_at DESC LIMIT 100"),
       sql.unsafe("SELECT id,title,status,priority,progress,project_id,unit_id,updated_at FROM missions WHERE status NOT IN ('completed','cancelled') ORDER BY updated_at DESC LIMIT 100"),
       sql.unsafe("SELECT id,name,status,pole_id,updated_at FROM projects WHERE status <> 'archived' ORDER BY updated_at DESC LIMIT 50"),
       sql.unsafe("SELECT id,name,status,updated_at FROM organizational_units WHERE unit_type='pole' ORDER BY name LIMIT 50"),
