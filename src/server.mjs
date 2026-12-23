@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
-import { enqueueDueProactiveCycles, claimNextProactiveCycle, heartbeatProactiveCycle, finishProactiveCycle } from "./application/autonomy-scheduler.mjs";
+import { enqueueDueProactiveCycles, claimNextProactiveCycle, heartbeatProactiveCycle, finishProactiveCycle, getAutonomyStatus, setAutonomyControl } from "./application/autonomy-scheduler.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
@@ -161,6 +161,27 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+      if (request.method === "GET" && url.pathname === "/api/autonomy/status") {
+        requirePermission(actor, ACTION.VIEW_REPORTS);
+        return sendJson(response, 200, await getAutonomyStatus());
+      }
+      if (request.method === "POST" && url.pathname === "/api/autonomy/control") {
+        requirePermission(actor, ACTION.STOP_OPERATION);
+        const body = await readJsonBody(request);
+        if (body.globally_paused !== undefined && typeof body.globally_paused !== "boolean") {
+          throw Object.assign(new Error("globally_paused doit être booléen."), { statusCode: 400 });
+        }
+        if (body.emergency_stopped !== undefined && typeof body.emergency_stopped !== "boolean") {
+          throw Object.assign(new Error("emergency_stopped doit être booléen."), { statusCode: 400 });
+        }
+        const control = await setAutonomyControl({
+          globallyPaused: body.globally_paused,
+          emergencyStopped: body.emergency_stopped,
+          actorId: actor.actorId
+        });
+        return sendJson(response, 200, { control });
+      }
 
 
       const commandCenterResponse = await handleCommandCenterRequest({ method: request.method, pathname: url.pathname, actor, readBody: () => readJsonBody(request) });
