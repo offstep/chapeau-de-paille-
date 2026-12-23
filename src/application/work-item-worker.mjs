@@ -1,5 +1,5 @@
 import { getDatabase } from "../infrastructure/database.mjs";
-import { normalizeLeaseSeconds, validateWorkItemWorkerInput } from "../domain/work-items.mjs";
+import { normalizeLeaseSeconds, validateWorkItemWorkerInput, normalizeDirectorDelegations } from "../domain/work-items.mjs";
 
 const readControl = async tx => {
   const rows = await tx.unsafe(
@@ -41,7 +41,11 @@ export async function claimNextAssignedWorkItem({ agentId, workerId, leaseSecond
       "UPDATE orchestration_runs SET status='running',started_at=COALESCE(started_at,now()),updated_at=now() WHERE id=$1 AND status='queued'",
       [rows[0].run_id]
     );
-    return {claimed:true,workItem:rows[0]};
+    const childResults = await tx.unsafe(
+      "SELECT id,assigned_agent_id,title,objective,status,result,error_code,error_summary,completed_at FROM orchestration_work_items WHERE parent_work_item_id=$1 ORDER BY created_at,id",
+      [rows[0].id]
+    );
+    return {claimed:true,workItem:rows[0],childResults};
   });
 }
 
@@ -76,6 +80,26 @@ export async function finishAssignedWorkItem({ workItemId, agentId, workerId, re
     );
     if (!rows[0]) return {finished:false,reason:"lease_not_owned"};
     const item = rows[0];
+    let parentWoken = false;
+    if (item.parent_work_item_id) {
+      const siblings = await tx.unsafe(
+        "SELECT COUNT(*)::int AS count FROM orchestration_work_items WHERE parent_work_item_id=$1 AND status IN ('queued','assigned','running','review')",
+        [item.parent_work_item_id]
+      );
+      if (Number(siblings[0]?.count ?? 0) === 0) {
+        const parent = await tx.unsafe(
+          "UPDATE orchestration_work_items SET status='assigned',lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL,assignment_rationale=assignment_rationale || '{\"wakeReason\":\"delegated_work_completed\"}'::jsonb,updated_at=now() WHERE id=$1 AND status='review' RETURNING id,assigned_agent_id",
+          [item.parent_work_item_id]
+        );
+        parentWoken = Boolean(parent[0]);
+        if (parent[0]) {
+          await tx.unsafe(
+            "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('system',NULL,'director.reactivated','orchestration_work_item',$1,$2::jsonb)",
+            [parent[0].id,JSON.stringify({trigger_work_item_id:item.id,director_agent_id:parent[0].assigned_agent_id})]
+          );
+        }
+      }
+    }
     const remaining = await tx.unsafe(
       "SELECT COUNT(*)::int AS count FROM orchestration_work_items WHERE run_id=$1 AND status IN ('queued','assigned','running','review')",
       [item.run_id]
@@ -94,6 +118,52 @@ export async function finishAssignedWorkItem({ workItemId, agentId, workerId, re
       "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('agent',$1,$2,'orchestration_work_item',$3,$4::jsonb)",
       [input.agentId,status==="succeeded"?"work_item.completed":"work_item.failed",workItemId,JSON.stringify({run_id:item.run_id,parent_work_item_id:item.parent_work_item_id,error_code:errorCode})]
     );
-    return {finished:true,workItem:item};
+    return {finished:true,workItem:item,parentWoken};
+  });
+}
+
+
+export async function delegateAssignedWorkItems({ workItemId, agentId, workerId, delegations } = {}) {
+  const input = validateWorkItemWorkerInput({agentId,workerId});
+  const tasks = normalizeDirectorDelegations({delegations,directorAgentId:input.agentId});
+  const sql = getDatabase();
+  return sql.begin(async tx => {
+    const control = await readControl(tx);
+    if (control.globally_paused || control.emergency_stopped) {
+      return {delegated:false,reason:control.emergency_stopped ? "emergency_stop" : "globally_paused"};
+    }
+    const parentRows = await tx.unsafe(
+      "SELECT wi.id,wi.run_id,wi.mission_id,wi.pole_id,wi.assigned_agent_id FROM orchestration_work_items wi JOIN agents a ON a.id=wi.assigned_agent_id JOIN pole_mandates pm ON pm.unit_id=wi.pole_id JOIN organizational_units u ON u.id=wi.pole_id JOIN orchestration_runs r ON r.id=wi.run_id WHERE wi.id=$1 AND wi.assigned_agent_id=$2 AND wi.lease_owner=$3 AND wi.status='running' AND wi.lease_expires_at > now() AND a.status='active' AND a.unit_id=wi.pole_id AND pm.director_agent_id=a.id AND u.status='active' AND r.status='running' FOR UPDATE OF wi",
+      [workItemId,input.agentId,input.workerId]
+    );
+    const parent = parentRows[0];
+    if (!parent) return {delegated:false,reason:"director_lease_not_owned"};
+    const recipientIds = tasks.map(task=>task.assignedAgentId);
+    const recipientRows = await tx.unsafe(
+      "SELECT id,name,capabilities FROM agents WHERE id=ANY($1::uuid[]) AND unit_id=$2 AND status='active'",
+      [recipientIds,parent.pole_id]
+    );
+    if (recipientRows.length !== recipientIds.length) {
+      return {delegated:false,reason:"recipient_not_active_in_pole"};
+    }
+    const recipients = new Map(recipientRows.map(agent=>[agent.id,agent]));
+    const created = [];
+    for (const task of tasks) {
+      const recipient = recipients.get(task.assignedAgentId);
+      const rows = await tx.unsafe(
+        "INSERT INTO orchestration_work_items(run_id,parent_work_item_id,mission_id,pole_id,assigned_agent_id,title,objective,priority,required_capabilities,assignment_rationale,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,'assigned') RETURNING id,assigned_agent_id,title,objective,priority,status",
+        [parent.run_id,parent.id,parent.mission_id,parent.pole_id,task.assignedAgentId,task.title,task.objective,task.priority,JSON.stringify(task.requiredCapabilities),JSON.stringify({assignedByDirector:input.agentId,recipientName:recipient.name,requiredCapabilities:task.requiredCapabilities})]
+      );
+      created.push(rows[0]);
+    }
+    await tx.unsafe(
+      "UPDATE orchestration_work_items SET status='review',lease_owner=NULL,lease_expires_at=NULL,heartbeat_at=NULL,assignment_rationale=assignment_rationale || $2::jsonb,updated_at=now() WHERE id=$1",
+      [parent.id,JSON.stringify({delegatedCount:created.length})]
+    );
+    await tx.unsafe(
+      "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('agent',$1,'director.work_delegated','orchestration_work_item',$2,$3::jsonb)",
+      [input.agentId,parent.id,JSON.stringify({delegated_work_item_ids:created.map(item=>item.id),recipient_agent_ids:recipientIds})]
+    );
+    return {delegated:true,parentWorkItemId:parent.id,workItems:created};
   });
 }
