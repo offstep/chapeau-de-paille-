@@ -5,7 +5,7 @@ const MILLION = 1_000_000n;
 
 function decimalToScaled(value, field) {
   const raw = typeof value === "number" ? String(value) : value;
-  if (typeof raw !== "string" || !/^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,8})?$/.test(raw)) {
+  if (typeof raw !== "string" || !/^(?:0|[1-9]\d{0,9})(?:\.\d{1,8})?$/.test(raw)) {
     throw Object.assign(new Error(`${field} doit être un montant décimal positif ou nul avec au plus 8 décimales.`), { statusCode: 400 });
   }
   const [whole, fraction = ""] = raw.split(".");
