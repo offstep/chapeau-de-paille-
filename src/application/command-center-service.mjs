@@ -118,11 +118,22 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const title=clean(b.title,2,180,"Titre de mission invalide."); const objective=clean(b.objective,3,3000,"Objectif obligatoire.");
     if (!statuses.mission.includes(b.status)) fail("Statut de mission invalide.");
     if (!Number.isInteger(b.progress) || b.progress<0 || b.progress>100) fail("Progression invalide (0 à 100).");
+    const agentIds = Array.isArray(b.agent_ids) ? [...new Set(b.agent_ids)] : null;
+    if (agentIds && agentIds.some(agentId => typeof agentId !== "string" || !UUID.test(agentId))) fail("Affectation d'agent invalide.");
+    if (agentIds && agentIds.length > 30) fail("Une mission ne peut pas dépasser 30 agents.");
+    if (b.lead_agent_id && !UUID.test(b.lead_agent_id)) fail("Agent responsable invalide.");
+    if (b.project_id && !UUID.test(b.project_id)) fail("Projet invalide.");
     const mission=await sql.begin(async tx=>{
       const rows=await tx.unsafe("UPDATE missions SET title=$2,objective=$3,instructions=$4,status=$5,priority=$6,unit_id=$7,lead_agent_id=$8,project_id=$9,progress=$10,updated_at=now() WHERE id=$1 RETURNING *",
         [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),b.status,["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal",b.unit_id||null,b.lead_agent_id||null,b.project_id||null,b.progress]);
       if(!rows[0]) fail("Mission introuvable.",404);
-      await audit(tx,actor,"mission.updated","mission",id,{title,status:b.status,progress:b.progress}); return rows[0];
+      if (agentIds) {
+        const assigned = new Set(agentIds);
+        if (b.lead_agent_id) assigned.add(b.lead_agent_id);
+        await tx.unsafe("DELETE FROM mission_agents WHERE mission_id=$1", [id]);
+        for (const agentId of assigned) await tx.unsafe("INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [id,agentId,agentId===b.lead_agent_id?"lead":"contributor"]);
+      }
+      await audit(tx,actor,"mission.updated","mission",id,{title,status:b.status,progress:b.progress,assignedAgents:agentIds?.length}); return rows[0];
     });
     return {status:200,payload:{mission}};
   }
