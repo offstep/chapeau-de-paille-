@@ -108,7 +108,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if (method === "POST" && routeMissionMatch) {
     permission(actor);
     const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
-    return { status: result.routed ? 200 : 409, payload: result };
+    return { status: result.routed ? 200 : 409, payload: result.routed ? result : { ...result, error: result.message } };
   }
   if (method === "POST" && pathname === "/api/missions") {
     permission(actor); const b = await bodyFor(readBody);
