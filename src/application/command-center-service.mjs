@@ -131,6 +131,12 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const title=clean(b.title,2,180,"Titre de mission invalide."); const objective=clean(b.objective,3,3000,"Objectif obligatoire.");
     if (!statuses.mission.includes(b.status)) fail("Statut de mission invalide.");
     if (!Number.isInteger(b.progress) || b.progress<0 || b.progress>100) fail("Progression invalide (0 à 100).");
+    if (b.unit_id && !UUID.test(b.unit_id)) fail("Pôle invalide.");
+    if (b.project_id && !UUID.test(b.project_id)) fail("Projet invalide.");
+    const mission=await sql.begin(async tx=>{
+      const rows=await tx.unsafe("UPDATE missions SET title=$2,objective=$3,instructions=$4,status=$5,priority=$6,unit_id=$7,project_id=$8,progress=$9,required_capabilities=$10::jsonb,updated_at=now() WHERE id=$1 RETURNING *",
+        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),b.status,["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal",b.unit_id||null,b.project_id||null,b.progress,JSON.stringify(Array.isArray(b.required_capabilities)?b.required_capabilities.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,30):[])]);
+      if(!rows[0]) fail("Mission introuvable.",404);
       await audit(tx,actor,"mission.updated","mission",id,{title,status:b.status,progress:b.progress,routingManagedByPrimeMinister:true}); return rows[0];
     });
     return {status:200,payload:{mission}};
