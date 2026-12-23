@@ -3,6 +3,10 @@
 -- This migration is proposal-only and must be tested before production application.
 BEGIN;
 
+-- Preserve sub-cent precision for actual model costs; wallet debits are rounded up separately.
+ALTER TABLE public.ai_usage_events
+  ALTER COLUMN cost_amount TYPE numeric(18,8);
+
 CREATE TABLE IF NOT EXISTS public.ai_model_pricing (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider text NOT NULL CHECK (length(trim(provider)) BETWEEN 1 AND 100),
