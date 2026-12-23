@@ -38,7 +38,7 @@ This branch does not contain the agent reasoning/execution worker, initiative di
 
 The internal worker can claim a work item only for the specified active agent, and only when that item is assigned to that agent in the same active pole. This is an event/queue-driven activation boundary: agents do not receive their own recurring schedules. A central dispatcher may poll the queue, but an agent's reasoning should run only after an assignment exists.
 
-- `POST /internal/work-items/claim`: JSON `{"agentId":"...","workerId":"worker-01","leaseSeconds":120}`.
+- `POST /internal/work-items/claim`: JSON `{"workerId":"dispatcher-01","leaseSeconds":120}`. The dispatcher claims the next assigned item globally and receives the assigned agent profile with it; it does not poll each agent separately.
 - `POST /internal/work-items/:workItemId/heartbeat`: renew the lease for the assigned agent and worker.
 - `POST /internal/work-items/:workItemId/finish`: persist a result or failure and release the lease.
 - `POST /internal/work-items/:workItemId/delegate`: director-only; create child assignments, then sleep the director until the team reports back.
