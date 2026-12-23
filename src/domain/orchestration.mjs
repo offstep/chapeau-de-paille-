@@ -33,6 +33,7 @@ export function rankAgents({ requiredCapabilities = [], agents = [] }) {
   const required = Array.isArray(requiredCapabilities) ? requiredCapabilities.join(" ") : String(requiredCapabilities ?? "");
   return agents
     .filter(agent => agent.status === "active" && agent.available !== false)
+    .filter(agent => !words(required).length || scoreOverlap(required, capabilityList(agent)) > 0)
     .map(agent => {
       const capabilityFit = scoreOverlap(required, capabilityList(agent));
       const experience = Math.max(0, Number(agent.experience_xp ?? 0));
