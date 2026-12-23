@@ -16,10 +16,13 @@ function validateUsage(input = {}) {
   }
 }
 
-function centsCeiling(decimal) {
+function decimalToScaled(decimal) {
   const [whole, fraction = ""] = String(decimal).split(".");
-  const scaled = BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, "0"));
-  return (scaled + 999_999n) / 1_000_000n;
+  return BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, "0"));
+}
+
+function centsCeiling(decimal) {
+  return (decimalToScaled(decimal) + 999_999n) / 1_000_000n;
 }
 
 export async function reserveAiBudget(input) {
@@ -123,7 +126,7 @@ export async function settleAiBudgetReservation(input = {}) {
     const chargedAmount = (chargedCents / 100n).toString() + "." + String(chargedCents % 100n).padStart(2,"0");
     const exceeded = input.inputTokens > reservation.max_input_tokens ||
       input.outputTokens > reservation.max_output_tokens ||
-      BigInt(actualCost.replace(".","")) > BigInt(String(reservation.reserved_amount).replace(".","").padEnd(8,"0"));
+      decimalToScaled(actualCost) > decimalToScaled(reservation.reserved_amount);
 
     const usageRows = await tx.unsafe(
       "INSERT INTO ai_usage_events(provider,model,agent_id,mission_id,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING id",
