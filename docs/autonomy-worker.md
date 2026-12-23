@@ -41,5 +41,6 @@ The internal worker can claim a work item only for the specified active agent, a
 - `POST /internal/work-items/claim`: JSON `{"agentId":"...","workerId":"worker-01","leaseSeconds":120}`.
 - `POST /internal/work-items/:workItemId/heartbeat`: renew the lease for the assigned agent and worker.
 - `POST /internal/work-items/:workItemId/finish`: persist a result or failure and release the lease.
+- `POST /internal/work-items/:workItemId/delegate`: director-only; create child assignments, then sleep the director until the team reports back.
 
-Migration 013 adds the work-item lease and retry fields. Apply it only after migrations 011 and 012, first on an isolated validation database. This queue does not yet implement director delegation, agent reasoning, provider calls, budget reservation, or result-quality review.
+Migration 013 adds the work-item lease and retry fields. Apply it only after migrations 011 and 012, first on an isolated validation database. The director can delegate up to 10 child work items to active agents in the same pole through `POST /internal/work-items/:workItemId/delegate`. Delegation releases the director's lease and places the parent item in review; when all child items finish, the parent is re-queued for the director to inspect their results. Agent reasoning, provider calls, budget reservation, and result-quality review are still missing.
