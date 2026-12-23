@@ -2,7 +2,8 @@ import {
   calculateNextCycleAt,
   createProactiveCycleIdempotencyKey,
   normalizeCycleBatchSize,
-  normalizeLeaseSeconds
+  normalizeLeaseSeconds,
+  createProactiveDirectorAssignment
 } from "../domain/autonomy-scheduler.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 
@@ -52,17 +53,17 @@ export async function enqueueDueProactiveCycles({ limit = 10, now = new Date() }
         [pole.unit_id,nextCycleAt]
       );
       if (inserted[0]) {
-        const objectives = Array.isArray(pole.objectives) ? pole.objectives : [];
-        const objective = [
-          "Cycle proactif du pôle. Analyse le mandat et les objectifs, les missions et tâches en cours, les résultats récents et les blocages.",
-          "Identifie une action utile, limitée et autorisée. Travaille seul si cela suffit ; sinon délègue uniquement les sous-tâches nécessaires à des collaborateurs actifs du pôle.",
-          "Ne réalise aucune action externe, dépense, publication, modification de compte ou opération irréversible sans approbation humaine explicite.",
-          `Mandat : ${String(pole.mandate ?? "").slice(0,3000)}`,
-          `Objectifs : ${JSON.stringify(objectives).slice(0,5000)}`
-        ].join("\\n\\n");
+        const assignment = createProactiveDirectorAssignment({
+          poleId:pole.unit_id,
+          poleName:pole.pole_name,
+          directorAgentId:pole.director_agent_id,
+          mandate:pole.mandate,
+          objectives:pole.objectives,
+          scheduledFor
+        });
         await tx.unsafe(
-          "INSERT INTO orchestration_work_items(run_id,mission_id,pole_id,assigned_agent_id,title,objective,priority,required_capabilities,assignment_rationale,status) VALUES($1,NULL,$2,$3,$4,$5,'normal','[]'::jsonb,$6::jsonb,'assigned')",
-          [inserted[0].id,pole.unit_id,pole.director_agent_id,`Cycle proactif — ${String(pole.pole_name).slice(0,140)}`,objective,JSON.stringify({role:"pole_director",trigger:"scheduled_proactive_cycle",scheduledFor:scheduledFor.toISOString(),nextStep:"analyze_mandate_and_delegate"})]
+          "INSERT INTO orchestration_work_items(run_id,mission_id,pole_id,assigned_agent_id,title,objective,priority,required_capabilities,assignment_rationale,status) VALUES($1,NULL,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,'assigned')",
+          [inserted[0].id,pole.unit_id,pole.director_agent_id,assignment.title,assignment.objective,assignment.priority,JSON.stringify(assignment.requiredCapabilities),JSON.stringify(assignment.assignmentRationale)]
         );
         queued.push(inserted[0]);
         await tx.unsafe(
