@@ -10,9 +10,9 @@
 - [x] T008 Add audit events for create/update/status/assignment changes.
 - [x] T009 Add a compact operations overview read model and safe activity projection.
 - [ ] T010 Add typed API client methods and request deduplication.
-- [ ] T011 Build Projects and Poles CRUD pages.
-- [ ] T012 Build Missions CRUD and assignment UI.
-- [ ] T013 Build Agents CRUD and lifecycle-safe profile UI.
+- [x] T011 Build Projects and Poles CRUD pages.
+- [x] T012 Build Missions CRUD and assignment UI.
+- [x] T013 Build Agents CRUD and lifecycle-safe profile UI.
 - [ ] T014 Build operations monitoring with visibility-aware non-overlapping polling.
 - [ ] T015 Add API, domain and UI tests for acceptance criteria.
 - [ ] T016 Measure warm p50/p95 latency and optimize demonstrated bottlenecks.
@@ -38,3 +38,11 @@
 - Operations refresh is visibility-aware (7-second interval), skips hidden tabs and prevents overlapping refreshes. Actual heartbeat/online telemetry is not yet available in the current schema.
 - Verified the assigned-mission SQL against the isolated Neon branch with migration 010 applied.
 - Backend CI and dashboard typecheck/test/build passed on the PR head. Vercel preview builds were blocked by the account's build-rate limit; no production deployment or production migration was performed.
+
+
+## Progress update — CRUD editing
+
+- Added edit actions and prefilled edit forms for projects, poles, missions and agent profiles. Status changes are exposed only for the supported lifecycle values; no destructive delete action was added.
+- Mission edit now exposes progress, status, project, lead agent and multi-agent assignment. The overview returns the assigned agent IDs, and the API replaces assignment rows transactionally only when an assignment list is supplied; audit metadata records the assignment count without storing prompts or outputs.
+- Agent profile edits preserve existing capabilities and permission JSON and remain profile-only (no runtime launch).
+- Validation of the new UI/backend changes is running through GitHub Actions on the latest PR commit. Production migration and deployment remain untouched.
