@@ -9,7 +9,7 @@
 - [x] T007 Add server-side authorization actions and CRUD API routes.
 - [x] T008 Add audit events for create/update/status/assignment changes.
 - [x] T009 Add a compact operations overview read model and safe activity projection.
-- [ ] T010 Add typed API client methods and request deduplication.
+- [x] T010 Add typed API client methods and request deduplication.
 - [x] T011 Build Projects and Poles CRUD pages.
 - [x] T012 Build Missions CRUD and assignment UI.
 - [x] T013 Build Agents CRUD and lifecycle-safe profile UI.
@@ -46,3 +46,5 @@
 - Mission edit now exposes progress, status, project, lead agent and multi-agent assignment. The overview returns the assigned agent IDs, and the API replaces assignment rows transactionally only when an assignment list is supplied; audit metadata records the assignment count without storing prompts or outputs.
 - Agent profile edits preserve existing capabilities and permission JSON and remain profile-only (no runtime launch).
 - Validation of the new UI/backend changes is running through GitHub Actions on the latest PR commit. Production migration and deployment remain untouched.
+
+- The workspace HTTP client now exposes explicit record/overview contracts and deduplicates concurrent GET requests by path while the request is in flight; it does not cache stale mutable data.
