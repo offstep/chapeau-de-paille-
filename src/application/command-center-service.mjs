@@ -28,6 +28,8 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 async function bodyFor(readBody) { return await readBody(); }
 
 export async function handleCommandCenterRequest({ method, pathname, actor, readBody }) {
+  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || /^\\/api\\/(projects|poles|missions|agents)\\/[0-9a-f-]{36}$/i.test(pathname) || (method === "POST" && /^\\/api\\/(projects|poles|missions|agents)$/.test(pathname));
+  if (!handled) return null;
   const sql = getDatabase();
   if (method === "GET" && pathname === "/api/command-center/overview") {
     const [agents, missions, projects, poles, events] = await Promise.all([
