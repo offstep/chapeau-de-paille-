@@ -66,7 +66,7 @@ export function CommandCenterPage(){
  const inFlight=useRef(false);
  const refresh=useCallback(async()=>{
   if(inFlight.current)return;inFlight.current=true;
-  try{const [o,p,po]=await Promise.all([workspace.overview(),workspace.projects(),workspace.poles()]);setOverview(o);setProjects(p);setPoles(po);setError("");}
+  try{const o=await workspace.overview();setOverview(o);setProjects(o.projects??[]);setPoles(o.poles??[]);setError("");}
   catch(e){setError(e instanceof Error?e.message:"Impossible de charger le centre de commande.");}
   finally{setLoading(false);inFlight.current=false;}
  },[]);
