@@ -6,9 +6,9 @@
 - [x] T004 Finalize data model and add only necessary versioned migration(s).
 - [ ] T005 Add domain validation and tests for projects and poles.
 - [ ] T006 Add repositories with bounded queries and pagination.
-- [ ] T007 Add server-side authorization actions and CRUD API routes.
-- [ ] T008 Add audit events for create/update/status/assignment changes.
-- [ ] T009 Add a compact operations overview read model and safe activity projection.
+- [x] T007 Add server-side authorization actions and CRUD API routes.
+- [x] T008 Add audit events for create/update/status/assignment changes.
+- [x] T009 Add a compact operations overview read model and safe activity projection.
 - [ ] T010 Add typed API client methods and request deduplication.
 - [ ] T011 Build Projects and Poles CRUD pages.
 - [ ] T012 Build Missions CRUD and assignment UI.
@@ -16,7 +16,7 @@
 - [ ] T014 Build operations monitoring with visibility-aware non-overlapping polling.
 - [ ] T015 Add API, domain and UI tests for acceptance criteria.
 - [ ] T016 Measure warm p50/p95 latency and optimize demonstrated bottlenecks.
-- [ ] T017 Run backend and dashboard CI, review diff and open PR.
+- [x] T017 Run backend and dashboard CI, review diff and open PR.
 - [ ] T018 After explicit approval, apply production migration and deploy affected Vercel projects as one batch.
 
 
@@ -26,3 +26,15 @@
 - Existing authorization uses a deny-by-default `authorize()` policy; CRUD handlers were not present for agents/missions.
 - Migration `010_command_center_workspaces.sql` adds projects, pole unit type, project references, multi-agent mission assignments, progress and indexes.
 - Migration smoke-tested successfully on isolated Neon branch `skill-usage-token-test` (`br-frosty-band-bjc1zt1w`). Production Neon branch was not modified.
+
+
+## Implementation progress (PR #24)
+
+- Added `/api/command-center/overview`, projects/poles list routes and create/update routes for projects, poles, missions and agent profiles. Mutations require `MANAGE_WORKSPACE`; reads require `VIEW_REPORTS`.
+- Mutations write concise audit records; mission creation records the number of assigned agents. No prompts, outputs, or secrets are included.
+- The operations overview includes each agent's current assigned mission using `mission_agents`, plus a limited recent-event projection.
+- Dashboard now has a Centre de commande navigation entry with Opérations, Projets, Pôles, Missions and Agents views. Creation forms are present; edit/archive controls remain outstanding.
+- Mission creation supports a lead-agent assignment. Agent creation is profile-only and never launches the agent.
+- Operations refresh is visibility-aware (7-second interval), skips hidden tabs and prevents overlapping refreshes. Actual heartbeat/online telemetry is not yet available in the current schema.
+- Verified the assigned-mission SQL against the isolated Neon branch with migration 010 applied.
+- Backend CI and dashboard typecheck/test/build passed on the PR head. Vercel preview builds were blocked by the account's build-rate limit; no production deployment or production migration was performed.
