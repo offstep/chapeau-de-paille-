@@ -85,7 +85,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
       const objectives = Array.isArray(b.objectives) ? b.objectives.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20) : [];
       const parentId = b.parent_id || (await tx.unsafe("SELECT id FROM organizational_units WHERE unit_type='prime_minister' ORDER BY created_at LIMIT 1"))[0]?.id || null;
       const rows = await tx.unsafe("INSERT INTO organizational_units(id,name,unit_type,parent_id,status,metadata) VALUES($1,$2,'pole',$3,$4,$5::jsonb) RETURNING *",[id,name,parentId,statuses.pole.includes(b.status)?b.status:"active",json(b.metadata)]);
-      await tx.unsafe("INSERT INTO pole_mandates(unit_id,mandate,objectives,autonomy_enabled,cadence_minutes,cycle_budget_limit,monthly_budget_limit) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7)",[id,mandate,JSON.stringify(objectives),b.autonomy_enabled===true,Math.max(60,Math.min(10080,Number(b.cadence_minutes)||360)),Math.max(0,Number(b.cycle_budget_limit)||0),Math.max(0,Number(b.monthly_budget_limit)||0)]);
+      await tx.unsafe("INSERT INTO pole_mandates(unit_id,mandate,objectives,autonomy_enabled,cadence_minutes,cycle_budget_limit,monthly_budget_limit,next_cycle_at) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7,CASE WHEN $4 THEN now() ELSE NULL END)",[id,mandate,JSON.stringify(objectives),b.autonomy_enabled===true,Math.max(60,Math.min(10080,Number(b.cadence_minutes)||360)),Math.max(0,Number(b.cycle_budget_limit)||0),Math.max(0,Number(b.monthly_budget_limit)||0)]);
       await audit(tx,actor,"pole.created","organizational_unit",id,{name,mandate,objectives}); return {...rows[0],mandate,objectives,autonomy_enabled:b.autonomy_enabled===true};
     });
     return { status: 201, payload: { pole } };
