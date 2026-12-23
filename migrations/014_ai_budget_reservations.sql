@@ -32,12 +32,13 @@ CREATE TABLE IF NOT EXISTS public.ai_budget_reservations (
   max_input_tokens integer NOT NULL CHECK (max_input_tokens BETWEEN 0 AND 2000000),
   max_output_tokens integer NOT NULL CHECK (max_output_tokens BETWEEN 0 AND 2000000),
   reserved_amount numeric(18,8) NOT NULL CHECK (reserved_amount >= 0),
-  status text NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','settled','released','exceeded','expired')),
+  status text NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','in_flight','settled','released','exceeded','expired')),
   actual_input_tokens integer CHECK (actual_input_tokens IS NULL OR actual_input_tokens >= 0),
   actual_output_tokens integer CHECK (actual_output_tokens IS NULL OR actual_output_tokens >= 0),
   actual_cost numeric(18,8) CHECK (actual_cost IS NULL OR actual_cost >= 0),
   usage_event_id uuid REFERENCES public.ai_usage_events(id) ON DELETE SET NULL,
   expires_at timestamptz NOT NULL,
+  provider_started_at timestamptz,
   settled_at timestamptz,
   released_at timestamptz,
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -46,7 +47,7 @@ CREATE TABLE IF NOT EXISTS public.ai_budget_reservations (
 );
 CREATE INDEX IF NOT EXISTS idx_ai_budget_reservations_active_currency
   ON public.ai_budget_reservations(currency,status,expires_at)
-  WHERE status='reserved';
+  WHERE status IN ('reserved','in_flight');
 CREATE INDEX IF NOT EXISTS idx_ai_budget_reservations_run
   ON public.ai_budget_reservations(run_id,created_at DESC);
 
