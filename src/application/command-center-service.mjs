@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ACTION, authorize } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
+import { routeApprovedMission } from "./orchestration-service.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = {
@@ -28,7 +29,7 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 async function bodyFor(readBody) { return await readBody(); }
 
 export async function handleCommandCenterRequest({ method, pathname, actor, readBody }) {
-  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
+  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/route$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
   if (!handled) return null;
   if (method === "GET") { const readAccess = authorize({ role: actor.role, action: ACTION.VIEW_REPORTS }); if (!readAccess.allowed) fail(readAccess.reason, 403); }
   const sql = getDatabase();
@@ -95,6 +96,12 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
       await audit(tx,actor,"pole.updated","organizational_unit",poleMatch[1],{name,status:b.status}); return rows[0];
     });
     return { status: 200, payload: { pole } };
+  }
+  const routeMissionMatch = pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/route$/i);
+  if (method === "POST" && routeMissionMatch) {
+    permission(actor);
+    const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
+    return { status: result.routed ? 200 : 409, payload: result };
   }
   if (method === "POST" && pathname === "/api/missions") {
     permission(actor); const b = await bodyFor(readBody);
