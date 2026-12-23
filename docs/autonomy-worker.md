@@ -27,6 +27,8 @@ Claims use PostgreSQL row locks with `SKIP LOCKED`, lease expiry, attempt ceilin
 
 ## Director-led mission handoff
 
-Commanded missions are now routed to the pole's active designated director. The Prime Minister does not select contributors at routing time; the director receives the first assigned work item and is responsible for deciding whether any teammates are needed. This is a handoff boundary only: no director reasoning worker or teammate work-item claim/lease runtime exists yet.\n\n## Not yet implemented
+Commanded missions are now routed to the pole's active designated director. The Prime Minister does not select contributors at routing time; the director receives the first assigned work item and is responsible for deciding whether any teammates are needed. This is a handoff boundary only: no director reasoning worker or teammate work-item claim/lease runtime exists yet.
+
+## Not yet implemented
 
 This branch does not contain the agent reasoning/execution worker, initiative discovery, tool execution, recurring trigger infrastructure, or provider integration for proactive work. The queue endpoints alone do not make agents autonomous. Do not activate pole autonomy or deploy a recurring trigger until those pieces and the approval/budget gates have been reviewed and tested.
