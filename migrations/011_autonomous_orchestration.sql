@@ -2,6 +2,9 @@
 -- This migration is proposed on the feature branch only. Production application requires separate approval.
 BEGIN;
 
+ALTER TABLE public.missions
+  ADD COLUMN IF NOT EXISTS required_capabilities jsonb NOT NULL DEFAULT '[]'::jsonb;
+
 CREATE TABLE IF NOT EXISTS public.pole_mandates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   unit_id uuid NOT NULL UNIQUE REFERENCES public.organizational_units(id) ON DELETE CASCADE,
