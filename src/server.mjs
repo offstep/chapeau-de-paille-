@@ -145,7 +145,7 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
         }
         if (url.pathname === "/internal/work-items/claim") {
           const body = await readJsonBody(request);
-          const result = await claimNextAssignedWorkItem({ agentId: body.agentId, workerId: body.workerId, leaseSeconds: body.leaseSeconds });
+          const result = await claimNextAssignedWorkItem({ workerId: body.workerId, leaseSeconds: body.leaseSeconds });
           return sendJson(response, 200, result);
         }
         const delegationMatch = url.pathname.match(/^\/internal\/work-items\/([0-9a-f-]{36})\/delegate$/i);
