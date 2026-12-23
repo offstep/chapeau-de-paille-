@@ -48,7 +48,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     return { status: 200, payload: { projects } };
   }
   if (method === "GET" && pathname === "/api/poles") {
-    const poles = await sql.unsafe("SELECT id,name,unit_type,parent_id,status,metadata,created_at,updated_at FROM organizational_units WHERE unit_type='pole' ORDER BY name LIMIT 100");
+    const poles = await sql.unsafe("SELECT u.id,u.name,u.unit_type,u.parent_id,u.status,u.metadata,u.created_at,u.updated_at,pm.mandate,pm.objectives,pm.autonomy_enabled,pm.cadence_minutes,pm.cycle_budget_limit,pm.monthly_budget_limit,pm.director_agent_id FROM organizational_units u LEFT JOIN pole_mandates pm ON pm.unit_id=u.id WHERE u.unit_type='pole' ORDER BY u.name LIMIT 100");
     return { status: 200, payload: { poles } };
   }
   if (method === "POST" && pathname === "/api/projects") {
@@ -81,8 +81,12 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if (method === "POST" && pathname === "/api/poles") {
     permission(actor); const b = await bodyFor(readBody); const name = clean(b.name,2,120,"Nom de pôle invalide.");
     const id = randomUUID(); const pole = await sql.begin(async tx => {
-      const rows = await tx.unsafe("INSERT INTO organizational_units(id,name,unit_type,parent_id,status,metadata) VALUES($1,$2,'pole',$3,$4,$5::jsonb) RETURNING *",[id,name,b.parent_id || null,statuses.pole.includes(b.status)?b.status:"active",json(b.metadata)]);
-      await audit(tx,actor,"pole.created","organizational_unit",id,{name}); return rows[0];
+      const mandate = clean(b.mandate ?? "",0,4000,"Mandat trop long.");
+      const objectives = Array.isArray(b.objectives) ? b.objectives.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20) : [];
+      const parentId = b.parent_id || (await tx.unsafe("SELECT id FROM organizational_units WHERE unit_type='prime_minister' ORDER BY created_at LIMIT 1"))[0]?.id || null;
+      const rows = await tx.unsafe("INSERT INTO organizational_units(id,name,unit_type,parent_id,status,metadata) VALUES($1,$2,'pole',$3,$4,$5::jsonb) RETURNING *",[id,name,parentId,statuses.pole.includes(b.status)?b.status:"active",json(b.metadata)]);
+      await tx.unsafe("INSERT INTO pole_mandates(unit_id,mandate,objectives,autonomy_enabled,cadence_minutes,cycle_budget_limit,monthly_budget_limit) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7)",[id,mandate,JSON.stringify(objectives),b.autonomy_enabled===true,Math.max(60,Math.min(10080,Number(b.cadence_minutes)||360)),Math.max(0,Number(b.cycle_budget_limit)||0),Math.max(0,Number(b.monthly_budget_limit)||0)]);
+      await audit(tx,actor,"pole.created","organizational_unit",id,{name,mandate,objectives}); return {...rows[0],mandate,objectives,autonomy_enabled:b.autonomy_enabled===true};
     });
     return { status: 201, payload: { pole } };
   }
@@ -93,7 +97,10 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const pole = await sql.begin(async tx => {
       const rows = await tx.unsafe("UPDATE organizational_units SET name=$2,status=$3,updated_at=now() WHERE id=$1 AND unit_type='pole' RETURNING *",[poleMatch[1],name,b.status]);
       if (!rows[0]) fail("Pôle introuvable.",404);
-      await audit(tx,actor,"pole.updated","organizational_unit",poleMatch[1],{name,status:b.status}); return rows[0];
+      const mandate = clean(b.mandate ?? "",0,4000,"Mandat trop long.");
+      const objectives = Array.isArray(b.objectives) ? b.objectives.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20) : [];
+      const mandateRows = await tx.unsafe("INSERT INTO pole_mandates(unit_id,mandate,objectives,autonomy_enabled,cadence_minutes,cycle_budget_limit,monthly_budget_limit) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7) ON CONFLICT(unit_id) DO UPDATE SET mandate=EXCLUDED.mandate,objectives=EXCLUDED.objectives,autonomy_enabled=EXCLUDED.autonomy_enabled,cadence_minutes=EXCLUDED.cadence_minutes,cycle_budget_limit=EXCLUDED.cycle_budget_limit,monthly_budget_limit=EXCLUDED.monthly_budget_limit,updated_at=now() RETURNING *",[poleMatch[1],mandate,JSON.stringify(objectives),b.autonomy_enabled===true,Math.max(60,Math.min(10080,Number(b.cadence_minutes)||360)),Math.max(0,Number(b.cycle_budget_limit)||0),Math.max(0,Number(b.monthly_budget_limit)||0)]);
+      await audit(tx,actor,"pole.updated","organizational_unit",poleMatch[1],{name,status:b.status,mandate,objectives,autonomy_enabled:b.autonomy_enabled===true}); return {...rows[0],...mandateRows[0]};
     });
     return { status: 200, payload: { pole } };
   }
