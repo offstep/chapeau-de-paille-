@@ -8,18 +8,23 @@ import type { Integration } from "../types";
  */
 let tokenProvider: () => Promise<string | null> = async () => null;
 
+type WorkspaceRecord = { id: string; [key: string]: unknown };
+type WorkspaceOverview = {
+  agents: WorkspaceRecord[]; missions: WorkspaceRecord[]; projects: WorkspaceRecord[];
+  poles: WorkspaceRecord[]; events: WorkspaceRecord[]; generatedAt: string;
+};
 type WorkspaceApi = {
-  overview: () => Promise<any>;
-  projects: () => Promise<any[]>;
-  poles: () => Promise<any[]>;
-  createProject: (body: any) => Promise<any>;
-  updateProject: (id: string, body: any) => Promise<any>;
-  createPole: (body: any) => Promise<any>;
-  updatePole: (id: string, body: any) => Promise<any>;
-  createMission: (body: any) => Promise<any>;
-  updateMission: (id: string, body: any) => Promise<any>;
-  createAgent: (body: any) => Promise<any>;
-  updateAgent: (id: string, body: any) => Promise<any>;
+  overview: () => Promise<WorkspaceOverview>;
+  projects: () => Promise<WorkspaceRecord[]>;
+  poles: () => Promise<WorkspaceRecord[]>;
+  createProject: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updateProject: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  createPole: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updatePole: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  createMission: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updateMission: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  createAgent: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updateAgent: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
 };
 type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi };
 
