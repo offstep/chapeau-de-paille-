@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
 import { enqueueDueProactiveCycles, claimNextProactiveCycle, heartbeatProactiveCycle, finishProactiveCycle, getAutonomyStatus, setAutonomyControl } from "./application/autonomy-scheduler.mjs";
+import { claimNextAssignedWorkItem, heartbeatAssignedWorkItem, finishAssignedWorkItem } from "./application/work-item-worker.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
@@ -118,7 +119,9 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       const workerRoute = url.pathname === "/internal/autonomy/tick" ||
         url.pathname === "/internal/autonomy/claim" ||
-        /^\/internal\/autonomy\/runs\/[0-9a-f-]{36}\/(heartbeat|finish)$/i.test(url.pathname);
+        /^\/internal\/autonomy\/runs\/[0-9a-f-]{36}\/(heartbeat|finish)$/i.test(url.pathname) ||
+        url.pathname === "/internal/work-items/claim" ||
+        /^\/internal\/work-items\/[0-9a-f-]{36}\/(heartbeat|finish)$/i.test(url.pathname);
       if (workerRoute) {
         const expected = typeof env.AUTONOMY_WORKER_SECRET === "string" ? env.AUTONOMY_WORKER_SECRET : "";
         const supplied = typeof request.headers["x-autonomy-worker-secret"] === "string" ? request.headers["x-autonomy-worker-secret"] : "";
@@ -139,6 +142,22 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           const body = await readJsonBody(request);
           const result = await claimNextProactiveCycle({ workerId: body.workerId, leaseSeconds: body.leaseSeconds });
           return sendJson(response, 200, result);
+        }
+        if (url.pathname === "/internal/work-items/claim") {
+          const body = await readJsonBody(request);
+          const result = await claimNextAssignedWorkItem({ agentId: body.agentId, workerId: body.workerId, leaseSeconds: body.leaseSeconds });
+          return sendJson(response, 200, result);
+        }
+        const workItemMatch = url.pathname.match(/^\/internal\/work-items\/([0-9a-f-]{36})\/(heartbeat|finish)$/i);
+        if (workItemMatch?.[2] === "heartbeat") {
+          const body = await readJsonBody(request);
+          const result = await heartbeatAssignedWorkItem({ workItemId: workItemMatch[1], agentId: body.agentId, workerId: body.workerId, leaseSeconds: body.leaseSeconds });
+          return sendJson(response, 200, result);
+        }
+        if (workItemMatch?.[2] === "finish") {
+          const body = await readJsonBody(request);
+          const result = await finishAssignedWorkItem({ workItemId: workItemMatch[1], agentId: body.agentId, workerId: body.workerId, result: body.result, error: body.error });
+          return sendJson(response, result.finished ? 200 : 409, result);
         }
         const match = url.pathname.match(/^\/internal\/autonomy\/runs\/([0-9a-f-]{36})\/(heartbeat|finish)$/i);
         if (match?.[2] === "heartbeat") {
