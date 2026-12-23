@@ -7,9 +7,26 @@ import type { Integration } from "../types";
  * Les clés des fournisseurs et les identifiants de base de données restent côté backend.
  */
 let tokenProvider: () => Promise<string | null> = async () => null;
+
+type WorkspaceApi = {
+  overview: () => Promise<any>;
+  projects: () => Promise<any[]>;
+  poles: () => Promise<any[]>;
+  createProject: (body: any) => Promise<any>;
+  updateProject: (id: string, body: any) => Promise<any>;
+  createPole: (body: any) => Promise<any>;
+  updatePole: (id: string, body: any) => Promise<any>;
+  createMission: (body: any) => Promise<any>;
+  updateMission: (id: string, body: any) => Promise<any>;
+  createAgent: (body: any) => Promise<any>;
+  updateAgent: (id: string, body: any) => Promise<any>;
+};
+type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi };
+
+
 export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
 
-export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: { overview: () => Promise<any>; projects: () => Promise<any[]>; poles: () => Promise<any[]>; createProject: (body: any) => Promise<any>; updateProject: (id: string, body: any) => Promise<any>; createPole: (body: any) => Promise<any>; updatePole: (id: string, body: any) => Promise<any>; createMission: (body: any) => Promise<any>; updateMission: (id: string, body: any) => Promise<any>; createAgent: (body: any) => Promise<any>; updateAgent: (id: string, body: any) => Promise<any> } } {
+export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi {
   async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<R> {
     let token: string | null;
     try {
@@ -136,5 +153,5 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api & { skil
         };
       }
     }
-  } as any;
+  } as ExtendedApi;
 }
