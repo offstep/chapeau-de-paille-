@@ -23,10 +23,10 @@ test("selects capable active agents and factors in experience and workload", () 
   assert.equal(ranked.length,3);
 });
 
-test("does not invent agent capability matches", () => {
+test("does not assign an agent without a matching capability", () => {
   assert.deepEqual(chooseAgents({requiredCapabilities:["cybersécurité"],agents:[
     {id:"a",name:"A",status:"active",capabilities:["design graphique"]}
-  ]}),[{id:"a",name:"A",status:"active",capabilities:["design graphique"],experience_xp:undefined,active_workload:undefined,score:0.15,rationale:{capabilityFit:0,experienceXp:0,activeWorkload:0,capacityScore:1}}]);
+  ]}),[]);
 });
 
 test("creates deterministic idempotency keys", () => {
