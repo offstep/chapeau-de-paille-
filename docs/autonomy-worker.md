@@ -27,7 +27,7 @@ Claims use PostgreSQL row locks with `SKIP LOCKED`, lease expiry, attempt ceilin
 
 ## Director-led mission handoff
 
-Commanded missions are now routed to the pole's active designated director. The Prime Minister does not select contributors at routing time; the director receives the first assigned work item and is responsible for deciding whether any teammates are needed. This is a handoff boundary only: no director reasoning worker or teammate work-item claim/lease runtime exists yet.
+Commanded missions are routed to the pole's active designated director. The Prime Minister does not select contributors at routing time. The director receives the first work item, can delegate child work to selected teammates, and is reactivated when those teammates finish. The actual reasoning/execution worker that makes the director's decisions is still not implemented.
 
 ## Not yet implemented
 
@@ -36,7 +36,7 @@ This branch does not contain the agent reasoning/execution worker, initiative di
 
 ## Assigned work-item worker contract
 
-The internal worker can claim a work item only for the specified active agent, and only when that item is assigned to that agent in the same active pole. This is an event/queue-driven activation boundary: agents do not receive their own recurring schedules. A central dispatcher may poll the queue, but an agent's reasoning should run only after an assignment exists.
+A single internal dispatcher claims the next work item globally and receives the assigned active agent profile. This is an event/queue-driven activation boundary: agents do not receive their own recurring schedules. The dispatcher wakes an agent only after a director has created an assignment.
 
 - `POST /internal/work-items/claim`: JSON `{"workerId":"dispatcher-01","leaseSeconds":120}`. The dispatcher claims the next assigned item globally and receives the assigned agent profile with it; it does not poll each agent separately.
 - `POST /internal/work-items/:workItemId/heartbeat`: renew the lease for the assigned agent and worker.
