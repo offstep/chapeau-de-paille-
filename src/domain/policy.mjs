@@ -37,7 +37,10 @@ export const ACTION = Object.freeze({
   RECORD_AI_USAGE: "record_ai_usage",
   RECORD_REVENUE: "record_revenue",
   CONFIRM_REVENUE: "confirm_revenue",
-  MANAGE_USERS: "manage_users"
+  MANAGE_USERS: "manage_users",
+  MANAGE_CATALOG: "manage_catalog",
+  MANAGE_INTEGRATIONS: "manage_integrations",
+  MANAGE_WORKSPACE: "manage_workspace"
 });
 
 const grants = Object.freeze({
@@ -63,7 +66,10 @@ const grants = Object.freeze({
   [ACTION.RECORD_AI_USAGE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.STATE_MAJOR]),
   [ACTION.RECORD_REVENUE]: Object.freeze([ROLE.PRESIDENT, ROLE.PRIME_MINISTER, ROLE.MINISTER]),
   [ACTION.CONFIRM_REVENUE]: Object.freeze([ROLE.PRESIDENT]),
-  [ACTION.MANAGE_USERS]: Object.freeze([ROLE.PRESIDENT, ROLE.ADMIN])
+  [ACTION.MANAGE_USERS]: Object.freeze([ROLE.PRESIDENT, ROLE.ADMIN]),
+  [ACTION.MANAGE_CATALOG]: Object.freeze([ROLE.PRESIDENT, ROLE.ADMIN]),
+  [ACTION.MANAGE_INTEGRATIONS]: Object.freeze([ROLE.PRESIDENT, ROLE.ADMIN]),
+  [ACTION.MANAGE_WORKSPACE]: Object.freeze([ROLE.PRESIDENT, ROLE.ADMIN, ROLE.STATE_MAJOR, ROLE.PRIME_MINISTER])
 });
 
 export function authorize({ role, action, context = {} }) {

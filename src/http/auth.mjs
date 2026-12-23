@@ -11,11 +11,12 @@ function getNeonVerifier(env) {
     throw new Error("NEON_AUTH_BASE_URL et NEON_AUTH_JWKS_URL sont requis.");
   }
   remoteJwks ??= createRemoteJWKSet(new URL(env.NEON_AUTH_JWKS_URL));
-  const issuer = env.NEON_AUTH_BASE_URL.endsWith("/") ? env.NEON_AUTH_BASE_URL.slice(0, -1) : env.NEON_AUTH_BASE_URL;
+  // Neon Auth signe les JWT avec l’origine de son hôte comme issuer ; le chemin de base (/database/auth) reste utilisé pour les endpoints, pas pour iss.
+  const issuer = new URL(env.NEON_AUTH_BASE_URL).origin;
   return { jwks: remoteJwks, issuer };
 }
 
-export async function authenticateBearer(authorization, env = process.env) {
+export async function authenticateBearer(authorization, env = process.env, dependencies = {}) {
   if (typeof authorization !== "string" || !authorization.toLowerCase().startsWith("bearer ")) return null;
   const token = authorization.slice(7).trim();
   if (!token) return null;
@@ -25,7 +26,7 @@ export async function authenticateBearer(authorization, env = process.env) {
       const { jwks, issuer } = getNeonVerifier(env);
       const { payload } = await jwtVerify(token, jwks, { issuer });
       if (typeof payload.sub !== "string" || !payload.sub) return null;
-      const sql = getDatabase();
+      const sql = (dependencies.getDatabase ?? getDatabase)();
       const rows = await sql.unsafe(
         "SELECT auth_user_id, email, role, status FROM app_user_roles WHERE auth_user_id=$1 LIMIT 1",
         [payload.sub]
