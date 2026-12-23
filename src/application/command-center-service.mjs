@@ -35,7 +35,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if (method === "GET" && pathname === "/api/command-center/overview") {
     const [agents, missions, projects, poles, events] = await Promise.all([
       sql.unsafe("SELECT a.id,a.name,a.status,a.role,a.unit_id,a.project_id,a.updated_at,work.title AS current_mission_title,work.status AS current_mission_status,work.progress AS current_mission_progress FROM agents a LEFT JOIN LATERAL (SELECT m.title,m.status,m.progress FROM mission_agents ma JOIN missions m ON m.id=ma.mission_id WHERE ma.agent_id=a.id AND m.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN ma.assignment_role='lead' THEN 0 ELSE 1 END,m.updated_at DESC LIMIT 1) work ON true ORDER BY a.updated_at DESC LIMIT 100"),
-      sql.unsafe("SELECT id,title,status,priority,progress,project_id,unit_id,updated_at FROM missions WHERE status NOT IN ('completed','cancelled') ORDER BY updated_at DESC LIMIT 100"),
+      sql.unsafe("SELECT m.id,m.title,m.status,m.priority,m.progress,m.project_id,m.unit_id,m.lead_agent_id,m.updated_at,COALESCE((SELECT json_agg(ma.agent_id) FROM mission_agents ma WHERE ma.mission_id=m.id),'[]'::json) AS agent_ids FROM missions m WHERE m.status NOT IN ('completed','cancelled') ORDER BY m.updated_at DESC LIMIT 100"),
       sql.unsafe("SELECT id,name,status,pole_id,updated_at FROM projects WHERE status <> 'archived' ORDER BY updated_at DESC LIMIT 50"),
       sql.unsafe("SELECT id,name,status,updated_at FROM organizational_units WHERE unit_type='pole' ORDER BY name LIMIT 50"),
       sql.unsafe("SELECT id,action,entity_type,entity_id,occurred_at FROM audit_events ORDER BY occurred_at DESC LIMIT 30")
