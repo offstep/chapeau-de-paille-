@@ -30,10 +30,11 @@ export function normalizeDirectorDelegations({delegations,directorAgentId} = {})
       throw Object.assign(new Error(`Tâche déléguée ${index+1} invalide.`),{statusCode:400});
     }
     const assignedAgentId = String(task.assignedAgentId ?? "");
-    if (!UUID.test(assignedAgentId) || assignedAgentId === directorAgentId || seen.has(assignedAgentId)) {
+    const normalizedAgentId = assignedAgentId.toLowerCase();
+    if (!UUID.test(assignedAgentId) || normalizedAgentId === directorAgentId.toLowerCase() || seen.has(normalizedAgentId)) {
       throw Object.assign(new Error(`Agent destinataire invalide ou répété pour la tâche ${index+1}.`),{statusCode:400});
     }
-    seen.add(assignedAgentId);
+    seen.add(normalizedAgentId);
     const title = typeof task.title === "string" ? task.title.trim() : "";
     const objective = typeof task.objective === "string" ? task.objective.trim() : "";
     if (title.length < 2 || title.length > 180) throw Object.assign(new Error(`Titre invalide pour la tâche ${index+1}.`),{statusCode:400});
