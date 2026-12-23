@@ -38,4 +38,5 @@ test("rejects duplicate recipients and self-delegation", async () => {
   const task = {assignedAgentId:otherAgentId,title:"Analyse",objective:"Faire une analyse utile."};
   assert.throws(() => normalizeDirectorDelegations({directorAgentId,delegations:[task,task]}),/répété/);
   assert.throws(() => normalizeDirectorDelegations({directorAgentId,delegations:[{...task,assignedAgentId:directorAgentId}]}),/invalide/);
+  assert.throws(() => normalizeDirectorDelegations({directorAgentId,delegations:[{...task,assignedAgentId:directorAgentId.toUpperCase()}]}),/invalide/);
 });
