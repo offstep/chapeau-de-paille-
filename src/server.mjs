@@ -124,6 +124,9 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
 
+      const commandCenterResponse = await handleCommandCenterRequest({ method: request.method, pathname: url.pathname, actor, readBody: () => readJsonBody(request) });
+      if (commandCenterResponse) return sendJson(response, commandCenterResponse.status, commandCenterResponse.payload);
+
       if (request.method === "GET" && url.pathname === "/api/me") {
         return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
       }
