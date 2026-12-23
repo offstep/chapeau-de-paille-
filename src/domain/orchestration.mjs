@@ -17,7 +17,7 @@ function scoreOverlap(needles, haystack) {
 export function rankPoles({ mission, poles = [] }) {
   const missionText = [mission?.title, mission?.objective, mission?.instructions].filter(Boolean).join(" ");
   return poles
-    .filter(pole => pole.status === "active" && pole.mandate_status !== "paused")
+    .filter(pole => pole.status === "active" && pole.mandate_status !== "paused" && (String(pole.mandate ?? "").trim() || (Array.isArray(pole.objectives) && pole.objectives.length > 0)))
     .map(pole => {
       const mandate = [pole.mandate, ...(Array.isArray(pole.objectives)?pole.objectives:[])].join(" ");
       const fit = scoreOverlap(missionText, mandate);
