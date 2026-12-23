@@ -1,0 +1,112 @@
+import {
+  calculateNextCycleAt,
+  createProactiveCycleIdempotencyKey,
+  normalizeCycleBatchSize,
+  normalizeLeaseSeconds
+} from "../domain/autonomy-scheduler.mjs";
+import { getDatabase } from "../infrastructure/database.mjs";
+
+const readControl = async tx => {
+  const rows = await tx.unsafe(
+    "SELECT globally_paused,emergency_stopped FROM autonomy_controls WHERE singleton=true FOR UPDATE"
+  );
+  return rows[0] ?? { globally_paused: true, emergency_stopped: true };
+};
+
+export async function enqueueDueProactiveCycles({ limit = 10, now = new Date() } = {}) {
+  const batchSize = normalizeCycleBatchSize(limit);
+  const sql = getDatabase();
+  return sql.begin(async tx => {
+    const control = await readControl(tx);
+    if (control.globally_paused || control.emergency_stopped) {
+      return { queued: 0, skipped: true, reason: control.emergency_stopped ? "emergency_stop" : "globally_paused" };
+    }
+
+    const due = await tx.unsafe(
+      "SELECT pm.unit_id,pm.mandate,pm.objectives,pm.cadence_minutes,pm.cycle_budget_limit,pm.max_steps_per_cycle,pm.next_cycle_at,u.name AS pole_name FROM pole_mandates pm JOIN organizational_units u ON u.id=pm.unit_id WHERE pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active' AND pm.next_cycle_at IS NOT NULL AND pm.next_cycle_at <= $1 ORDER BY pm.next_cycle_at,pm.unit_id FOR UPDATE OF pm SKIP LOCKED LIMIT $2",
+      [now, batchSize]
+    );
+
+    const queued = [];
+    for (const pole of due) {
+      const scheduledFor = new Date(pole.next_cycle_at);
+      const idempotencyKey = createProactiveCycleIdempotencyKey({ poleId: pole.unit_id, scheduledFor });
+      const rationale = {
+        trigger: "scheduled_pole_cycle",
+        scheduledFor: scheduledFor.toISOString(),
+        poleName: pole.pole_name,
+        mandate: pole.mandate,
+        objectives: Array.isArray(pole.objectives) ? pole.objectives : [],
+        maxSteps: pole.max_steps_per_cycle
+      };
+      const inserted = await tx.unsafe(
+        "INSERT INTO orchestration_runs(run_type,mission_id,pole_id,status,idempotency_key,requested_by,routing_rationale,assigned_agent_ids,budget_limit) VALUES('proactive_cycle',NULL,$1,'queued',$2,'scheduler',$3::jsonb,'{}',$4) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id,pole_id,status,idempotency_key,created_at",
+        [pole.unit_id,idempotencyKey,JSON.stringify(rationale),pole.cycle_budget_limit]
+      );
+      const nextCycleAt = calculateNextCycleAt({ scheduledFor, cadenceMinutes: pole.cadence_minutes, now });
+      await tx.unsafe(
+        "UPDATE pole_mandates SET next_cycle_at=$2,updated_at=now() WHERE unit_id=$1",
+        [pole.unit_id,nextCycleAt]
+      );
+      if (inserted[0]) {
+        queued.push(inserted[0]);
+        await tx.unsafe(
+          "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('system',NULL,'autonomy.cycle.queued','organizational_unit',$1,$2::jsonb)",
+          [pole.unit_id,JSON.stringify({run_id:inserted[0].id,scheduled_for:scheduledFor.toISOString(),next_cycle_at:nextCycleAt.toISOString()})]
+        );
+      }
+    }
+    return { queued: queued.length, runs: queued, skipped: false };
+  });
+}
+
+export async function claimNextProactiveCycle({ workerId, leaseSeconds = 120 } = {}) {
+  if (typeof workerId !== "string" || !/^[a-zA-Z0-9._:-]{3,120}$/.test(workerId)) {
+    throw Object.assign(new Error("Identifiant de worker invalide."), { statusCode: 400 });
+  }
+  const lease = normalizeLeaseSeconds(leaseSeconds);
+  const sql = getDatabase();
+  return sql.begin(async tx => {
+    const control = await readControl(tx);
+    if (control.globally_paused || control.emergency_stopped) {
+      return { claimed: false, reason: control.emergency_stopped ? "emergency_stop" : "globally_paused" };
+    }
+    await tx.unsafe(
+      "UPDATE orchestration_runs SET status='failed',error_code='lease_exhausted',error_summary='Le bail a expiré après le nombre maximal de tentatives.',completed_at=now(),updated_at=now() WHERE run_type='proactive_cycle' AND status='running' AND lease_expires_at < now() AND attempt_count >= max_attempts"
+    );
+    const rows = await tx.unsafe(
+      "WITH candidate AS (SELECT id FROM orchestration_runs WHERE run_type='proactive_cycle' AND (status='queued' OR (status='running' AND lease_expires_at < now() AND attempt_count < max_attempts)) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE orchestration_runs r SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(r.started_at,now()),attempt_count=r.attempt_count+1,updated_at=now() FROM candidate WHERE r.id=candidate.id RETURNING r.id,r.pole_id,r.status,r.idempotency_key,r.routing_rationale,r.budget_limit,r.attempt_count,r.max_attempts,r.lease_expires_at",
+      [workerId,lease]
+    );
+    return rows[0] ? { claimed: true, run: rows[0] } : { claimed: false, reason: "queue_empty" };
+  });
+}
+
+export async function heartbeatProactiveCycle({ runId, workerId, leaseSeconds = 120 } = {}) {
+  const lease = normalizeLeaseSeconds(leaseSeconds);
+  const sql = getDatabase();
+  return sql.begin(async tx => {
+    const control = await readControl(tx);
+    if (control.globally_paused || control.emergency_stopped) {
+      return { renewed: false, stopRequested: true, reason: control.emergency_stopped ? "emergency_stop" : "globally_paused" };
+    }
+    const rows = await tx.unsafe(
+      "UPDATE orchestration_runs SET heartbeat_at=now(),lease_expires_at=now()+($3 * interval '1 second'),updated_at=now() WHERE id=$1 AND run_type='proactive_cycle' AND status='running' AND lease_owner=$2 RETURNING id,lease_expires_at",
+      [runId,workerId,lease]
+    );
+    return rows[0] ? { renewed: true, run: rows[0] } : { renewed: false, stopRequested: false, reason: "lease_not_owned" };
+  });
+}
+
+export async function finishProactiveCycle({ runId, workerId, result = {}, error = null } = {}) {
+  const safeResult = result && typeof result === "object" && !Array.isArray(result) ? result : {};
+  const status = error ? "failed" : "succeeded";
+  const errorCode = error && typeof error.code === "string" ? error.code.slice(0,80) : null;
+  const errorSummary = error && typeof error.message === "string" ? error.message.slice(0,500) : null;
+  const sql = getDatabase();
+  const rows = await sql.unsafe(
+    "UPDATE orchestration_runs SET status=$3,result=$4::jsonb,error_code=$5,error_summary=$6,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND run_type='proactive_cycle' AND status='running' AND lease_owner=$2 RETURNING id,status,completed_at",
+    [runId,workerId,status,JSON.stringify(safeResult),errorCode,errorSummary]
+  );
+  return rows[0] ? { finished: true, run: rows[0] } : { finished: false, reason: "lease_not_owned" };
+}
