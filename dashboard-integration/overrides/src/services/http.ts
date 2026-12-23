@@ -7,9 +7,31 @@ import type { Integration } from "../types";
  * Les clés des fournisseurs et les identifiants de base de données restent côté backend.
  */
 let tokenProvider: () => Promise<string | null> = async () => null;
+
+type WorkspaceRecord = { id: string; [key: string]: unknown };
+type WorkspaceOverview = {
+  agents: WorkspaceRecord[]; missions: WorkspaceRecord[]; projects: WorkspaceRecord[];
+  poles: WorkspaceRecord[]; events: WorkspaceRecord[]; generatedAt: string;
+};
+type WorkspaceApi = {
+  overview: () => Promise<WorkspaceOverview>;
+  projects: () => Promise<WorkspaceRecord[]>;
+  poles: () => Promise<WorkspaceRecord[]>;
+  createProject: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updateProject: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  createPole: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updatePole: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  createMission: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updateMission: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  createAgent: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  updateAgent: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+};
+type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi };
+
+
 export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
 
-export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
+export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi {
   async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<R> {
     let token: string | null;
     try {
@@ -47,7 +69,15 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
     return data as R;
   }
 
-  const get = <R>(path: string, key: string) => call<Record<string, R>>("GET", path).then(d => d[key]);
+  const pendingGets = new Map<string, Promise<Record<string, unknown>>>();
+  const get = <R>(path: string, key: string): Promise<R> => {
+    let pending = pendingGets.get(path);
+    if (!pending) {
+      pending = call<Record<string, unknown>>("GET", path).finally(() => pendingGets.delete(path));
+      pendingGets.set(path, pending);
+    }
+    return pending.then(data => data[key] as R);
+  };
   const post = (path: string, body: unknown = {}) => call<unknown>("POST", path, body).then(() => undefined);
   const put = (path: string, body: unknown) => call<unknown>("PUT", path, body).then(() => undefined);
   const message = (path: string, body: unknown = {}) => call<{ message: string }>("POST", path, body).then(d => d.message);
@@ -55,6 +85,19 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
 
   return {
     mode: "http",
+    workspace: {
+      overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),
+      projects: () => get<any[]>("/api/projects", "projects"),
+      poles: () => get<any[]>("/api/poles", "poles"),
+      createProject: (body: any) => call<{ project: any }>("POST", "/api/projects", body).then(d => d.project),
+      updateProject: (id: string, body: any) => call<{ project: any }>("PUT", "/api/projects/" + e(id), body).then(d => d.project),
+      createPole: (body: any) => call<{ pole: any }>("POST", "/api/poles", body).then(d => d.pole),
+      updatePole: (id: string, body: any) => call<{ pole: any }>("PUT", "/api/poles/" + e(id), body).then(d => d.pole),
+      createMission: (body: any) => call<{ mission: any }>("POST", "/api/missions", body).then(d => d.mission),
+      updateMission: (id: string, body: any) => call<{ mission: any }>("PUT", "/api/missions/" + e(id), body).then(d => d.mission),
+      createAgent: (body: any) => call<{ agent: any }>("POST", "/api/agents", body).then(d => d.agent),
+      updateAgent: (id: string, body: any) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
+    },
     skillUsage: { overview: () => get("/api/skill-usage/overview", "skillUsage") },
     system: {
       status: async () => {
@@ -123,5 +166,5 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
         };
       }
     }
-  } as Api & { skillUsage: { overview: () => Promise<unknown> } };
+  } as ExtendedApi;
 }
