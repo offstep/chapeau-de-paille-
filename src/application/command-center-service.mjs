@@ -97,7 +97,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     });
     return { status: 200, payload: { pole } };
   }
-  const routeMissionMatch = pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/route$/i);
+  const routeMissionMatch = pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/route$/i);
   if (method === "POST" && routeMissionMatch) {
     permission(actor);
     const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
