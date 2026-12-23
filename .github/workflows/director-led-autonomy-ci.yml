@@ -1,0 +1,25 @@
+name: Director-led autonomy checks
+
+on:
+  push:
+    branches: [feat/director-led-autonomy]
+  pull_request:
+    branches: [feat/autonomy-scheduler-foundation]
+
+permissions:
+  contents: read
+
+jobs:
+  director-autonomy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Check syntax
+        run: npm run check
+      - name: Run tests
+        run: npm test
