@@ -2,9 +2,9 @@ name: Chapeau de Paille CI
 
 on:
   push:
-    branches: [main, feature/phase-1-central-wallet, feat/dashboard-backend-speckit, feat/director-led-autonomy]
+    branches: [main, feature/phase-1-central-wallet, feat/dashboard-backend-speckit, feat/director-led-autonomy, feat/director-decision-contract]
   pull_request:
-    branches: [main, feat/dashboard-backend-speckit, feat/autonomy-scheduler-foundation]
+    branches: [main, feat/dashboard-backend-speckit, feat/autonomy-scheduler-foundation, feat/director-led-autonomy]
 
 permissions:
   contents: read
