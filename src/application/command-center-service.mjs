@@ -111,11 +111,10 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const priority = ["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal";
     const id = randomUUID();
     const mission = await sql.begin(async tx => {
-      const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,0) RETURNING *",
-        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.lead_agent_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null]);
-      const agentIds = Array.isArray(b.agent_ids)?[...new Set(b.agent_ids.filter(x=>typeof x==="string"&&UUID.test(x)))].slice(0,30):[];
-      for (const agentId of agentIds) await tx.unsafe("INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[id,agentId,agentId===b.lead_agent_id?"lead":"contributor"]);
-      await audit(tx,actor,"mission.created","mission",id,{title,status,priority,assignedAgents:agentIds.length}); return rows[0];
+      const requiredCapabilities = Array.isArray(b.required_capabilities) ? [...new Set(b.required_capabilities.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean))].slice(0,30) : [];
+      const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress,required_capabilities) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,$8,$9,$10,0,$11::jsonb) RETURNING *",
+        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null,JSON.stringify(requiredCapabilities)]);
+      await audit(tx,actor,"mission.created","mission",id,{title,status,priority,requiredCapabilities,assignedAgents:0}); return rows[0];
     });
     return { status: 201, payload: { mission } };
   }
