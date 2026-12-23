@@ -12,6 +12,10 @@ test("chooses the pole whose mandate best matches the mission", () => {
   assert.ok(selected.rationale.mandateFit > 0);
 });
 
+test("does not route to a pole with an empty mandate", () => {
+  assert.equal(choosePole({mission:{title:"Nouvelle mission"},poles:[{id:"empty",name:"Vide",status:"active",mandate:""}]}),null);
+});
+
 test("selects capable active agents and factors in experience and workload", () => {
   const ranked = rankAgents({requiredCapabilities:["analyse financière","prévisions"],agents:[
     {id:"junior",name:"Junior",status:"active",capabilities:["analyse financière","prévisions"],experience_xp:10,active_workload:0},
