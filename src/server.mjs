@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
 import { enqueueDueProactiveCycles, claimNextProactiveCycle, heartbeatProactiveCycle, finishProactiveCycle, getAutonomyStatus, setAutonomyControl } from "./application/autonomy-scheduler.mjs";
-import { claimNextAssignedWorkItem, heartbeatAssignedWorkItem, finishAssignedWorkItem } from "./application/work-item-worker.mjs";
+import { claimNextAssignedWorkItem, heartbeatAssignedWorkItem, finishAssignedWorkItem, delegateAssignedWorkItems } from "./application/work-item-worker.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
@@ -147,6 +147,12 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
           const body = await readJsonBody(request);
           const result = await claimNextAssignedWorkItem({ agentId: body.agentId, workerId: body.workerId, leaseSeconds: body.leaseSeconds });
           return sendJson(response, 200, result);
+        }
+        const delegationMatch = url.pathname.match(/^\/internal\/work-items\/([0-9a-f-]{36})\/delegate$/i);
+        if (delegationMatch) {
+          const body = await readJsonBody(request);
+          const result = await delegateAssignedWorkItems({ workItemId: delegationMatch[1], agentId: body.agentId, workerId: body.workerId, delegations: body.delegations });
+          return sendJson(response, result.delegated ? 200 : 409, result);
         }
         const workItemMatch = url.pathname.match(/^\/internal\/work-items\/([0-9a-f-]{36})\/(heartbeat|finish)$/i);
         if (workItemMatch?.[2] === "heartbeat") {
