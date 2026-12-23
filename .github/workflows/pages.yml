@@ -38,8 +38,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: city-3d/package-lock.json
       - name: Install city dependencies
         working-directory: city-3d
         run: npm install
