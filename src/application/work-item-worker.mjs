@@ -52,7 +52,7 @@ export async function heartbeatAssignedWorkItem({ workItemId, agentId, workerId,
       return {renewed:false,stopRequested:true,reason:control.emergency_stopped ? "emergency_stop" : "globally_paused"};
     }
     const rows = await tx.unsafe(
-      "UPDATE orchestration_work_items wi SET heartbeat_at=now(),lease_expires_at=now()+($4 * interval '1 second'),updated_at=now() FROM agents a JOIN organizational_units u ON u.id=a.unit_id JOIN orchestration_runs r ON r.id=wi.run_id WHERE wi.id=$1 AND wi.assigned_agent_id=$2 AND wi.lease_owner=$3 AND wi.status='running' AND a.id=wi.assigned_agent_id AND a.status='active' AND a.unit_id=wi.pole_id AND u.id=wi.pole_id AND u.status='active' AND r.status='running' RETURNING wi.id,wi.lease_expires_at",
+      "UPDATE orchestration_work_items wi SET heartbeat_at=now(),lease_expires_at=now()+($4 * interval '1 second'),updated_at=now() WHERE wi.id=$1 AND wi.assigned_agent_id=$2 AND wi.lease_owner=$3 AND wi.status='running' AND EXISTS (SELECT 1 FROM agents a JOIN organizational_units u ON u.id=a.unit_id WHERE a.id=wi.assigned_agent_id AND a.status='active' AND a.unit_id=wi.pole_id AND u.id=wi.pole_id AND u.status='active') AND EXISTS (SELECT 1 FROM orchestration_runs r WHERE r.id=wi.run_id AND r.status='running') RETURNING wi.id,wi.lease_expires_at",
       [workItemId,input.agentId,input.workerId,lease]
     );
     return rows[0] ? {renewed:true,workItem:rows[0]} : {renewed:false,stopRequested:true,reason:"lease_not_owned_or_agent_unavailable"};
