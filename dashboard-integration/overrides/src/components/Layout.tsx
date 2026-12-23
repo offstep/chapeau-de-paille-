@@ -8,7 +8,7 @@ import { ConfirmDialog } from "./ui";
 
 export const NAV = [
   ["", "Vue d'ensemble", lu.LuLayoutDashboard], ["organisation", "Organisation", lu.LuNetwork], ["agents", "Agents", lu.LuBot],
-  ["missions", "Missions", lu.LuTarget], ["skills", "Skills", lu.LuBlocks], ["integrations", "Centre des intégrations", lu.LuPlugZap],
+  ["missions", "Missions", lu.LuTarget], ["skills", "Skills", lu.LuBlocks], ["consommation", "Coût des skills", lu.LuChartNoAxesCombined], ["integrations", "Centre des intégrations", lu.LuPlugZap],
   ["activite", "Journal d'activité", lu.LuScrollText], ["entreprises", "Entreprises", lu.LuBuilding2], ["rapports", "Rapports", lu.LuChartColumn],
   ["parametres", "Paramètres", lu.LuSettings]
 ] as const;

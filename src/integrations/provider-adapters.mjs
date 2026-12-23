@@ -153,7 +153,7 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
       if (toolKey === "generate_text") {
         const text = extractText(data);
         if (!text) return { ok: false, message: "Le fournisseur n'a retourné aucun texte exploitable." };
-        return { ok: true, output: { text: text.slice(0, 50000) }, usage: data.usage ?? null };
+        return { ok: true, output: { text: text.slice(0, 50000) }, usage: data.usage ?? data.usageMetadata ?? null };
       }
       if (toolKey === "web_search") {
         const results = providerId === "tavily" ? data.results ?? [] : data.web?.results ?? [];
