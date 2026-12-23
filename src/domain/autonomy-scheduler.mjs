@@ -30,8 +30,6 @@ export function normalizeCycleBatchSize(value) {
 }
 
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 export function createProactiveDirectorAssignment({ poleId, poleName, directorAgentId, mandate, objectives = [], scheduledFor } = {}) {
   if (!UUID.test(String(poleId ?? ""))) throw new TypeError("poleId invalide.");
   if (!UUID.test(String(directorAgentId ?? ""))) throw new TypeError("directorAgentId invalide.");
@@ -46,7 +44,7 @@ export function createProactiveDirectorAssignment({ poleId, poleName, directorAg
     "Ne réalise aucune action externe, dépense, publication, modification de compte ou opération irréversible sans approbation humaine explicite.",
     `Mandat : ${String(mandate ?? "").slice(0,3000)}`,
     `Objectifs : ${JSON.stringify(safeObjectives).slice(0,5000)}`
-  ].join("\\n\\n");
+  ].join("\n\n");
   return {
     title: `Cycle proactif — ${String(poleName ?? "Pôle").trim().slice(0,140)}`,
     objective,
