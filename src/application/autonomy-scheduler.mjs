@@ -110,3 +110,39 @@ export async function finishProactiveCycle({ runId, workerId, result = {}, error
   );
   return rows[0] ? { finished: true, run: rows[0] } : { finished: false, reason: "lease_not_owned" };
 }
+
+export async function getAutonomyStatus() {
+  const sql = getDatabase();
+  const [controlRows, poles, runs] = await Promise.all([
+    sql.unsafe("SELECT globally_paused,emergency_stopped,updated_by,updated_at FROM autonomy_controls WHERE singleton=true"),
+    sql.unsafe("SELECT u.id,u.name,u.status,pm.autonomy_enabled,pm.paused_at,pm.cadence_minutes,pm.next_cycle_at,pm.cycle_budget_limit,pm.monthly_budget_limit FROM pole_mandates pm JOIN organizational_units u ON u.id=pm.unit_id ORDER BY u.name"),
+    sql.unsafe("SELECT status,COUNT(*)::int AS count FROM orchestration_runs WHERE run_type='proactive_cycle' GROUP BY status")
+  ]);
+  return {
+    control: controlRows[0] ?? {globally_paused:true,emergency_stopped:true},
+    poles,
+    runs: Object.fromEntries(runs.map(row=>[row.status,row.count]))
+  };
+}
+
+export async function setAutonomyControl({ globallyPaused, emergencyStopped, actorId } = {}) {
+  if (typeof globallyPaused !== "boolean" && typeof emergencyStopped !== "boolean") {
+    throw Object.assign(new Error("Un état de pause ou d'arrêt d'urgence est obligatoire."), { statusCode: 400 });
+  }
+  const sql = getDatabase();
+  return sql.begin(async tx => {
+    const current = await readControl(tx);
+    const nextEmergency = typeof emergencyStopped === "boolean" ? emergencyStopped : current.emergency_stopped;
+    const requestedPause = typeof globallyPaused === "boolean" ? globallyPaused : current.globally_paused;
+    const nextPause = nextEmergency ? true : requestedPause;
+    const rows = await tx.unsafe(
+      "UPDATE autonomy_controls SET globally_paused=$1,emergency_stopped=$2,updated_by=$3,updated_at=now() WHERE singleton=true RETURNING globally_paused,emergency_stopped,updated_by,updated_at",
+      [nextPause,nextEmergency,actorId ?? null]
+    );
+    await tx.unsafe(
+      "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,$2,'autonomy_control','global',$3::jsonb)",
+      [actorId ?? null,nextEmergency ? "autonomy.emergency_stop" : (nextPause ? "autonomy.paused" : "autonomy.resumed"),JSON.stringify(rows[0])]
+    );
+    return rows[0];
+  });
+}
