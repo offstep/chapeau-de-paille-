@@ -29,6 +29,9 @@ export async function claimNextAssignedWorkItem({ agentId, workerId, leaseSecond
       "UPDATE orchestration_work_items SET status='failed',error_code='lease_exhausted',error_summary='Le bail a expiré après le nombre maximal de tentatives.',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE assigned_agent_id=$1 AND status='running' AND lease_expires_at < now() AND attempt_count >= max_attempts",
       [input.agentId]
     );
+    await tx.unsafe(
+      "UPDATE orchestration_runs r SET status='failed',completed_at=now(),updated_at=now() WHERE r.status IN ('queued','running') AND EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r.id AND wi.status IN ('failed','blocked')) AND NOT EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r.id AND wi.status IN ('queued','assigned','running','review'))"
+    );
     const rows = await tx.unsafe(
       "WITH candidate AS (SELECT wi0.id FROM orchestration_work_items wi0 JOIN agents a ON a.id=wi0.assigned_agent_id JOIN orchestration_runs r ON r.id=wi0.run_id JOIN organizational_units u ON u.id=wi0.pole_id WHERE wi0.assigned_agent_id=$1 AND a.status='active' AND a.unit_id=wi0.pole_id AND u.status='active' AND r.status IN ('queued','running') AND (wi0.status='assigned' OR (wi0.status='running' AND wi0.lease_expires_at < now() AND wi0.attempt_count < wi0.max_attempts)) ORDER BY CASE wi0.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,wi0.created_at,wi0.id FOR UPDATE OF wi0 SKIP LOCKED LIMIT 1) UPDATE orchestration_work_items wi SET status='running',lease_owner=$2,lease_expires_at=now()+($3 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(wi.started_at,now()),attempt_count=wi.attempt_count+1,updated_at=now() FROM candidate WHERE wi.id=candidate.id RETURNING wi.id,wi.run_id,wi.parent_work_item_id,wi.mission_id,wi.pole_id,wi.assigned_agent_id,wi.title,wi.objective,wi.priority,wi.required_capabilities,wi.assignment_rationale,wi.attempt_count,wi.max_attempts,wi.lease_expires_at",
       [input.agentId,input.workerId,lease]
@@ -52,7 +55,7 @@ export async function heartbeatAssignedWorkItem({ workItemId, agentId, workerId,
       return {renewed:false,stopRequested:true,reason:control.emergency_stopped ? "emergency_stop" : "globally_paused"};
     }
     const rows = await tx.unsafe(
-      "UPDATE orchestration_work_items wi SET heartbeat_at=now(),lease_expires_at=now()+($4 * interval '1 second'),updated_at=now() WHERE wi.id=$1 AND wi.assigned_agent_id=$2 AND wi.lease_owner=$3 AND wi.status='running' AND EXISTS (SELECT 1 FROM agents a JOIN organizational_units u ON u.id=a.unit_id WHERE a.id=wi.assigned_agent_id AND a.status='active' AND a.unit_id=wi.pole_id AND u.id=wi.pole_id AND u.status='active') AND EXISTS (SELECT 1 FROM orchestration_runs r WHERE r.id=wi.run_id AND r.status='running') RETURNING wi.id,wi.lease_expires_at",
+      "UPDATE orchestration_work_items wi SET heartbeat_at=now(),lease_expires_at=now()+($4 * interval '1 second'),updated_at=now() WHERE wi.id=$1 AND wi.assigned_agent_id=$2 AND wi.lease_owner=$3 AND wi.status='running' AND wi.lease_expires_at > now() AND EXISTS (SELECT 1 FROM agents a JOIN organizational_units u ON u.id=a.unit_id WHERE a.id=wi.assigned_agent_id AND a.status='active' AND a.unit_id=wi.pole_id AND u.id=wi.pole_id AND u.status='active') AND EXISTS (SELECT 1 FROM orchestration_runs r WHERE r.id=wi.run_id AND r.status='running') RETURNING wi.id,wi.lease_expires_at",
       [workItemId,input.agentId,input.workerId,lease]
     );
     return rows[0] ? {renewed:true,workItem:rows[0]} : {renewed:false,stopRequested:true,reason:"lease_not_owned_or_agent_unavailable"};
@@ -68,7 +71,7 @@ export async function finishAssignedWorkItem({ workItemId, agentId, workerId, re
   const sql = getDatabase();
   return sql.begin(async tx => {
     const rows = await tx.unsafe(
-      "UPDATE orchestration_work_items SET status=$4,result=$5::jsonb,error_code=$6,error_summary=$7,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND assigned_agent_id=$2 AND lease_owner=$3 AND status='running' RETURNING id,run_id,parent_work_item_id,status",
+      "UPDATE orchestration_work_items SET status=$4,result=$5::jsonb,error_code=$6,error_summary=$7,completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE id=$1 AND assigned_agent_id=$2 AND lease_owner=$3 AND status='running' AND lease_expires_at > now() RETURNING id,run_id,parent_work_item_id,status",
       [workItemId,input.agentId,input.workerId,status,JSON.stringify(safeResult),errorCode,errorSummary]
     );
     if (!rows[0]) return {finished:false,reason:"lease_not_owned"};
