@@ -2,9 +2,9 @@ name: Director-led autonomy checks
 
 on:
   push:
-    branches: [feat/director-led-autonomy]
+    branches: [feat/director-led-autonomy, feat/director-decision-contract]
   pull_request:
-    branches: [feat/autonomy-scheduler-foundation]
+    branches: [feat/autonomy-scheduler-foundation, feat/director-led-autonomy]
 
 permissions:
   contents: read
