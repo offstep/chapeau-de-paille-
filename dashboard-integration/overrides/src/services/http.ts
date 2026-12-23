@@ -9,7 +9,7 @@ import type { Integration } from "../types";
 let tokenProvider: () => Promise<string | null> = async () => null;
 export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
 
-export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
+export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api & { workspace: { overview: () => Promise<any>; projects: () => Promise<any[]>; poles: () => Promise<any[]>; createProject: (body: any) => Promise<any>; updateProject: (id: string, body: any) => Promise<any>; createPole: (body: any) => Promise<any>; updatePole: (id: string, body: any) => Promise<any>; createMission: (body: any) => Promise<any>; updateMission: (id: string, body: any) => Promise<any>; createAgent: (body: any) => Promise<any>; updateAgent: (id: string, body: any) => Promise<any> } } {
   async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<R> {
     let token: string | null;
     try {
@@ -55,6 +55,19 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): Api {
 
   return {
     mode: "http",
+    workspace: {
+      overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),
+      projects: () => get<any[]>("/api/projects", "projects"),
+      poles: () => get<any[]>("/api/poles", "poles"),
+      createProject: body => call<{ project: any }>("POST", "/api/projects", body).then(d => d.project),
+      updateProject: (id, body) => call<{ project: any }>("PUT", "/api/projects/" + e(id), body).then(d => d.project),
+      createPole: body => call<{ pole: any }>("POST", "/api/poles", body).then(d => d.pole),
+      updatePole: (id, body) => call<{ pole: any }>("PUT", "/api/poles/" + e(id), body).then(d => d.pole),
+      createMission: body => call<{ mission: any }>("POST", "/api/missions", body).then(d => d.mission),
+      updateMission: (id, body) => call<{ mission: any }>("PUT", "/api/missions/" + e(id), body).then(d => d.mission),
+      createAgent: body => call<{ agent: any }>("POST", "/api/agents", body).then(d => d.agent),
+      updateAgent: (id, body) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
+    },
     skillUsage: { overview: () => get("/api/skill-usage/overview", "skillUsage") },
     system: {
       status: async () => {
