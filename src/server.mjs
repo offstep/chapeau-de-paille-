@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
 import { randomUUID } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
