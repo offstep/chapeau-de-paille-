@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
-import { randomUUID } from "node:crypto";
+import { enqueueDueProactiveCycles, claimNextProactiveCycle, heartbeatProactiveCycle, finishProactiveCycle } from "./application/autonomy-scheduler.mjs";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import {
@@ -113,6 +114,43 @@ export function createAppServer({ env = process.env, logger = console } = {}) {
 
       if (request.method === "GET" && url.pathname === "/health") {
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
+      }
+
+      const workerRoute = url.pathname === "/internal/autonomy/tick" ||
+        url.pathname === "/internal/autonomy/claim" ||
+        /^\/internal\/autonomy\/runs\/[0-9a-f-]{36}\/(heartbeat|finish)$/i.test(url.pathname);
+      if (workerRoute) {
+        const expected = typeof env.AUTONOMY_WORKER_SECRET === "string" ? env.AUTONOMY_WORKER_SECRET : "";
+        const supplied = typeof request.headers["x-autonomy-worker-secret"] === "string" ? request.headers["x-autonomy-worker-secret"] : "";
+        if (!expected || expected.length < 32) {
+          return sendJson(response, 503, { error: "Worker autonome non configuré." });
+        }
+        const expectedBytes = Buffer.from(expected);
+        const suppliedBytes = Buffer.from(supplied);
+        if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) {
+          return sendJson(response, 401, { error: "Authentification du worker invalide." });
+        }
+        if (request.method !== "POST") return sendJson(response, 405, { error: "Méthode non autorisée." });
+        if (url.pathname === "/internal/autonomy/tick") {
+          const result = await enqueueDueProactiveCycles({ limit: 10 });
+          return sendJson(response, 200, result);
+        }
+        if (url.pathname === "/internal/autonomy/claim") {
+          const body = await readJsonBody(request);
+          const result = await claimNextProactiveCycle({ workerId: body.workerId, leaseSeconds: body.leaseSeconds });
+          return sendJson(response, 200, result);
+        }
+        const match = url.pathname.match(/^\/internal\/autonomy\/runs\/([0-9a-f-]{36})\/(heartbeat|finish)$/i);
+        if (match?.[2] === "heartbeat") {
+          const body = await readJsonBody(request);
+          const result = await heartbeatProactiveCycle({ runId: match[1], workerId: body.workerId, leaseSeconds: body.leaseSeconds });
+          return sendJson(response, 200, result);
+        }
+        if (match?.[2] === "finish") {
+          const body = await readJsonBody(request);
+          const result = await finishProactiveCycle({ runId: match[1], workerId: body.workerId, result: body.result, error: body.error });
+          return sendJson(response, result.finished ? 200 : 409, result);
+        }
       }
 
       let actor;
