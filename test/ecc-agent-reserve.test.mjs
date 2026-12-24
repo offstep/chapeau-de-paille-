@@ -31,7 +31,7 @@ test("ECC reserve contains 72 unique, disabled standby profiles", async () => {
     const content = await readFile(new URL(`../${agent.path}`, import.meta.url), "utf8");
     assert.ok(content.trim().length > 0, agent.id);
     const bytes = Buffer.from(content, "utf8");
-    const blobSha = createHash("sha1").update(`blob ${bytes.length}\\0`).update(bytes).digest("hex");
+    const blobSha = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
     assert.equal(agent.blobSha, blobSha, `${agent.id} must match its pinned Git blob`);
   }
 });
