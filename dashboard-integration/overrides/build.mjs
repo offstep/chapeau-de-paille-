@@ -60,7 +60,7 @@ if (serve) {
     throw new Error("Impossible de versionner les assets : index.html doit référencer app.js et styles.css.");
   }
   const versioned = html
-    .replace(/((?:src|href)=["'][^"']*app\.js)(?:\\?[^"']*)?(["'])/g, `$1?v=${appHash}$2`)
-    .replace(/((?:src|href)=["'][^"']*styles\.css)(?:\\?[^"']*)?(["'])/g, `$1?v=${cssHash}$2`);
+    .replace(/((?:src|href)=["'][^"']*app\.js)(?:\?[^"']*)?(["'])/g, `$1?v=${appHash}$2`)
+    .replace(/((?:src|href)=["'][^"']*styles\.css)(?:\?[^"']*)?(["'])/g, `$1?v=${cssHash}$2`);
   await writeFile("dist/index.html", versioned);
 }
