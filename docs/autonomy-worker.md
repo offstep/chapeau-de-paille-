@@ -49,8 +49,8 @@ Migration 013 adds the work-item lease and retry fields. Apply it only after mig
 ## Canonical agent profile registry
 
 - Canonical roster: `config/agent-registry.json` (83 unique profiles: 71 ECC + 12 retained VoltAgent profiles after the three documented consolidations).
-- Runtime lookup: `src/domain/agent-registry.mjs`. Unknown profile IDs are rejected by the agent create/update API.
-- Agent records bind through nullable `agents.profile_id`. Existing records are deliberately not auto-mapped; an authorized operator must set a canonical `profile_id` explicitly.
+- Runtime lookup: `src/domain/agent-registry.mjs`. Authenticated `GET /api/agent-profiles` returns the catalog for dashboard pickers; unknown profile IDs are rejected by the agent create/update API.
+- Agent records bind through nullable `agents.profile_id`. `POST /api/agents` accepts `profile_id`; `PUT /api/agents/:id` can set or clear it explicitly. Existing records are deliberately not auto-mapped; an authorized operator must set a canonical `profile_id` explicitly. Legacy updates that omit the field preserve the existing binding.
 - Creating or updating an agent with `status: "active"` requires a valid `profile_id`. Planned/training records may remain unbound.
 - Prime Minister routing accepts only poles with an active, registered director. Director delegation accepts only active, registered agents in the same pole. The dispatcher claims only registered profiles and returns the resolved profile metadata with the assigned agent.
 - Profile catalog entries are standby/disabled by default. Binding a profile does not grant tools, credentials, budgets, or additional permissions; existing agent `permissions` remain the only operational grants and must be controlled centrally.
