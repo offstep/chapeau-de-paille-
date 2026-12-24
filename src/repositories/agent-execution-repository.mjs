@@ -1,0 +1,175 @@
+import { transitionExecution } from "../domain/agent-execution.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SHA1 = /^[0-9a-f]{40}$/i;
+const SHA256 = /^[0-9a-f]{64}$/i;
+
+function fail(message, statusCode = 400) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+function json(value) {
+  try { return JSON.stringify(value ?? {}); }
+  catch { throw fail("Données d'exécution non sérialisables."); }
+}
+
+function requireUuid(value, label) {
+  if (typeof value !== "string" || !UUID.test(value)) throw fail(`${label} invalide.`);
+}
+
+function requireDatabase(database) {
+  if (!database || typeof database.unsafe !== "function" || typeof database.begin !== "function") {
+    throw new Error("Transactional database client unavailable.");
+  }
+}
+
+/**
+ * Persistence adapter for mission-scoped ECC instances and bounded executions.
+ * Presidential approval evidence is mandatory before an instance can be created.
+ */
+export function createAgentExecutionRepository(database) {
+  requireDatabase(database);
+
+  return Object.freeze({
+    async createProfileInstance(input) {
+      requireUuid(input?.missionId, "Mission");
+      requireUuid(input?.poleId, "Pôle");
+      requireUuid(input?.agentId, "Agent");
+      requireUuid(input?.approvalDecisionId, "Décision d'approbation");
+      if (typeof input.profileId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(input.profileId) ||
+          !SHA1.test(input.profileBlobSha ?? "") || !SHA1.test(input.sourceRef ?? "")) {
+        throw fail("Profil ECC ou provenance invalide.");
+      }
+      if (typeof input.sourceRepository !== "string" || !input.sourceRepository.startsWith("https://") ||
+          typeof input.createdBy !== "string" || !input.createdBy.trim()) {
+        throw fail("Références de provenance ou acteur invalides.");
+      }
+      return database.begin(async tx => {
+        const approvals = await tx.unsafe(
+          "SELECT id,status,decided_by,decided_at FROM decisions WHERE id=$1 FOR UPDATE",
+          [input.approvalDecisionId]
+        );
+        const approval = approvals[0];
+        if (!approval || approval.status !== "approved" || !approval.decided_by || !approval.decided_at) {
+          throw fail("Une décision présidentielle approuvée et traçable est obligatoire avant le déploiement du profil.", 403);
+        }
+        const rows = await tx.unsafe(`
+          INSERT INTO agent_profile_instances
+            (profile_id,profile_blob_sha,source_repository,source_ref,mission_id,pole_id,agent_id,
+             status,authorized_scope,approval_decision_id,approval_reference,approved_by,approved_at,created_by)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,'approved',$8::jsonb,$9,$10,$11,$12,$13)
+          RETURNING *
+        `, [
+          input.profileId,input.profileBlobSha.toLowerCase(),input.sourceRepository,input.sourceRef.toLowerCase(),
+          input.missionId,input.poleId,input.agentId,json(input.authorizedScope),
+          approval.id,String(approval.id),approval.decided_by,approval.decided_at,input.createdBy.trim()
+        ]);
+        if (!rows[0]) throw fail("Création de l'instance ECC non confirmée.", 503);
+        return rows[0];
+      });
+    },
+
+    async createExecution(input) {
+      requireUuid(input?.profileInstanceId, "Instance ECC");
+      requireUuid(input?.missionId, "Mission");
+      requireUuid(input?.agentId, "Agent");
+      if (typeof input.idempotencyKey !== "string" || input.idempotencyKey.length < 8 || input.idempotencyKey.length > 128 ||
+          !SHA256.test(input.requestHash ?? "") || typeof input.createdBy !== "string" || !input.createdBy.trim()) {
+        throw fail("Clé idempotente, empreinte ou acteur invalide.");
+      }
+      const limitsJson = json(input.limits);
+      return database.begin(async tx => {
+        const inserted = await tx.unsafe(`
+          INSERT INTO agent_executions
+            (profile_instance_id,mission_id,agent_id,idempotency_key,request_hash,limits_json,created_by)
+          VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)
+          ON CONFLICT(agent_id,idempotency_key) DO NOTHING
+          RETURNING *
+        `, [input.profileInstanceId,input.missionId,input.agentId,input.idempotencyKey,input.requestHash,limitsJson,input.createdBy.trim()]);
+        if (inserted[0]) return Object.freeze({ execution: inserted[0], duplicate: false });
+        const existing = await tx.unsafe(
+          "SELECT * FROM agent_executions WHERE agent_id=$1 AND idempotency_key=$2 FOR UPDATE",
+          [input.agentId,input.idempotencyKey]
+        );
+        if (!existing[0]) throw fail("État idempotent indisponible.", 503);
+        if (existing[0].request_hash !== input.requestHash) throw fail("Cette clé d'exécution est déjà utilisée avec une autre mission ou un autre contenu.", 409);
+        return Object.freeze({ execution: existing[0], duplicate: true });
+      });
+    },
+
+    async getExecution(executionId) {
+      requireUuid(executionId, "Exécution");
+      const rows = await database.unsafe(
+        "SELECT e.*, i.profile_id, i.profile_blob_sha, i.status AS profile_instance_status FROM agent_executions e JOIN agent_profile_instances i ON i.id=e.profile_instance_id WHERE e.id=$1",
+        [executionId]
+      );
+      return rows[0] ?? null;
+    },
+
+    async recordAudit({ actorId, action, executionId, metadata = {} }) {
+      requireUuid(executionId, "Execution");
+      if (typeof actorId !== "string" || !actorId.trim() || typeof action !== "string" || !action.trim()) throw fail("Invalid audit event.");
+      const rows = await database.unsafe(
+        "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,metadata) VALUES('president',$1,$2,'agent_execution',$3,$4::jsonb) RETURNING id,occurred_at",
+        [actorId.trim(),action.trim(),executionId,json(metadata)]
+      );
+      if (!rows[0]) throw fail("Audit write was not confirmed.", 503);
+      return rows[0];
+    },
+
+    async appendStep(input) {
+      requireUuid(input?.executionId, "Exécution");
+      if (!Number.isSafeInteger(input.stepNo) || input.stepNo < 1) throw fail("Numéro d'étape invalide.");
+      const allowedTypes = ["inference","action_proposal","approval","tool","result","system"];
+      const allowedStatuses = ["completed","pending","approved","rejected","failed","skipped"];
+      if (!allowedTypes.includes(input.stepType) || !allowedStatuses.includes(input.status)) throw fail("Type ou statut d'étape invalide.");
+      const rows = await database.unsafe(`
+        INSERT INTO agent_execution_steps
+          (execution_id,step_no,step_type,status,input_summary,output_summary,usage_json,provider_request_id)
+        VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8)
+        RETURNING *
+      `, [
+        input.executionId,input.stepNo,input.stepType,input.status,json(input.inputSummary),
+        json(input.outputSummary),json(input.usage),input.providerRequestId ?? null
+      ]);
+      if (!rows[0]) throw fail("Ajout de l'étape non confirmé.", 503);
+      return rows[0];
+    },
+
+    async transition({ executionId, from, to, metrics, result, errorCode, errorSummary }) {
+      requireUuid(executionId, "Exécution");
+      transitionExecution(from, to);
+      const terminal = ["completed","failed","stopped","limit_reached"].includes(to);
+      const rows = await database.unsafe(`
+        UPDATE agent_executions
+        SET status=$3,metrics_json=$4::jsonb,
+            result_json=CASE WHEN $5::boolean THEN $6::jsonb ELSE result_json END,
+            error_code=$7,error_summary=$8,
+            started_at=CASE WHEN $3='running' AND started_at IS NULL THEN now() ELSE started_at END,
+            completed_at=CASE WHEN $9::boolean THEN now() ELSE NULL END,
+            updated_at=now()
+        WHERE id=$1 AND status=$2
+        RETURNING *
+      `, [
+        executionId,from,to,json(metrics),result !== undefined,result === undefined ? null : json(result),
+        errorCode ?? null,errorSummary ?? null,terminal
+      ]);
+      if (!rows[0]) throw fail("Transition concurrente ou exécution introuvable.", 409);
+      return rows[0];
+    },
+
+    async requestStop(executionId) {
+      requireUuid(executionId, "Exécution");
+      const rows = await database.unsafe(`
+        UPDATE agent_executions
+        SET stop_requested_at=COALESCE(stop_requested_at,now()),updated_at=now()
+        WHERE id=$1 AND status IN ('queued','running','awaiting_approval')
+        RETURNING *
+      `, [executionId]);
+      if (rows[0]) return rows[0];
+      const current = await database.unsafe("SELECT * FROM agent_executions WHERE id=$1", [executionId]);
+      if (!current[0]) throw fail("Exécution introuvable.", 404);
+      return current[0];
+    }
+  });
+}

@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAppServer } from "../src/server.mjs";
+import { createAppServer, parseEccExecutionLimits } from "../src/server.mjs";
 import { ROLE } from "../src/domain/policy.mjs";
 
 const presidentToken = "president-token-for-api-tests-0123456789";
 const agentToken = "agent-token-for-api-tests-0123456789";
 const adminToken = "admin-token-for-api-tests-0123456789";
 
-async function withServer(env, run) {
-  const server = createAppServer({ env, logger: { error() {} } });
+async function withServer(env, run, databaseFactory, agentExecutionServiceFactory) {
+  const server = createAppServer({ env, logger: { error() {} }, ...(databaseFactory ? { databaseFactory } : {}), ...(agentExecutionServiceFactory ? { agentExecutionServiceFactory } : {}) });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   try {
@@ -179,4 +179,113 @@ test("President credential revocation validates credential ID before database ac
     assert.equal(response.status, 400);
     assert.match((await response.json()).error, /Identifiant de credential invalide/);
   });
+});
+
+
+test("ECC execution endpoint remains disabled by default before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  let databaseCalls = 0;
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/missions/11111111-1111-4111-8111-111111111111/agent-executions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${presidentToken}`,
+        "content-type": "application/json",
+        "idempotency-key": "mission-run-001"
+      },
+      body: JSON.stringify({ profileInstanceId: "22222222-2222-4222-8222-222222222222" })
+    });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /Erreur interne/);
+  }, () => { databaseCalls++; throw new Error("database must not be accessed"); });
+  assert.equal(databaseCalls, 0);
+});
+
+
+test("ECC execution limits require explicit positive server configuration", () => {
+  assert.throws(() => parseEccExecutionLimits({}), error => error.statusCode === 503);
+  assert.throws(() => parseEccExecutionLimits({ ECC_REASONING_LIMITS_JSON: JSON.stringify({
+    maxSteps: 0, maxDurationMs: 1000, maxInputTokens: 1000, maxOutputTokens: 100, maxCostMicroUsd: 100
+  }) }), error => error.statusCode === 503);
+  assert.deepEqual(parseEccExecutionLimits({ ECC_REASONING_LIMITS_JSON: JSON.stringify({
+    maxSteps: 5, maxDurationMs: 30_000, maxInputTokens: 10_000,
+    maxOutputTokens: 2_000, maxCostMicroUsd: 500_000, maxOutputTokensPerStep: 500
+  }) }), {
+    maxSteps: 5, maxDurationMs: 30_000, maxInputTokens: 10_000,
+    maxOutputTokens: 2_000, maxCostMicroUsd: 500_000, maxOutputTokensPerStep: 500
+  });
+});
+
+
+test("ECC execution status and stop routes enforce President access and accurate stop state", async () => {
+  const executionId = "33333333-3333-4333-8333-333333333333";
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" },
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
+  ]) };
+  const database = {
+    unsafe: async query => {
+      if (query.includes("UPDATE agent_executions")) return [{ id: executionId, status: "running", stop_requested_at: "2026-12-24T10:00:00Z" }];
+      if (query.includes("SELECT e.*, i.profile_id")) return [{ id: executionId, status: "completed" }];
+      if (query.includes("SELECT * FROM agent_executions")) return [{ id: executionId, status: "completed" }];
+      return [];
+    },
+    begin: async callback => callback({ unsafe: async () => [] })
+  };
+  await withServer(env, async baseUrl => {
+    const denied = await fetch(`${baseUrl}/api/agent-executions/${executionId}`, {
+      headers: { authorization: `Bearer ${agentToken}` }
+    });
+    assert.equal(denied.status, 403);
+
+    const status = await fetch(`${baseUrl}/api/agent-executions/${executionId}`, {
+      headers: { authorization: `Bearer ${presidentToken}` }
+    });
+    assert.equal(status.status, 200);
+    assert.equal((await status.json()).execution.id, executionId);
+
+    const stop = await fetch(`${baseUrl}/api/agent-executions/${executionId}/stop`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${presidentToken}` }
+    });
+    assert.equal(stop.status, 202);
+    assert.equal((await stop.json()).stopRequested, true);
+  }, () => database);
+});
+
+
+test("ECC mission execution route forwards authenticated mission and idempotency data", async () => {
+  const env = {
+    ECC_REASONING_ENABLED: "true",
+    AUTH_TOKENS_JSON: JSON.stringify([
+      { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+    ])
+  };
+  const calls = [];
+  const factory = () => ({
+    start: async input => {
+      calls.push(input);
+      return { duplicate: false, execution: { id: "33333333-3333-4333-8333-333333333333", status: "completed" } };
+    }
+  });
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/missions/11111111-1111-4111-8111-111111111111/agent-executions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${presidentToken}`,
+        "content-type": "application/json",
+        "idempotency-key": "mission-run-001"
+      },
+      body: JSON.stringify({ profileInstanceId: "22222222-2222-4222-8222-222222222222" })
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).execution.status, "completed");
+  }, () => { throw new Error("test service factory should avoid the database"); }, factory);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].missionId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(calls[0].profileInstanceId, "22222222-2222-4222-8222-222222222222");
+  assert.equal(calls[0].idempotencyKey, "mission-run-001");
+  assert.equal(calls[0].actor.actorId, "president-test");
 });

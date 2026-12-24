@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 
 const registryUrl = new URL("../agents/registry.json", import.meta.url);
@@ -29,5 +30,8 @@ test("ECC reserve contains 72 unique, disabled standby profiles", async () => {
     assert.ok(agent.upstream.includes("88e768f5966094ce7ee163d205ce61c0a566ae31"), agent.id);
     const content = await readFile(new URL(`../${agent.path}`, import.meta.url), "utf8");
     assert.ok(content.trim().length > 0, agent.id);
+    const bytes = Buffer.from(content, "utf8");
+    const blobSha = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+    assert.equal(agent.blobSha, blobSha, `${agent.id} must match its pinned Git blob`);
   }
 });
