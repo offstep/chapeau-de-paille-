@@ -76,7 +76,206 @@ const loadIntegrations = async () => {
 
 export function OrganisationPage() { return <ConnectedList title="Organisation" lead="Rôles, unités et structure organisationnelle." load={loadOrganisation} />; }
 export function AgentsPage() { return <ConnectedList title="Agents" lead="Agents enregistrés, affectations et capacités." load={loadAgents} />; }
-export function MissionsPage() { return <ConnectedList title="Missions" lead="Missions, priorités, responsables et avancement." load={loadMissions} />; }
+type MissionWorkspaceApi = {
+  projects: () => Promise<DataRecord[]>;
+  poles: () => Promise<DataRecord[]>;
+  createMission: (input: DataRecord) => Promise<DataRecord>;
+  updateMission: (id: string, input: DataRecord) => Promise<DataRecord>;
+  routeMission: (id: string) => Promise<DataRecord>;
+};
+
+const missionStatuses: Record<string, string> = {
+  draft: "Brouillon", proposed: "Proposée", approved: "Approuvée",
+  in_progress: "En cours", blocked: "Bloquée", completed: "Terminée",
+  failed: "Échec", cancelled: "Annulée"
+};
+const missionPriorities: Record<string, string> = {
+  low: "Basse", normal: "Normale", high: "Haute", urgent: "Urgente"
+};
+
+export function MissionsPage() {
+  const workspace = (api as unknown as { workspace: MissionWorkspaceApi }).workspace;
+  const [missions, setMissions] = useState<DataRecord[]>([]);
+  const [projects, setProjects] = useState<DataRecord[]>([]);
+  const [poles, setPoles] = useState<DataRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<DataRecord | null>(null);
+  const [title, setTitle] = useState("");
+  const [objective, setObjective] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [priority, setPriority] = useState("normal");
+  const [projectId, setProjectId] = useState("");
+  const [unitId, setUnitId] = useState("");
+  const [capabilities, setCapabilities] = useState("");
+  const [status, setStatus] = useState("proposed");
+  const [progress, setProgress] = useState("0");
+
+  async function refresh() {
+    setLoading(true);
+    setError("");
+    try {
+      const [missionRows, projectRows, poleRows] = await Promise.all([
+        api.missions.list(), workspace.projects(), workspace.poles()
+      ]);
+      setMissions(missionRows as DataRecord[]);
+      setProjects(projectRows);
+      setPoles(poleRows);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de charger les missions.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void refresh(); }, []);
+
+  function openCreate() {
+    setEditing(null); setTitle(""); setObjective(""); setInstructions("");
+    setPriority("normal"); setProjectId(""); setUnitId(""); setCapabilities("");
+    setStatus("proposed"); setProgress("0"); setError(""); setNotice(""); setFormOpen(true);
+  }
+
+  function openEdit(mission: DataRecord) {
+    setEditing(mission); setTitle(String(mission.title ?? ""));
+    setObjective(String(mission.objective ?? "")); setInstructions(String(mission.instructions ?? ""));
+    setPriority(String(mission.priority ?? "normal")); setProjectId(String(mission.project_id ?? ""));
+    setUnitId(String(mission.unit_id ?? "")); setCapabilities(Array.isArray(mission.required_capabilities) ? mission.required_capabilities.join(", ") : "");
+    setStatus(String(mission.status ?? "draft")); setProgress(String(mission.progress ?? 0));
+    setError(""); setNotice(""); setFormOpen(true);
+  }
+
+  async function submitMission(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    const payload: DataRecord = {
+      title: title.trim(), objective: objective.trim(), instructions: instructions.trim(),
+      priority, project_id: projectId || null, unit_id: unitId || null,
+      required_capabilities: capabilities.split(",").map(value => value.trim()).filter(Boolean)
+    };
+    try {
+      if (editing) {
+        await workspace.updateMission(String(editing.id), {
+          ...payload, status, progress: Number(progress)
+        });
+        setNotice("Mission mise à jour.");
+      } else {
+        await workspace.createMission({ ...payload, status: "proposed" });
+        setNotice("Mission créée et proposée au Premier ministre. Aucune exécution n'a été lancée.");
+      }
+      setFormOpen(false); setEditing(null);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Enregistrement de la mission impossible.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function routeMission(mission: DataRecord) {
+    setBusyId(String(mission.id)); setError(""); setNotice("");
+    try {
+      const result = await workspace.routeMission(String(mission.id));
+      setNotice(String(result.message ?? "Mission transmise au routage du Premier ministre."));
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Transmission de la mission impossible.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  return <>
+    <PageHeader title="Missions" lead="Crée, organise et suis les missions confiées aux pôles et au Premier ministre." />
+    <Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Pilotage des missions</h2>
+          <p className="mt-1 text-xs text-muted">{missions.length} mission(s) enregistrée(s) dans le backend</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void refresh()} disabled={loading} className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50">{loading ? "Actualisation…" : "Actualiser"}</button>
+          <button type="button" onClick={openCreate} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">+ Créer une mission</button>
+        </div>
+      </div>
+
+      {error && <p role="alert" className="mb-4 rounded-xl border border-bad/30 bg-bad/5 p-3 text-sm">{error}</p>}
+      {notice && <p role="status" className="mb-4 rounded-xl border border-line p-3 text-sm">{notice}</p>}
+
+      {formOpen && <section className="mb-6 rounded-xl border border-line bg-raised p-4">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-muted">{editing ? "Modification" : "Nouvelle mission"}</p><h3 className="mt-1 font-semibold">{editing ? "Modifier la mission" : "Créer une mission"}</h3></div>
+          <button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border border-line px-3 py-1.5 text-sm">Fermer</button>
+        </div>
+        <form onSubmit={submitMission} className="grid gap-3 md:grid-cols-2">
+          <label className="grid gap-1 text-sm md:col-span-2">Titre de la mission
+            <input required minLength={2} maxLength={180} value={title} onChange={event => setTitle(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" placeholder="Ex. Étudier une nouvelle opportunité commerciale" />
+          </label>
+          <label className="grid gap-1 text-sm md:col-span-2">Objectif
+            <textarea required minLength={3} maxLength={3000} rows={3} value={objective} onChange={event => setObjective(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" placeholder="Quel résultat concret doit être obtenu ?" />
+          </label>
+          <label className="grid gap-1 text-sm md:col-span-2">Instructions complémentaires
+            <textarea maxLength={5000} rows={3} value={instructions} onChange={event => setInstructions(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" placeholder="Contexte, contraintes et livrables attendus…" />
+          </label>
+          <label className="grid gap-1 text-sm">Priorité
+            <select value={priority} onChange={event => setPriority(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">
+              <option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="urgent">Urgente</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">Projet associé
+            <select value={projectId} onChange={event => setProjectId(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">
+              <option value="">Aucun projet</option>{projects.map(project => <option key={String(project.id)} value={String(project.id)}>{String(project.name ?? "Projet")}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">Pôle souhaité (facultatif)
+            <select value={unitId} onChange={event => setUnitId(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">
+              <option value="">Le Premier ministre choisira le pôle</option>{poles.map(pole => <option key={String(pole.id)} value={String(pole.id)}>{String(pole.name ?? "Pôle")}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">Compétences nécessaires
+            <input value={capabilities} onChange={event => setCapabilities(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2" placeholder="recherche, analyse, stratégie…" />
+          </label>
+          {editing && <>
+            <label className="grid gap-1 text-sm">Statut
+              <select value={status} onChange={event => setStatus(event.target.value)} className="rounded-xl border border-line bg-transparent px-3 py-2">{Object.entries(missionStatuses).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>
+            </label>
+            <label className="grid gap-1 text-sm">Avancement ({progress}%)
+              <input type="range" min="0" max="100" value={progress} onChange={event => setProgress(event.target.value)} />
+            </label>
+          </>}
+          {error && <p role="alert" className="text-sm text-bad md:col-span-2">{error}</p>}
+          <div className="flex flex-wrap gap-2 md:col-span-2">
+            <button type="submit" disabled={saving} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Enregistrement…" : editing ? "Enregistrer les modifications" : "Créer la mission"}</button>
+            <button type="button" onClick={() => setFormOpen(false)} className="rounded-xl border border-line px-4 py-2 text-sm">Annuler</button>
+            {!editing && <span className="self-center text-xs text-muted">La mission sera proposée, sans lancer d'agent ni consommer de tokens.</span>}
+          </div>
+        </form>
+      </section>}
+
+      {loading ? <p role="status" className="py-8 text-sm text-muted">Chargement des missions…</p>
+        : missions.length === 0 ? <Empty title="Aucune mission enregistrée" hint="Crée ta première mission avec le bouton « Créer une mission »." />
+        : <div className="space-y-3">{missions.map(mission => <article key={String(mission.id)} className="rounded-xl border border-line p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1"><h3 className="font-semibold">{String(mission.title ?? "Mission sans titre")}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-muted">{String(mission.objective ?? "")}</p></div>
+            <span className="rounded-full border border-line px-2.5 py-1 text-xs">{missionStatuses[String(mission.status)] ?? String(mission.status ?? "Inconnu")}</span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+            <span>Priorité : {missionPriorities[String(mission.priority)] ?? String(mission.priority ?? "Normale")}</span>
+            <span>Avancement : {Number(mission.progress ?? 0)}%</span>
+            {mission.unit_name && <span>Pôle : {String(mission.unit_name)}</span>}
+          </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: Math.max(0, Math.min(100, Number(mission.progress ?? 0))) + "%" }} /></div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => openEdit(mission)} className="rounded-lg border border-line px-3 py-1.5 text-xs">Modifier</button>
+            {["proposed", "approved"].includes(String(mission.status)) && <button type="button" disabled={!!busyId} onClick={() => void routeMission(mission)} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{busyId === String(mission.id) ? "Transmission…" : "Confier au Premier ministre"}</button>}
+          </div>
+        </article>)}</div>}
+    </Card>
+  </>;
+}
 export function SkillsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
