@@ -28,6 +28,7 @@ Le registre machine-readable est [registry.json](./registry.json). Il centralise
 | [resource-allocation](./resource-allocation/SKILL.md) | Arbitrer les ressources et capacités limitées |
 | [weekly-council](./weekly-council/SKILL.md) | Préparer et tracer le conseil hebdomadaire |
 | [research-verification](./research-verification/SKILL.md) | Rechercher et vérifier les informations et sources |
+| [market-intelligence](./market-intelligence/SKILL.md) | Étudier les clients, la demande, les concurrents, la taille et l'accès au marché |
 
 ## Cycle de vie et statuts
 
