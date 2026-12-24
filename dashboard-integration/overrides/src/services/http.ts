@@ -28,7 +28,7 @@ type WorkspaceApi = {
   updateAgent: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
 };
 type DirectAiApi = {
-  catalog: () => Promise<{ providers: Array<{ connectionId: string; providerId: string; providerName: string; displayName: string; models: Array<{ id: string; name: string }>; modelError?: string }>; budgetConfigured: boolean; maxOutputTokens: number }>;
+  catalog: () => Promise<{ providers: Array<{ connectionId: string; providerId: string; providerName: string; displayName: string; models: Array<{ id: string; name: string; pricingConfigured?: boolean }>; modelError?: string }>; budgetConfigured: boolean; maxOutputTokens: number }>;
   conversations: () => Promise<Array<{ id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string }>>;
   messages: (id: string) => Promise<{ conversation: Record<string, unknown>; messages: Array<Record<string, unknown>> }>;
   createConversation: (input: { connectionId: string; model: string; message: string }, idempotencyKey: string) => Promise<Record<string, unknown>>;
