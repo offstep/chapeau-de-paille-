@@ -90,7 +90,9 @@ test("status and stop operations require the President", async () => {
   assert.equal(Object.hasOwn(status, "idempotency_key"), false);
   const stopped = await service.stop({ executionId: ids.executionId, actor: president });
   assert.equal(stopped.stopRequested, true);
+  assert.equal(stopped.auditRecorded, true);
   assert.equal(stopped.execution.status, "running");
+  assert.ok(calls.some(call => call.audit?.action === "ecc_execution.stop_requested"));
 });
 
 
