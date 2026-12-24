@@ -23,6 +23,7 @@ import { validateWalletRequest } from "./domain/wallet.mjs";
 import { normalizeProviderTokenUsage, validateSkillUsage } from "./domain/skill-usage.mjs";
 import { getSkillUsageOverview, recordSkillUsage } from "./repositories/skill-usage-repository.mjs";
 import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
+import { createIntegrationToolExecutor } from "./integrations/tool-runtime.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -155,7 +156,8 @@ function buildAgentExecutionService(env, databaseFactory) {
     inferenceGateway: gateway,
     limits: enabled ? parseEccExecutionLimits(env) : null,
     model,
-    enabled
+    enabled,
+    toolExecutor: createIntegrationToolExecutor({ database, env })
   });
 }
 
@@ -483,6 +485,19 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const service = agentExecutionServiceFactory(env,databaseFactory);
         const result = await service.stop({ executionId: stopExecutionMatch[1], actor });
         return sendJson(response, result.stopRequested ? 202 : 200, result);
+      }
+
+      const agentToolApprovalMatch = url.pathname.match(/^\\/api\\/agent-tool-proposals\\/([0-9a-f-]{36})\\/approve$/i);
+      if (request.method === "POST" && agentToolApprovalMatch) {
+        if (env.ECC_REASONING_ENABLED !== "true") throw Object.assign(new Error("Le moteur ECC est désactivé par configuration."), { statusCode: 503 });
+        const body = await readJsonBody(request);
+        const service = agentExecutionServiceFactory(env,databaseFactory);
+        const result = await service.approveProposal({
+          decisionId: agentToolApprovalMatch[1],
+          rationale: body.rationale,
+          actor
+        });
+        return sendJson(response, 200, result);
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
@@ -853,53 +868,40 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
       }
 
-      const executeToolPath = url.pathname.match(/^\/api\/agents\/([0-9a-f-]{36})\/tools\/([0-9a-f-]{36})\/execute$/i);
+      const executeToolPath = url.pathname.match(/^\\/api\\/agents\\/([0-9a-f-]{36})\\/tools\\/([0-9a-f-]{36})\\/execute$/i);
       if (request.method === "POST" && executeToolPath) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const agentId = executeToolPath[1];
         const toolId = executeToolPath[2];
         const body = await readJsonBody(request);
-        const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const rows = await sql.unsafe(
-          "SELECT a.id AS agent_id,a.status AS agent_status,t.id AS tool_id,t.provider_id,t.tool_key,t.enabled,ip.allowed AS provider_allowed,ip.scopes AS provider_scopes,g.granted,c.id AS connection_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM agents a JOIN integration_permissions ip ON ip.agent_id=a.id AND ip.allowed=true JOIN integration_tools t ON t.id=$2 AND t.provider_id=ip.provider_id JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE a.id=$1 AND a.status='active' AND t.enabled=true ORDER BY c.updated_at DESC LIMIT 1",
-          [agentId,toolId]
-        );
-        if (!rows[0]) throw Object.assign(new Error("Agent inactif, outil désactivé ou autorisation/connexion manquante."), { statusCode: 403 });
-        const row = rows[0];
-        if (Array.isArray(row.provider_scopes) && row.provider_scopes.length && !row.provider_scopes.includes(row.tool_key) && !row.provider_scopes.includes("*")) {
-          throw Object.assign(new Error("La portée accordée à cet agent ne couvre pas cet outil."), { statusCode: 403 });
-        }
-        if (!row.secret_ref || !row.ciphertext) throw Object.assign(new Error("Aucun secret actif n'est associé à la connexion."), { statusCode: 409 });
-        const { validateIntegrationToolInput } = await import("./integrations/tool-runtime.mjs");
-        const input = validateIntegrationToolInput(row.provider_id,row.tool_key,body.input);
-        const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
-        const adapter = getIntegrationAdapter(row.provider_id);
-        if (typeof adapter?.execute !== "function") throw Object.assign(new Error("Aucun exécuteur n'est enregistré pour ce fournisseur."), { statusCode: 501 });
-        const { decryptSecret } = await import("./integrations/secret-vault.mjs");
-        const secret = decryptSecret(row,env);
-        const outcome = await adapter.execute({ toolKey:row.tool_key,input,secret,connection:{id:row.connection_id,providerId:row.provider_id},agent:{id:row.agent_id} });
-        if (outcome?.ok === true && row.tool_key === "generate_text" && body.skillContext && typeof body.skillContext === "object" && !Array.isArray(body.skillContext)) {
-          const tokenUsage = normalizeProviderTokenUsage(row.provider_id, outcome.usage);
+        const sql = getDatabase(env);
+        const executor = createIntegrationToolExecutor({ database: sql, env });
+        const outcome = await executor.executeForAgent({
+          agentId, toolId, input: body.input,
+          actorType: actor.role === "president" ? "president" : "agent",
+          actorId: actor.actorId,
+          missionId: body.skillContext?.missionId ?? null
+        });
+        if (outcome.tool === "generate_text" && body.skillContext && typeof body.skillContext === "object" && !Array.isArray(body.skillContext)) {
+          const tokenUsage = normalizeProviderTokenUsage(outcome.provider, outcome.usage);
           const skillUsage = validateSkillUsage({
-            agentId: row.agent_id,
+            agentId: outcome.agentId,
             missionId: body.skillContext.missionId,
             skillId: body.skillContext.skillId,
             skillVersion: body.skillContext.skillVersion,
             phase: body.skillContext.phase ?? "execution",
-            provider: row.provider_id,
+            provider: outcome.provider,
             model: body.input?.model,
             ...tokenUsage,
             requestReference: `skill-provider-${randomUUID()}`,
-            metadata: { source: "integration_tool", toolId: row.tool_id, tokenUsageReported: tokenUsage.tokenCountSource === "provider" }
+            metadata: { source: "integration_tool", toolId: outcome.toolId, tokenUsageReported: tokenUsage.tokenCountSource === "provider" }
           });
           await recordSkillUsage({ usage: skillUsage });
         }
-        await sql.unsafe(
-          "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.executed','integration_tool',$3,$4::jsonb,$5::jsonb)",
-          [actor.role === "president" ? "president" : "agent",actor.actorId,row.tool_id,JSON.stringify({agent_id:row.agent_id,provider_id:row.provider_id,tool_key:row.tool_key,ok:outcome.ok===true}),JSON.stringify({connection_id:row.connection_id})]
-        );
-        if (!outcome || outcome.ok !== true) return sendJson(response, 502, { error: typeof outcome?.message === "string" ? outcome.message : "Échec de l'appel fournisseur." });
-        return sendJson(response, 200, { provider:row.provider_id,tool:row.tool_key,agent_id:row.agent_id,result:outcome.output ?? null,usage:outcome.usage ?? null });
+        return sendJson(response, 200, {
+          provider: outcome.provider, tool: outcome.tool, agent_id: outcome.agentId,
+          result: outcome.output, usage: outcome.usage
+        });
       }
 
       if (request.method === "POST" && url.pathname === "/api/skill-usage") {

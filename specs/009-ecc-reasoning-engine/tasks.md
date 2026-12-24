@@ -115,15 +115,15 @@
   - Path: `test/agent-reasoning-security.test.mjs`
   - Depends on: T008, T010, T013.
   - Verify: `node --test test/agent-reasoning-security.test.mjs`.
-- [ ] T023 Add tests for tool proposal allowlisting, schema validation, mission scope, risk classification, approval-required actions, timeout, output truncation and untrusted tool results.
+- [x] T023 Add tests for tool proposal allowlisting, schema validation, mission scope, risk classification, approval-required actions, bounded provider execution, output truncation and untrusted tool results.
   - Path: `test/agent-tool-proposals.test.mjs`
   - Depends on: T019, T022.
   - Verify: `node --test test/agent-tool-proposals.test.mjs`; rejected proposals cause no side effect.
-- [ ] T024 Extract or adapt an internal server-side tool execution service that accepts verified actor/agent/mission/policy context; preserve existing public HTTP endpoint authorization.
+- [x] T024 Extract a shared internal server-side tool execution service that accepts verified actor/agent/mission context, reloads provider permissions and tool grants, uses the existing secret vault/adapters, and preserves public HTTP endpoint authorization.
   - Path: `src/integrations/tool-runtime.mjs` or the confirmed existing integration service boundary.
   - Depends on: T005, T023.
   - Verify: existing tool-runtime tests and T023 pass; no internal HTTP recursion or authorization bypass.
-- [ ] T025 Integrate proposal authorization and approved tool execution into the execution service; require existing approval flow for sensitive or irreversible actions.
+- [x] T025 Integrate proposal authorization and approved tool execution into the execution service; V1 permits only read-only web search and requires a recorded President approval before dispatch.
   - Path: `src/application/agent-execution-service.mjs`
   - Depends on: T024.
   - Verify: T023 and T020 pass; no model-originated proposal executes without server authorization.
@@ -137,6 +137,8 @@
   - Verify: T026 passes; audit records are append-only and correlated to mission/execution.
 
 ## P2 — Operations, documentation and regression
+
+Implementation evidence for T023–T025: `src/ai/agent-tool-policy.mjs`, `src/integrations/tool-runtime.mjs`, `src/application/agent-execution-service.mjs`, `src/server.mjs`; tests: `test/agent-tool-policy.test.mjs`, `test/integration-tool-executor.test.mjs`, `test/agent-tool-approval.test.mjs`; policy: `docs/agent-tool-proposals.md`.
 
 - [ ] T028 Add operational documentation covering architecture, state machine, provider eligibility, privacy/data transmission, limits, approval flow, stop behavior, troubleshooting and feature flag.
   - Path: `docs/agent-reasoning-engine.md`

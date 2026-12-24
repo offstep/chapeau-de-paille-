@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { validateIdempotencyKey } from "../ai/idempotency.mjs";
 import { runAgentReasoning } from "../ai/agent-reasoning-engine.mjs";
+import { validateAgentToolProposal, sanitizeAgentToolResult } from "../ai/agent-tool-policy.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -62,13 +63,14 @@ function safeErrorCode(error) {
  */
 export function createAgentExecutionService({
   database, repository, profileRepository, inferenceGateway, limits, model,
-  enabled = false, now = Date.now
+  enabled = false, toolExecutor = null, now = Date.now
 } = {}) {
   if (!database || typeof database.unsafe !== "function") throw new TypeError("Database is required.");
   if (!repository) throw new TypeError("Execution repository is required.");
   if (!profileRepository) throw new TypeError("ECC profile repository is required.");
   if (!inferenceGateway) throw new TypeError("Inference gateway is required.");
   const controllers = new Map();
+  if (toolExecutor !== null && typeof toolExecutor.executeForAgent !== "function") throw new TypeError("Tool executor is invalid.");
 
   async function loadApprovedInstance(missionId, profileInstanceId) {
     const rows = await database.unsafe(`
@@ -169,6 +171,18 @@ export function createAgentExecutionService({
           await repository.recordAudit({ actorId: actor.actorId, action: "ecc_execution.step_recorded", executionId, metadata: { stepNo: step.stepNo, stepType: step.stepType, status: step.status, usage: step.usage } });
         }
       });
+      let proposalDecisionId = null;
+      if (result.status === "awaiting_approval") {
+        const proposal = validateAgentToolProposal(result.proposal, { missionId, agentId: instance.agent_id });
+        const decisions = await database.unsafe(
+          "INSERT INTO decisions (title,description,decision_type,status,requested_by,payload) VALUES ($1,$2,'ecc_tool_execution','pending',$3,$4::jsonb) RETURNING id",
+          ["Autoriser l'outil " + proposal.tool + " pour la mission", proposal.reason, actor.actorId,
+            JSON.stringify({ executionId, missionId, agentId: instance.agent_id, proposal })]
+        );
+        if (!decisions[0]) throw fail("La demande d'approbation de l'outil n'a pas été enregistrée.", 503);
+        proposalDecisionId = decisions[0].id;
+        await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool_proposal.created", executionId, metadata: { decisionId: proposalDecisionId, tool: proposal.tool, risk: proposal.risk, approvalRequired: true } });
+      }
       const terminal = result.status === "completed" ? "completed" :
         result.status === "awaiting_approval" ? "awaiting_approval" :
         result.status === "limit_reached" ? "limit_reached" :
@@ -177,7 +191,7 @@ export function createAgentExecutionService({
       const safeOutcome = Object.freeze({
         ...result,
         ...(result.status === "completed" ? { result: redactValue(result.result) } : {}),
-        ...(result.status === "awaiting_approval" ? { proposal: redactValue(result.proposal) } : {})
+        ...(result.status === "awaiting_approval" ? { proposal: redactValue({ ...result.proposal, decisionId: proposalDecisionId }) } : {})
       });
       const saved = await repository.transition({
         executionId, from: "running", to: terminal,
@@ -197,6 +211,77 @@ export function createAgentExecutionService({
       throw error;
     } finally {
       controllers.delete(executionId);
+    }
+  }
+
+
+  async function approveProposal({ decisionId, rationale, actor }) {
+    requirePresident(actor);
+    if (typeof decisionId !== "string" || !UUID.test(decisionId) || typeof rationale !== "string" || rationale.trim().length < 8 || rationale.length > 2000) {
+      throw fail("Identifiant de décision ou justification invalide.");
+    }
+    const rows = await database.unsafe(
+      "SELECT id,status,decision_type,payload FROM decisions WHERE id=$1 AND decision_type='ecc_tool_execution' LIMIT 1",
+      [decisionId]
+    );
+    const decision = rows[0];
+    if (!decision) throw fail("Proposition d'outil ECC introuvable.", 404);
+    if (decision.status === "pending") {
+      const updated = await database.unsafe(
+        "UPDATE decisions SET status='approved',decided_by=$2,rationale=$3,decided_at=now(),updated_at=now() WHERE id=$1 AND status='pending' RETURNING id",
+        [decisionId, actor.actorId, rationale.trim()]
+      );
+      if (!updated[0]) throw fail("Cette décision a déjà été traitée.", 409);
+      await database.unsafe(
+        "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES('president',$1,'decision.approved','decision',$2,$3::jsonb,$4::jsonb)",
+        [actor.actorId, decisionId, JSON.stringify({ status: "approved", rationale: rationale.trim() }), JSON.stringify({ decisionType: "ecc_tool_execution" })]
+      );
+    } else if (decision.status !== "approved") {
+      throw fail("Cette proposition a été refusée ou n'est plus approuvable.", 409);
+    }
+    const payload = typeof decision.payload === "string" ? JSON.parse(decision.payload) : decision.payload;
+    if (!payload || typeof payload !== "object" || !UUID.test(String(payload.executionId)) ||
+        !UUID.test(String(payload.missionId)) || !UUID.test(String(payload.agentId))) throw fail("Charge utile de décision invalide.", 409);
+    const proposal = validateAgentToolProposal(payload.proposal, { missionId: payload.missionId, agentId: payload.agentId });
+    const execution = await repository.getExecution(payload.executionId);
+    if (!execution || execution.mission_id !== payload.missionId || execution.agent_id !== payload.agentId) {
+      throw fail("L'exécution liée à cette proposition est introuvable.", 404);
+    }
+    if (execution.status === "completed") return Object.freeze({ decisionId, execution: safeExecution(execution), duplicate: true });
+    if (execution.status !== "awaiting_approval") throw fail("L'exécution n'attend plus cette approbation.", 409);
+    if (!toolExecutor) throw fail("Le runtime d'outils ECC n'est pas configuré.", 503);
+    const metrics = execution.metrics_json ?? { steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+    const limits = execution.limits_json ?? {};
+    if (!Number.isSafeInteger(limits.maxSteps) || metrics.steps + 1 > limits.maxSteps) throw fail("Le plafond d'étapes interdit l'exécution de cet outil.", 409);
+    await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool_proposal.approved", executionId: execution.id, metadata: { decisionId, tool: proposal.tool } });
+    await repository.transition({ executionId: execution.id, from: "awaiting_approval", to: "running", metrics });
+    try {
+      await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool.dispatch_requested", executionId: execution.id, metadata: { decisionId, tool: proposal.tool } });
+      const outcome = await toolExecutor.executeForAgent({
+        agentId: payload.agentId, toolKey: proposal.tool, input: proposal.input,
+        actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id
+      });
+      const safeOutput = sanitizeAgentToolResult(outcome.output);
+      await repository.appendStep({
+        executionId: execution.id, stepNo: metrics.steps + 1, stepType: "tool", status: "completed",
+        inputSummary: { tool: proposal.tool, decisionId },
+        outputSummary: safeOutput && typeof safeOutput === "object" && !Array.isArray(safeOutput) ? safeOutput : { result: safeOutput },
+        usage: {}, providerRequestId: null
+      });
+      await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool.completed", executionId: execution.id, metadata: { decisionId, tool: proposal.tool, provider: outcome.provider } });
+      const finalMetrics = { ...metrics, steps: metrics.steps + 1 };
+      const saved = await repository.transition({
+        executionId: execution.id, from: "running", to: "completed", metrics: finalMetrics,
+        result: { tool: proposal.tool, provider: outcome.provider, output: safeOutput }
+      });
+      return Object.freeze({ decisionId, duplicate: false, execution: safeExecution(saved), outcome: { tool: proposal.tool, output: safeOutput } });
+    } catch (error) {
+      await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool.failed", executionId: execution.id, metadata: { decisionId, tool: proposal.tool, errorCode: safeErrorCode(error) } }).catch(() => {});
+      await repository.transition({
+        executionId: execution.id, from: "running", to: "failed", metrics,
+        errorCode: safeErrorCode(error), errorSummary: "L'exécution de l'outil approuvé a échoué."
+      }).catch(() => {});
+      throw error;
     }
   }
 
@@ -221,5 +306,5 @@ export function createAgentExecutionService({
     return Object.freeze({ execution: safeExecution(execution), stopRequested, auditRecorded });
   }
 
-  return Object.freeze({ start, status, stop });
+  return Object.freeze({ start, status, stop, approveProposal });
 }

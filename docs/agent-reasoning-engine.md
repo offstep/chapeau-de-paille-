@@ -49,6 +49,17 @@ Toutes les routes requièrent une authentification Bearer. Pour cette première 
   - Retourne l'état et les métadonnées de l'exécution.
 - POST /api/agent-executions/:executionId/stop
   - Demande l'arrêt et signale l'annulation au processus en cours. L'état terminal n'est confirmé qu'après prise en compte par l'exécution.
+- POST /api/agent-tool-proposals/:decisionId/approve
+  - Corps : { "rationale": "justification de 8 à 2 000 caractères" }. Réservé au Président actif ; l'approbation est suivie d'une vérification des grants, permissions, connexion et secret avant la recherche Web.
+
+## Politique des outils ECC V1
+
+- Seul \`web_search\` est autorisé ; les outils d'écriture et de scraping sont refusés.
+- La requête est limitée à 500 caractères et cinq résultats maximum.
+- Les identités mission/agent sont dérivées côté serveur, jamais depuis la proposition du modèle.
+- L'exécuteur interne est partagé par la route d'intégration existante et le moteur ECC. Il relit les permissions fournisseur, grants par outil, état de l'agent, connexion et secret du coffre-fort avant chaque appel.
+- Les résultats sont traités comme des données non fiables, bornés et expurgés avant persistance. Les adaptateurs existants appliquent un timeout fournisseur fini.
+- Chaque proposition crée une décision \`ecc_tool_execution\` ; aucun appel externe n'est effectué avant approbation.
 
 ## Persistance
 
@@ -62,7 +73,7 @@ La migration est présente sur la branche de fonctionnalité, mais n'a pas été
 
 ## Limites de cette tranche
 
-- Les propositions d'action sont enregistrées, mais le workflow complet d'approbation et d'exécution des outils n'est pas encore intégré.
+- Les propositions ECC V1 sont limitées à la recherche Web en lecture seule. Elles créent une décision en attente ; le dispatch est bloqué jusqu'à l'approbation explicite du Président.
 - La création et l'activation d'une instance restent sous contrôle présidentiel et ne sont pas automatisées par cette API.
 - Les autres fournisseurs restent désactivés pour le raisonnement V1 jusqu'à validation de leur comptabilisation réelle.
 - Aucun profil n'est activé automatiquement ; aucune planification autonome n'est ajoutée.
