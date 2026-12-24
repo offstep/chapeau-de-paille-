@@ -2,7 +2,7 @@
 
 **Branch**: spec/009-ecc-reasoning-engine  
 **Spec**: [spec.md](./spec.md)  
-**Status**: Draft — implementation not authorized
+**Status**: Draft — V1 decisions reconciled; implementation not authorized
 
 ## Summary
 
@@ -39,8 +39,8 @@ The 72 ECC Markdown files remain unchanged and are never treated as executable c
 | Tool execution | Public endpoint is President/admin-only and checks grants. | Reuse/extract an internal server-side tool service with verified actor, agent, mission and policy context. Keep HTTP authorization intact. | Avoid internal HTTP recursion and policy bypass. |
 | Temporary specialist identity | ECC Markdown is not an agents row; budgets and idempotency use agent_id. | Keep a separate profile-instance/deployment row linked to profile, mission, pole and operational agent_id. Any agents row provisioning and service credential creation remain governed actions. | Preserve profile/identity/process separation and reuse accounting. |
 | Execution history | No dedicated execution transcript store was identified in reviewed schema. | Add execution and append-only step records with bounded, redacted summaries. | Auditable progress without unbounded prompt storage. |
-| Initial live provider | OpenAI currently has the complete usage gateway. | OpenAI only for initial live reasoning; keep gateway provider-neutral. | Reuse verified quota/idempotency safeguards. |
-| Default ceilings | No approved production limits were found. | Use server-configurable limits with hard upper bounds; production values require explicit approval. | Avoid inventing budget or autonomy settings. |
+| Initial live provider | OpenAI currently has the complete usage gateway. | OpenAI only for the first live pilot; keep the gateway provider-neutral and disable other providers until their metering and pricing settlement are verified. | Reuse verified quota/idempotency safeguards without enabling unmetered adapters. |
+| Default ceilings | No approved production limits were found. | Enforce server-configured hard ceilings for steps, duration, input/output tokens and execution/mission-agent cost; keep live activation blocked until numeric values and their configuration source are explicitly approved. | Avoid inventing budget or autonomy settings. |
 
 ## Architecture and data model
 
@@ -155,9 +155,16 @@ Rollback: disable feature flag and stop new executions; preserve execution, audi
 | Audit/database outage | Untraceable execution | Fail closed before external dispatch and on lifecycle transitions. |
 | Excessive prompt storage | Privacy/storage growth | Store bounded summaries/hashes; no secrets or unnecessary raw context. |
 
-## Decisions required before implementation
+## Decisions reconciled; approvals still required
 
-1. Confirm OpenAI-only live inference for v1 (recommended), with provider-neutral gateway design.
-2. Approve default execution ceilings: reasoning steps, duration, input/output tokens and cost, and their configuration source.
-3. Confirm v1 proposal/approval/execution loop (recommended) rather than native model tool calling.
-4. Resolve constitutional approval for creating/deploying the operational agent identity backing an ECC profile instance. This plan grants no new direct-deployment authority to pole directors.
+- V1 provider decision is resolved: OpenAI only for the first live pilot behind a provider-neutral metered gateway. Other providers stay disabled until usage/pricing settlement is verified.
+- V1 tool contract is resolved: structured proposal → server policy and required approval → tool execution. No native model-controlled tool execution.
+- Limits are resolved at the policy level: hard server-configured ceilings for steps, duration, input/output tokens and cost. Numeric production values and the authoritative configuration source require explicit approval before live inference.
+- Constitutional deployment authority is not changed. Creating/provisioning and deploying an operational identity for an ECC profile instance must follow the existing Presidential validation process.
+
+## Gates before implementation and live operation
+
+- Formal approval of the spec and plan is required before implementation starts.
+- Engineering may build and test with fake providers and test databases while the feature remains disabled by default.
+- Presidential approval for the operational staffing/deployment path is required before any real profile instance is deployed.
+- Explicit approval of numeric ceilings, live provider integration/secret/model/budgets, production migration and production deployment remains separate.
