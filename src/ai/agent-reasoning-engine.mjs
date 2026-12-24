@@ -67,7 +67,7 @@ function usageOf(response) {
  */
 export async function runAgentReasoning({
   profileId, agentId, missionId, missionContext, model, idempotencyKey, limits,
-  profileRepository, inferenceGateway, now = Date.now, signal = null, onStep = async () => {}
+  profileRepository, inferenceGateway, now = Date.now, signal = null, beforeStep = async () => {}, onStep = async () => {}
 }) {
   validateLimits(limits);
   if (!profileRepository || typeof profileRepository.loadProfile !== "function") throw new TypeError("ECC profile repository is required.");
@@ -117,6 +117,8 @@ export async function runAgentReasoning({
     const remainingMs = limits.maxDurationMs - metrics.elapsedMs;
     if (remainingMs < 1_000) return Object.freeze({ status: "limit_reached", reason: "max_duration", metrics: Object.freeze({ ...metrics }) });
 
+    await beforeStep(Object.freeze({ stepNo: metrics.steps + 1, model, estimatedInputTokens, estimatedCostMicroUsd: estimatedCost }));
+    if (signal?.aborted) return Object.freeze({ status: "stopped", reason: "stop_requested", metrics: Object.freeze({ ...metrics }) });
     const response = await inferenceGateway.run({
       provider: "openai",
       signal,
