@@ -4,7 +4,7 @@ This scheduler is a durable queue foundation, not an enabled autonomous agent ru
 
 ## Prerequisites
 
-1. Apply migrations 011 and 012 in order, first on an isolated validation database.
+1. Apply migrations 011–015 in order, first on an isolated validation database. Migration 015 adds the nullable `agents.profile_id` binding; do not apply any migration to production without separate approval.
 2. Configure `AUTONOMY_WORKER_SECRET` on the API deployment with at least 32 random characters.
 3. Keep every pole's autonomy disabled until a worker implementation has passed review.
 4. Never put provider credentials in worker requests. Provider secrets remain in the encrypted integration vault.
@@ -44,3 +44,14 @@ A single internal dispatcher claims the next work item globally and receives the
 - `POST /internal/work-items/:workItemId/delegate`: director-only; create child assignments, then sleep the director until the team reports back.
 
 Migration 013 adds the work-item lease and retry fields. Apply it only after migrations 011 and 012, first on an isolated validation database. The director can delegate up to 10 child work items to active agents in the same pole through `POST /internal/work-items/:workItemId/delegate`. Delegation releases the director's lease and places the parent item in review; when all child items finish, the parent is re-queued for the director to inspect their results. Agent reasoning, provider calls, budget reservation, and result-quality review are still missing.
+
+
+## Canonical agent profile registry
+
+- Canonical roster: `config/agent-registry.json` (83 unique profiles: 71 ECC + 12 retained VoltAgent profiles after the three documented consolidations).
+- Runtime lookup: `src/domain/agent-registry.mjs`. Unknown profile IDs are rejected by the agent create/update API.
+- Agent records bind through nullable `agents.profile_id`. Existing records are deliberately not auto-mapped; an authorized operator must set a canonical `profile_id` explicitly.
+- Creating or updating an agent with `status: "active"` requires a valid `profile_id`. Planned/training records may remain unbound.
+- Prime Minister routing accepts only poles with an active, registered director. Director delegation accepts only active, registered agents in the same pole. The dispatcher claims only registered profiles and returns the resolved profile metadata with the assigned agent.
+- Profile catalog entries are standby/disabled by default. Binding a profile does not grant tools, credentials, budgets, or additional permissions; existing agent `permissions` remain the only operational grants and must be controlled centrally.
+- This is profile identity and mission dispatch integration, **not** the model-driven agent reasoning/execution worker. No provider call is made by this change.
