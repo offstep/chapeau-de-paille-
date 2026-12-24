@@ -487,7 +487,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, result.stopRequested ? 202 : 200, result);
       }
 
-      const agentToolApprovalMatch = url.pathname.match(/^\\/api\\/agent-tool-proposals\\/([0-9a-f-]{36})\\/approve$/i);
+      const agentToolApprovalMatch = url.pathname.match(/^\/api\/agent-tool-proposals\/([0-9a-f-]{36})\/approve$/i);
       if (request.method === "POST" && agentToolApprovalMatch) {
         if (env.ECC_REASONING_ENABLED !== "true") throw Object.assign(new Error("Le moteur ECC est désactivé par configuration."), { statusCode: 503 });
         const body = await readJsonBody(request);
@@ -868,7 +868,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
       }
 
-      const executeToolPath = url.pathname.match(/^\\/api\\/agents\\/([0-9a-f-]{36})\\/tools\\/([0-9a-f-]{36})\\/execute$/i);
+      const executeToolPath = url.pathname.match(/^\/api\/agents\/([0-9a-f-]{36})\/tools\/([0-9a-f-]{36})\/execute$/i);
       if (request.method === "POST" && executeToolPath) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const agentId = executeToolPath[1];
