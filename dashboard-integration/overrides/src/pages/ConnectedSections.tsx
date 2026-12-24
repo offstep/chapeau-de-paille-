@@ -191,6 +191,7 @@ export function IntegrationsPage() {
       await refresh();
     } catch(cause) {
       setTestDialog({ name, phase: "error", message: cause instanceof Error ? cause.message : "Le test de connexion a échoué." });
+      await refresh();
     } finally {
       setBusy("");
     }
@@ -302,7 +303,7 @@ export function IntegrationsPage() {
       </>}
     </Card>
       {testDialog && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="presentation">
-        <section role="dialog" aria-modal="true" aria-labelledby="connection-test-title" className="w-full max-w-md rounded-2xl border border-line bg-panel p-5 shadow-2xl">
+        <section role="dialog" aria-modal="true" aria-labelledby="connection-test-title" className="w-full max-w-md rounded-2xl border border-line bg-raised p-5 shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Vérification du fournisseur</p>
