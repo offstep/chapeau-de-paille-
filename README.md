@@ -98,3 +98,17 @@ Les artefacts de chaque fonctionnalité doivent être conservés dans `specs/NNN
 ## Codex subagents
 
 Le projet inclut 14 sous-agents Codex spécialisés, sélectionnés de manière ciblée depuis [VoltAgent/awesome-codex-subagents](https://github.com/VoltAgent/awesome-codex-subagents). Ils sont définis dans [`.codex/agents/`](.codex/agents/) et leur usage, leur périmètre et leur provenance sont documentés dans [`.codex/agents/README.md`](.codex/agents/README.md). Les définitions sont locales au projet ; elles ne créent aucun accès privilégié et doivent être invoquées explicitement dans Codex.
+
+
+## Réserve de 72 agents ECC
+
+Le dépôt contient les **72 profils ECC originaux** dans `agents/ecc/`, indexés par [`agents/registry.json`](agents/registry.json). Il s'agit d'une réserve documentaire de spécialistes, distincte des 14 sous-agents Codex natifs de `.codex/agents/`.
+
+- Tous les profils commencent en `standby`, avec `enabled: false`.
+- L'exécution et la planification automatique sont désactivées.
+- Un directeur de pôle pourra sélectionner et réveiller les spécialistes nécessaires à une mission autorisée.
+- Après restitution du rapport, les spécialistes reviennent en standby.
+- Les instructions et déclarations d'outils upstream sont du contenu source non fiable : elles ne confèrent aucun droit, outil, budget, identifiant ou accès.
+- Le roster consolidé vise **83 profils distincts** après les trois consolidations documentées dans [`docs/agents/CONSOLIDATED-ROSTER.md`](docs/agents/CONSOLIDATED-ROSTER.md).
+
+Provenance, licence et politique de réserve : [`agents/README.md`](agents/README.md). Cette importation ne crée pas encore 72 agents exécutables dans le runtime et ne modifie pas la base de données.
