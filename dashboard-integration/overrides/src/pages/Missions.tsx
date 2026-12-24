@@ -147,6 +147,7 @@ export function DirectMissionsPage() {
               {availableModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}
             </select>
           </label>
+          {providers.length === 0 && <p className="text-xs text-muted sm:col-span-2">Aucune connexion fournisseur vérifiée. Connecte puis teste Anthropic dans Intégrations.</p>}
           {selectedProvider?.modelError && <p role="alert" className="text-xs text-bad sm:col-span-2">{selectedProvider.modelError}</p>}
         </div>}
 
@@ -166,6 +167,7 @@ export function DirectMissionsPage() {
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider opacity-65">{message.role === "user" ? "Président" : "Modèle IA"}</p>
             <p className="whitespace-pre-wrap break-words">{message.content}</p>
             {message.status === "uncertain" && <p className="mt-2 text-xs text-amber-600">Résultat fournisseur incertain — plafond réservé par sécurité.</p>}
+            {message.status === "failed" && <p className="mt-2 text-xs text-bad">{message.error_message ?? "Échec de la requête fournisseur."}</p>}
           </div>)}
           {busy && <p role="status" className="mr-auto rounded-xl border border-line px-3 py-2 text-xs text-muted">Le fournisseur traite la demande…</p>}
         </div>
