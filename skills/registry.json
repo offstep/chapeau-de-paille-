@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "project": "chapeau-de-paille",
-  "updated_at": "2026-12-19",
+  "updated_at": "2026-12-24",
   "status_legend": {
     "documented": "Procedure written; not yet structurally or behaviorally validated.",
     "structurally_valid": "Required metadata and sections pass automated checks.",
@@ -104,6 +104,15 @@
       "version": "1.0.0",
       "owner": "Economy & Commerce / Technology",
       "status": "structurally_valid",
+      "risk": "medium",
+      "automation": "read_only"
+    },
+    {
+      "id": "market-intelligence",
+      "path": "skills/market-intelligence/SKILL.md",
+      "version": "1.0.0",
+      "owner": "Economy & Commerce",
+      "status": "documented",
       "risk": "medium",
       "automation": "read_only"
     }
