@@ -72,7 +72,7 @@ overlay.querySelector('[data-copy]').addEventListener('click', async () => {
   catch { const pre = overlay.querySelector('[data-report]'); pre.hidden = false; pre.textContent = report; }
 });
 function buildReport() {
-  return ['DIAGNOSTIC CHAPEAU DE PAILLE', 'URL: '+location.href, 'Navigateur: '+navigator.userAgent, 'Date: '+new Date().toISOString(), '', 'CONTRÔLES', ...[...rows.values()].map(r => `${r.label} | ${r.status} | ${r.detail} | ${r.time}`), '', 'REQUÊTES', ...recentRequests.map(r => `${r.path} | ${r.status} | ${r.ms}ms | ${r.error || ''}`), '', 'ERREURS JS', ...runtimeErrors.map(e => `${e.type} | ${e.message} | ${e.source}:${e.line}`)].join('\\n');
+  return ['DIAGNOSTIC CHAPEAU DE PAILLE', 'URL: '+location.href, 'Navigateur: '+navigator.userAgent, 'Date: '+new Date().toISOString(), '', 'CONTRÔLES', ...[...rows.values()].map(r => `${r.label} | ${r.status} | ${r.detail} | ${r.time}`), '', 'REQUÊTES', ...recentRequests.map(r => `${r.path} | ${r.status} | ${r.ms}ms | ${r.error || ''}`), '', 'ERREURS JS', ...runtimeErrors.map(e => `${e.type} | ${e.message} | ${e.source}:${e.line}`)].join('\n');
 }
 async function runTests() {
   rows.clear();
@@ -91,11 +91,24 @@ async function runTests() {
     record('api-health','API backend · /health',response.ok?'OK':'ERREUR','HTTP '+response.status+' · '+API_BASE.replace(/^https?:\/\//,''));
   } catch (error) { record('api-health','API backend · /health','ERREUR',error.message+' — vérifier réseau et CORS pour '+pathOf(API_BASE)); }
   try {
-    const response = await fetch(API_BASE + '/api/me', { method:'GET', cache:'no-store' });
-    if (response.status === 401 || response.status === 403) record('api-auth','Route protégée · /api/me','OK','HTTP '+response.status+' : API joignable, authentification exigée (attendu sans session).');
-    else if (response.ok) record('api-auth','Route protégée · /api/me','À VÉRIFIER','HTTP '+response.status+' sans jeton ; vérifier la protection de la route.');
-    else record('api-auth','Route protégée · /api/me','ERREUR','HTTP '+response.status);
-  } catch (error) { record('api-auth','Route protégée · /api/me','ERREUR',error.message+' — souvent CORS ou réseau.'); }
+    const auth = await neonAuth.token();
+    if (auth?.error) throw new Error(auth.error.message || 'Impossible de lire la session Neon Auth.');
+    const token = auth?.data?.token;
+    const headers = token ? { authorization: 'Bearer ' + token } : {};
+    const response = await fetch(API_BASE + '/api/me', { method:'GET', headers, cache:'no-store' });
+    if (token && response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      record('api-auth','Route protégée · /api/me','OK','Jeton Neon Auth accepté · HTTP '+response.status+' · rôle : '+(payload.user?.role || 'non attribué')+' · statut : '+(payload.user?.status || 'inconnu')+'.');
+    } else if (token && response.status === 401) {
+      record('api-auth','Route protégée · /api/me','ERREUR','Un jeton a été obtenu mais l’API le refuse (HTTP 401). Vérifier la configuration Neon Auth/JWKS du backend.');
+    } else if (!token && response.status === 401) {
+      record('api-auth','Route protégée · /api/me','À VÉRIFIER','Aucune session active : HTTP 401 attendu avant connexion. Relancer après connexion.');
+    } else if (response.status === 503) {
+      record('api-auth','Route protégée · /api/me','ERREUR','HTTP 503 : authentification serveur non configurée.');
+    } else {
+      record('api-auth','Route protégée · /api/me',response.ok?'À VÉRIFIER':'ERREUR','HTTP '+response.status+(token?' avec jeton':' sans session')+'.');
+    }
+  } catch (error) { record('api-auth','Route protégée · /api/me','ERREUR',error.message+' — vérifier CORS, réseau et configuration Neon Auth.'); }
   record('requests','Journal réseau','OK',recentRequests.length+' requête(s) suivie(s).');
   record('runtime','Erreurs JavaScript','OK',runtimeErrors.length ? runtimeErrors.length+' erreur(s) capturée(s) ; voir le tableau ci-dessous.' : 'Aucune erreur JavaScript capturée.');
 }
