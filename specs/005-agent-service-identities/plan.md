@@ -26,7 +26,7 @@ Migration `007_agent_service_identities.sql` adds credential UUID, agent UUID, t
 - `POST /api/ai/responses`: accepts service bearer identity or existing Neon Auth mapping.
 
 ## Files affected
-- `migrations/007_agent_service_identities.sql`
+- `migrations/013_agent_service_identities.sql`
 - `src/http/auth.mjs`
 - `src/server.mjs`
 - `docs/openai-usage-gateway.md`
