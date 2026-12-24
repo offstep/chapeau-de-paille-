@@ -2,7 +2,6 @@ import './style.css';
 import './diagnostic.js';
 import { neonAuth, API_BASE } from './auth.js';
 import { renderAiAdminDashboard } from './ai-admin.js';
-import { renderAiAdminDashboard } from './ai-admin.js';
 
 import * as THREE from 'three';
 
@@ -421,8 +420,6 @@ const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
 let authMode = 'signin';
 const accountButton = document.querySelector('#account-button');
-const aiAdminButton = document.querySelector('.ai-admin-nav');
-const aiAdminTab = document.querySelector('.ai-admin-tab');
 const aiAdminButton = document.querySelector('.ai-admin-nav');
 const aiAdminTab = document.querySelector('.ai-admin-tab');
 const accountOverlay = document.querySelector('#account-overlay');
