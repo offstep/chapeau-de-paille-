@@ -725,7 +725,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (connectionId && request.method === "POST" && connectionPath.length === 5 && ["test","refresh"].includes(connectionPath[4])) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const rows = await sql.unsafe("SELECT c.id,c.status,c.provider_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
+        const rows = await sql.unsafe("SELECT c.id,c.status,c.provider_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
         if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
         const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
         const adapter = getIntegrationAdapter(rows[0].provider_id);
@@ -786,7 +786,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const body = await readJsonBody(request);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
         const rows = await sql.unsafe(
-          "SELECT a.id AS agent_id,a.status AS agent_status,t.id AS tool_id,t.provider_id,t.tool_key,t.enabled,ip.allowed AS provider_allowed,ip.scopes AS provider_scopes,g.granted,c.id AS connection_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM agents a JOIN integration_permissions ip ON ip.agent_id=a.id AND ip.allowed=true JOIN integration_tools t ON t.id=$2 AND t.provider_id=ip.provider_id JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE a.id=$1 AND a.status='active' AND t.enabled=true ORDER BY c.updated_at DESC LIMIT 1",
+          "SELECT a.id AS agent_id,a.status AS agent_status,t.id AS tool_id,t.provider_id,t.tool_key,t.enabled,ip.allowed AS provider_allowed,ip.scopes AS provider_scopes,g.granted,c.id AS connection_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM agents a JOIN integration_permissions ip ON ip.agent_id=a.id AND ip.allowed=true JOIN integration_tools t ON t.id=$2 AND t.provider_id=ip.provider_id JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE a.id=$1 AND a.status='active' AND t.enabled=true ORDER BY c.updated_at DESC LIMIT 1",
           [agentId,toolId]
         );
         if (!rows[0]) throw Object.assign(new Error("Agent inactif, outil désactivé ou autorisation/connexion manquante."), { statusCode: 403 });
