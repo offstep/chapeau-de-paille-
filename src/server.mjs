@@ -473,14 +473,14 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
       const executionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})$/i);
       if (request.method === "GET" && executionMatch) {
-        const service = buildAgentExecutionService(env,databaseFactory);
+        const service = agentExecutionServiceFactory(env,databaseFactory);
         const execution = await service.status({ executionId: executionMatch[1], actor });
         return sendJson(response, 200, { execution });
       }
 
       const stopExecutionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})\/stop$/i);
       if (request.method === "POST" && stopExecutionMatch) {
-        const service = buildAgentExecutionService(env,databaseFactory);
+        const service = agentExecutionServiceFactory(env,databaseFactory);
         const result = await service.stop({ executionId: stopExecutionMatch[1], actor });
         return sendJson(response, result.stopRequested ? 202 : 200, result);
       }
