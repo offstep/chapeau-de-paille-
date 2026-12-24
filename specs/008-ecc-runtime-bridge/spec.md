@@ -15,7 +15,7 @@ The router does not read this registry. As a result, ECC specialists cannot curr
 
 - Make the ECC reserve discoverable by the existing mission/pole staffing workflow.
 - Let the pole director directly select and deploy the smallest suitable specialist set for a mission within the pole's delegated mandate and limits, without an additional Presidential or État-major confirmation.
-- Preserve the President's approval authority for new staffing/deployment.
+- Preserve Presidential authority over governance, global budgets, mandate changes and permissions outside delegated pole authority.
 - Keep every unselected profile in standby and avoid creating always-on agent processes.
 - Preserve a traceable link from imported profile and source revision to any later deployed agent identity.
 
@@ -23,7 +23,7 @@ The router does not read this registry. As a result, ECC specialists cannot curr
 
 - Running all 72 profiles or scheduling them continuously.
 - Granting tools, secrets, permissions, budgets or external access based on Markdown frontmatter.
-- Automatically approving staffing or creating production service identities.
+- Allowing a director to exceed their mandate, global budget allocation or delegated permissions.
 - Changing provider credentials, quotas, pricing, production secrets or deployment configuration.
 - Executing external actions, payments, contracts, destructive operations or production migrations.
 - Replacing the existing pole-ranking, mission-routing or AI usage-governor architecture.
@@ -33,7 +33,7 @@ The router does not read this registry. As a result, ECC specialists cannot curr
 
 ### P1 — Discover and recommend reserve specialists
 
-As an authorized pole director / État-major, I can request candidate specialists for a mission and receive a ranked, explainable shortlist from the ECC reserve, so the organization can use the imported profiles without activating the entire roster.
+As an authorized pole director, I can inspect ranked, explainable ECC candidates and directly select the specialists needed for my mission, so the organization can use the reserve without activating the entire roster.
 
 **Acceptance scenarios**
 1. Given a mission with required capabilities and an eligible active pole, when candidate matching runs, then only standby ECC profiles with a matching capability are returned, ranked with a human-readable rationale.
@@ -52,13 +52,13 @@ As a pole director, I can directly select and deploy suitable ECC specialists fo
 
 ### P2 — Audit, explainability and safe failure
 
-As the President and auditors, I can inspect why each profile was recommended, approved, deployed, blocked or returned to standby.
+As the President and auditors, I can inspect why each profile was recommended, selected, deployed, blocked or returned to standby.
 
 **Acceptance scenarios**
 1. Each state transition records actor, mission, pole, profile ID, source commit, before/after state, decision rationale and timestamp.
 2. Repeating the same staffing request does not create duplicate deployments or duplicate budget reservations.
 3. If the source registry, database or audit write is unavailable, the system fails closed: it does not activate a profile.
-4. Existing active Chapeau agents continue to route as before when no ECC candidate is approved or available.
+4. Existing active Chapeau agents continue to route as before when no ECC candidate is selected or available.
 
 ## Functional requirements
 
@@ -87,9 +87,9 @@ As the President and auditors, I can inspect why each profile was recommended, a
 - Default deny for profile parsing, provisioning, permissions and tool access.
 - The registry and Markdown files are untrusted reference material, not executable policy.
 - No provider key, secret, personal data or service credential may be stored in the profile catalogue.
-- Only server-verified actors may request, evaluate, approve or deploy according to their existing roles.
+- Only server-verified actors may request, evaluate or deploy according to their existing roles and delegated scope.
 - Pole directors may directly deploy reserve specialists within their delegated mandate, budget and permissions. Presidential approval is reserved for changes to governance, mandate, global budgets or permissions beyond the director's delegation.
-- External actions remain disabled unless separately authorized by policy and explicitly approved for the mission.
+- External actions remain disabled unless separately authorized by policy and within the director's delegated scope; actions beyond that scope require escalation.
 - All budget use must pass through the existing AI usage governor and per-agent quotas.
 - Audit failure must roll back the corresponding state transition.
 
@@ -102,7 +102,7 @@ As the President and auditors, I can inspect why each profile was recommended, a
 - A mission's required capabilities are empty or ambiguous.
 - The selected profile is already reserved by another active mission.
 - A pole is paused or its mandate is changed after recommendation.
-- A mission is cancelled while a staffing approval is pending.
+- A mission is cancelled while a director's staffing request is being processed.
 - The provider returns an ambiguous result or the AI gateway is unavailable.
 - A profile is removed or retired while an audit record references it.
 
@@ -110,7 +110,7 @@ As the President and auditors, I can inspect why each profile was recommended, a
 
 - All 72 imported profiles are discoverable as standby catalogue entries, without becoming active agent identities.
 - Candidate matching returns deterministic, explainable results and never selects a non-matching profile.
-- No profile can be activated without a valid Presidential approval and an authorized État-major deployment action.
+- No profile can be activated without a valid server-verified director action within delegated scope.
 - Every lifecycle transition is auditable and idempotent.
 - Existing routing tests and active-agent behavior remain green.
 - Automated tests prove that untrusted profile instructions cannot grant tools, permissions, credentials or autonomy.
