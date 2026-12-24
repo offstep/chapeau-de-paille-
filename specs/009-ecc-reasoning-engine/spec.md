@@ -2,7 +2,7 @@
 
 **Feature Branch**: `spec/009-ecc-reasoning-engine`
 **Created**: 2026-12-24
-**Status**: Draft — awaiting review
+**Status**: Draft — decisions reconciled; awaiting formal review
 **Input**: Build Chapeau's own controlled runtime engine so the 72 preserved ECC specialist profiles can reason and execute bounded mission work without becoming always-on agents.
 
 ## Problem statement
@@ -17,7 +17,7 @@ Chapeau needs its own runtime layer that loads one selected profile, gives it on
 - Preserve all 72 ECC source profiles verbatim and keep their upstream provenance and MIT notices.
 - Reuse Chapeau's existing mission, identity, provider-integration, secret-vault, budget and audit infrastructure wherever possible.
 - Keep the reasoning loop bounded, observable, idempotent and interruptible.
-- Make model-provider selection an adapter concern so the engine is not structurally tied to one provider.
+- Make model-provider selection an adapter concern so the engine is not structurally tied to one provider; enable OpenAI only for the first live pilot until other adapters pass metering and pricing verification.
 - Minimize token use by loading only the selected profile and relevant mission context, using bounded steps and compact tool results.
 - Ensure profile text cannot grant itself tools, permissions, credentials, budgets or approval authority.
 
@@ -145,9 +145,16 @@ As the President and auditors, I can inspect what each specialist did, why it wa
 - Automated tests cover prompt injection, unapproved tools, idempotency, cancellation, limits, provider ambiguity and missing usage.
 - No production credentials, provider calls, schema changes or deployments are made during the specification phase.
 
-## Open questions
+## Confirmed V1 decisions
 
-- [NEEDS CLARIFICATION] Which configured provider should be the initial live inference target for the first production pilot? The engine contract should remain provider-neutral.
-- [NEEDS CLARIFICATION] Should the first implementation support model-requested tool calls, or start with a simpler propose/approve/execute cycle using only server-defined tools?
-- [NEEDS CLARIFICATION] What default per-execution ceilings should apply for steps, wall-clock time, input/output tokens and cost?
-- [NEEDS CLARIFICATION] Which existing provider integrations currently expose reliable token usage and model pricing sufficient for strict budget settlement?
+1. **Initial live provider:** OpenAI only, through a provider-neutral metered gateway. Anthropic, Gemini and Mistral remain disabled for live reasoning until their usage reporting, pricing normalization, reservation and settlement behavior pass the same verification.
+2. **Tool interaction:** the model emits a structured action proposal only. Server-side policy validates it, obtains any required approval, and invokes an authorized tool. The model never directly executes a tool.
+3. **Execution ceilings:** server-configured hard limits cover reasoning steps, wall-clock duration, input/output tokens, and per-execution plus mission/agent cost. Numeric production values and their authoritative configuration source are deliberately not set in this specification; they require explicit approval before any live pilot.
+4. **Provider accounting:** only a provider path with verified usage and pricing settlement may be enabled. Missing or unreliable usage/pricing fails closed; no inferred or unmetered spend is permitted.
+
+## Remaining approval gates
+
+- Formal review and approval of this specification and its implementation plan before implementation tasks begin.
+- Presidential validation of any operational agent identity/profile-instance deployment, as required by Constitution Titles I, II and VIII.
+- Explicit approval of numeric production ceilings and their configuration source before live inference.
+- Separate approval for live provider credentials/budgets, production migration and deployment.
