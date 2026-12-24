@@ -98,6 +98,17 @@ export function createAgentExecutionRepository(database) {
       return rows[0] ?? null;
     },
 
+    async recordAudit({ actorId, action, executionId, metadata = {} }) {
+      requireUuid(executionId, "Execution");
+      if (typeof actorId !== "string" || !actorId.trim() || typeof action !== "string" || !action.trim()) throw fail("Invalid audit event.");
+      const rows = await database.unsafe(
+        "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,metadata) VALUES('president',$1,$2,'agent_execution',$3,$4::jsonb) RETURNING id,occurred_at",
+        [actorId.trim(),action.trim(),executionId,json(metadata)]
+      );
+      if (!rows[0]) throw fail("Audit write was not confirmed.", 503);
+      return rows[0];
+    },
+
     async appendStep(input) {
       requireUuid(input?.executionId, "Exécution");
       if (!Number.isSafeInteger(input.stepNo) || input.stepNo < 1) throw fail("Numéro d'étape invalide.");
