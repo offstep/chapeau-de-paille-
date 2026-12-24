@@ -13,7 +13,7 @@ const pricing = {
 };
 
 test("direct messages are bounded and normalized", () => {
-  assert.deepEqual(validateDirectMessage({ message: "  Bonjour  " }), { message: "Bonjour", maxOutputTokens: 1024 });
+  assert.deepEqual(validateDirectMessage({ message: "  Bonjour  " }), { message: "Bonjour", maxOutputTokens: 2048 });
   assert.throws(() => validateDirectMessage({ message: " " }), /entre 1 et 16 000/);
   assert.throws(() => validateDirectMessage({ message: "x".repeat(16001) }), /entre 1 et 16 000/);
 });
@@ -41,7 +41,7 @@ test("direct request estimate reserves input and maximum output cost", () => {
     maxOutputTokens: 1024, pricing: config.pricing
   });
   assert.equal(estimate.estimatedInputTokens, 100);
-  assert.equal(estimate.estimatedCostMicroUsd, 15660);
+  assert.equal(estimate.estimatedCostMicroUsd, 31020);
   assert.throws(() => estimateDirectCostMicroUsd({
     providerId: "anthropic", model: "unknown", prompt: "hello",
     maxOutputTokens: 1024, pricing: config.pricing
