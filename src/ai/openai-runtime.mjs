@@ -45,9 +45,10 @@ async function safelyMark(database, id, status, code) {
  */
 export async function runOpenAiForAgent({
   agentId, missionId = null, model, input, maxOutputTokens = 2048,
-  idempotencyKey, env = process.env, database, fetchImpl = fetch, pricingByModel, providerTimeoutMs = 30_000
+  idempotencyKey, env = process.env, database, fetchImpl = fetch, pricingByModel, providerTimeoutMs = 30_000, signal = null
 }) {
   if (!database || typeof database.unsafe !== "function" || typeof database.begin !== "function") throw new Error("Transactional database client unavailable.");
+  if (signal?.aborted) throw Object.assign(new Error("Execution stopped before provider dispatch."), { statusCode: 499 });
   const serialized = validateRequest({ agentId, missionId, model, input, maxOutputTokens });
   const key = validateIdempotencyKey(idempotencyKey);
   const apiKey = env.OPENAI_API_KEY;
@@ -93,7 +94,7 @@ export async function runOpenAiForAgent({
       method: "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({ model, input, max_output_tokens: maxOutputTokens, store: false }),
-      signal: AbortSignal.timeout(providerTimeoutMs)
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(providerTimeoutMs)]) : AbortSignal.timeout(providerTimeoutMs)
     });
   } catch (error) {
     await safelyMark(database,claim.id,"ambiguous","provider_transport_ambiguous");
