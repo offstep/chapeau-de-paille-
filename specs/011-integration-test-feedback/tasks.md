@@ -6,4 +6,4 @@
 - [x] T004 Display the actual success or error response and prevent dismissal while pending.
 - [x] T005 Refresh the connection list after a successful test.
 - [ ] T006 Run dashboard typecheck, tests, and production build.
-- [ ] T007 Review the diff and open a draft pull request.
+- [x] T007 Review the diff and open a draft pull request.
