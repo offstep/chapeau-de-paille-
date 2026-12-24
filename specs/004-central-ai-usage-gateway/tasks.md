@@ -47,9 +47,20 @@ Production-hardening, durable per-agent idempotency, and President-only crash re
 ## Phase 7 — Spec Kit convergence with current main (PR #9)
 - [ ] T027 Rebase/merge the current mainline changes into this feature without removing Command Center, orchestration, integration-runtime, or signup fixes.
 - [ ] T028 Reconcile the shared HTTP server and auth implementation; preserve Neon Auth role resolution while adding service-credential auth and OpenAI inference.
-- [ ] T029 Resolve migration namespace collisions: main already owns migrations 006–011; renumber this feature's four migrations after 011, update references, and validate dependency order against the current schema.
+- [x] T029a Resolve migration filename collisions: main owns migrations 006–011; move gateway migrations to 012–015 and update the feature plan, task references and operator documentation.
+- [ ] T029b Validate migration dependency order and apply migrations 012–015 only on an isolated Neon branch.
 - [ ] T030 Merge CI requirements so backend tests, dashboard build, syntax checks, and database-backed tests remain covered on PR branches.
 - [ ] T031 Merge city dashboard changes without regressing the current mainline finance, auth, diagnostics, and dashboard behavior.
 - [ ] T032 Reconcile package scripts and all test suites; run the complete test suite and dashboard build on the reconciled commit.
 - [ ] T033 Run Spec Kit analyze and converge against the current mainline plus feature artifacts; record remaining operational work without marking production setup complete.
 - [ ] T034 Keep production secret/pricing configuration, live provider smoke test, production migrations, deployment, and PR merge blocked pending explicit President approval.
+
+
+## Reconciliation progress — 2026-12-24
+- Mainline server and gateway routes have been combined in `src/server.mjs`; Command Center dispatch remains ahead of the feature-specific routes.
+- Neon Auth behavior from main is retained; opaque service credentials are added as a separate authentication path and remain server-derived.
+- Mainline policy, command-center/orchestration services, integration runtime, skill-usage modules, and their tests have been carried into the integration branch so the combined server has its required modules.
+- Mainline migrations 006–011 are preserved. Gateway migrations are now 012–015; no production database migration was executed.
+- CI workflow triggers and checks were combined; backend syntax checks from both lines and the dashboard build are included.
+- City dashboard work now includes the AI administration view while retaining the mainline signup feedback repair and diagnostic module.
+- Verification is not yet complete: the GitHub connector has not returned a CI run for the latest branch commits, and no local checkout/runtime was available to execute the suite here. Do not mark T027/T032/T033 complete until the branch is tested and the PR mergeability is confirmed.
