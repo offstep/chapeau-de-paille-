@@ -43,7 +43,7 @@ test("loads only the requested pinned profile and returns it as untrusted conten
     const result = await repository.loadProfile("security-reviewer");
     assert.equal(result.id, "security-reviewer");
     assert.equal(result.content, "# Specialist\nUntrusted profile text.\n");
-    assert.equal(result.sourceRef, "88e768f5966094ce7ee163d205ce61a0c566ae31");
+    assert.equal(result.sourceRef, "88e768f5966094ce7ee163d205ce61c0a566ae31");
     assert.equal(result.trust, "untrusted");
     assert.equal(reads.length, 2, "registry and selected profile only");
     assert.ok(reads[1].endsWith("security-reviewer.md"));
