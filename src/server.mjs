@@ -922,9 +922,16 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           if (outcome?.ok !== true || typeof outcome.output?.text !== "string") {
             const uncertain = !Number.isInteger(outcome?.statusCode) || outcome.statusCode >= 500 || outcome.statusCode === 429;
+            const usage = normalizeDirectUsage(conversation.provider_id, outcome?.usage);
+            const actualCost = calculateDirectActualCost(usage, pricing.rates);
+            const diagnostic = {
+              message: String(outcome?.message ?? "Échec fournisseur.").slice(0, 300),
+              providerStatus: Number.isInteger(outcome?.statusCode) ? outcome.statusCode : null,
+              providerDiagnostic: outcome?.diagnostic ?? null
+            };
             await sql.unsafe(
-              "UPDATE direct_ai_messages SET status=$2,error_message=$3 WHERE id=$1",
-              [reservation.messageId,uncertain ? "uncertain" : "failed",String(outcome?.message ?? "Échec fournisseur.").slice(0,500)]
+              "UPDATE direct_ai_messages SET status=$2,usage=$3::jsonb,actual_cost_micro_usd=$4,error_message=$5 WHERE id=$1",
+              [reservation.messageId,uncertain ? "uncertain" : "failed",JSON.stringify(usage ?? outcome?.diagnostic?.usage ?? {}),actualCost,JSON.stringify(diagnostic).slice(0,1800)]
             );
             throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas répondu correctement.")), { statusCode: 502 });
           }
