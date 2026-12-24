@@ -178,6 +178,8 @@
 
 - Baseline `main` commit `b894de9c43924fdd31c31ffb73b3e87093d4e5b7`: GitHub Actions CI completed successfully.
 - Initial engine implementation commit `7acc16cb71fe0836bec67c6afac098ffc8404d55`: syntax check and test step completed successfully in GitHub Actions run [51605543734](https://github.com/offstep/chapeau-de-paille-/actions/runs/51605543734).
+- Persistence repository and governed service tests passed in GitHub Actions run [51606728040](https://github.com/offstep/chapeau-de-paille-/actions/runs/51606728040); tasks T015, T017, T018 and T019 are complete.
+- Migration 016 is authored but has not been applied to a disposable test database; T016 remains open.
 - T005–T014 are marked complete based on source inspection, code committed to the implementation branch, and CI evidence above. No live provider call or database migration has been performed.
 
 ## Review result and completion definition
