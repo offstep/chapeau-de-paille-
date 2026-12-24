@@ -32,9 +32,9 @@ HTTP auth resolves a Neon Auth actor to an active agent UUID through `agent_runt
 ## Files affected
 - `src/ai/*`: quota governor and OpenAI runtime.
 - `src/server.mjs`: authenticated endpoints.
-- `migrations/006_ai_usage_accounting.sql`: identities, budgets, reservations, usage accounting.
+- `migrations/012_ai_usage_accounting.sql`: identities, budgets, reservations, usage accounting.
 - `city-3d/*`: President dashboard.
-- `migrations/008_ai_usage_reconciliation.sql`: evidence columns and open-reservation indexes.
+- `migrations/014_ai_usage_reconciliation.sql`: evidence columns and open-reservation indexes.
 - `src/ai/reconciliation.mjs`: strict request validation for operator actions.
 - `test/*` and `docs/openai-usage-gateway.md`: verification and operator guidance.
 
