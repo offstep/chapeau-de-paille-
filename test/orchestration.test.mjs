@@ -36,3 +36,23 @@ test("does not assign an agent without a matching capability", () => {
 test("creates deterministic idempotency keys", () => {
   assert.equal(createRunIdempotencyKey({missionId:"m1",poleId:"p1"}),"mission:m1:pole:p1");
 });
+
+
+test("hands a mission to its active pole director without selecting teammates", async () => {
+  const { createDirectorHandoff } = await import("../src/domain/orchestration.mjs");
+  const mission = {id:"mission-1",required_capabilities:["research","writing"]};
+  const pole = {id:"pole-1",name:"Research"};
+  const director = {id:"director-1",name:"Director",status:"active",unit_id:"pole-1"};
+  const handoff = createDirectorHandoff({mission,pole,director});
+  assert.deepEqual(handoff.assignedAgentIds,["director-1"]);
+  assert.equal(handoff.rationale.staffingStatus,"awaiting_director_decision");
+  assert.equal(handoff.rationale.delegationPolicy,"director_selects_only_the_teammates_needed");
+});
+
+test("refuses a director who is inactive or belongs to another pole", async () => {
+  const { createDirectorHandoff } = await import("../src/domain/orchestration.mjs");
+  const mission = {id:"mission-1"};
+  const pole = {id:"pole-1",name:"Research"};
+  assert.equal(createDirectorHandoff({mission,pole,director:{id:"d1",status:"paused",unit_id:"pole-1"}}),null);
+  assert.equal(createDirectorHandoff({mission,pole,director:{id:"d1",status:"active",unit_id:"pole-2"}}),null);
+});

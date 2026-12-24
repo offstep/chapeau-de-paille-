@@ -59,3 +59,22 @@ export function createRunIdempotencyKey({ missionId, poleId }) {
   if (!missionId || !poleId) throw new TypeError("missionId et poleId sont obligatoires.");
   return `mission:${missionId}:pole:${poleId}`;
 }
+
+
+export function createDirectorHandoff({ mission, pole, director }) {
+  if (!mission?.id || !pole?.id || !director?.id) return null;
+  if (director.status !== "active" || director.unit_id !== pole.id) return null;
+  return {
+    assignedAgentIds: [director.id],
+    rationale: {
+      method: "prime_minister_to_pole_director",
+      poleId: pole.id,
+      poleName: pole.name,
+      directorId: director.id,
+      directorName: director.name,
+      requiredCapabilities: Array.isArray(mission.required_capabilities) ? mission.required_capabilities : [],
+      staffingStatus: "awaiting_director_decision",
+      delegationPolicy: "director_selects_only_the_teammates_needed"
+    }
+  };
+}

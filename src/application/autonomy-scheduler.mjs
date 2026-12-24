@@ -2,7 +2,8 @@ import {
   calculateNextCycleAt,
   createProactiveCycleIdempotencyKey,
   normalizeCycleBatchSize,
-  normalizeLeaseSeconds
+  normalizeLeaseSeconds,
+  createProactiveDirectorAssignment
 } from "../domain/autonomy-scheduler.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 
@@ -23,7 +24,7 @@ export async function enqueueDueProactiveCycles({ limit = 10, now = new Date() }
     }
 
     const due = await tx.unsafe(
-      "SELECT pm.unit_id,pm.mandate,pm.objectives,pm.cadence_minutes,pm.cycle_budget_limit,pm.max_steps_per_cycle,pm.next_cycle_at,u.name AS pole_name FROM pole_mandates pm JOIN organizational_units u ON u.id=pm.unit_id WHERE pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active' AND pm.next_cycle_at IS NOT NULL AND pm.next_cycle_at <= $1 ORDER BY pm.next_cycle_at,pm.unit_id FOR UPDATE OF pm SKIP LOCKED LIMIT $2",
+      "SELECT pm.unit_id,pm.mandate,pm.objectives,pm.cadence_minutes,pm.cycle_budget_limit,pm.max_steps_per_cycle,pm.next_cycle_at,pm.director_agent_id,u.name AS pole_name,a.name AS director_name FROM pole_mandates pm JOIN organizational_units u ON u.id=pm.unit_id JOIN agents a ON a.id=pm.director_agent_id AND a.unit_id=pm.unit_id AND a.status='active' WHERE pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active' AND pm.next_cycle_at IS NOT NULL AND pm.next_cycle_at <= $1 ORDER BY pm.next_cycle_at,pm.unit_id LIMIT $2 FOR UPDATE OF pm SKIP LOCKED",
       [now, batchSize]
     );
 
@@ -35,13 +36,16 @@ export async function enqueueDueProactiveCycles({ limit = 10, now = new Date() }
         trigger: "scheduled_pole_cycle",
         scheduledFor: scheduledFor.toISOString(),
         poleName: pole.pole_name,
+        wakeTarget: "pole_director",
+        directorAgentId: pole.director_agent_id,
+        directorName: pole.director_name,
         mandate: pole.mandate,
         objectives: Array.isArray(pole.objectives) ? pole.objectives : [],
         maxSteps: pole.max_steps_per_cycle
       };
       const inserted = await tx.unsafe(
-        "INSERT INTO orchestration_runs(run_type,mission_id,pole_id,status,idempotency_key,requested_by,routing_rationale,assigned_agent_ids,budget_limit) VALUES('proactive_cycle',NULL,$1,'queued',$2,'scheduler',$3::jsonb,'{}',$4) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id,pole_id,status,idempotency_key,created_at",
-        [pole.unit_id,idempotencyKey,JSON.stringify(rationale),pole.cycle_budget_limit]
+        "INSERT INTO orchestration_runs(run_type,mission_id,pole_id,status,idempotency_key,requested_by,routing_rationale,assigned_agent_ids,budget_limit) VALUES('proactive_cycle',NULL,$1,'queued',$2,'scheduler',$3::jsonb,ARRAY[$5]::uuid[],$4) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id,pole_id,status,idempotency_key,assigned_agent_ids,created_at",
+        [pole.unit_id,idempotencyKey,JSON.stringify(rationale),pole.cycle_budget_limit,pole.director_agent_id]
       );
       const nextCycleAt = calculateNextCycleAt({ scheduledFor, cadenceMinutes: pole.cadence_minutes, now });
       await tx.unsafe(
@@ -49,10 +53,22 @@ export async function enqueueDueProactiveCycles({ limit = 10, now = new Date() }
         [pole.unit_id,nextCycleAt]
       );
       if (inserted[0]) {
+        const assignment = createProactiveDirectorAssignment({
+          poleId:pole.unit_id,
+          poleName:pole.pole_name,
+          directorAgentId:pole.director_agent_id,
+          mandate:pole.mandate,
+          objectives:pole.objectives,
+          scheduledFor
+        });
+        await tx.unsafe(
+          "INSERT INTO orchestration_work_items(run_id,mission_id,pole_id,assigned_agent_id,title,objective,priority,required_capabilities,assignment_rationale,status) VALUES($1,NULL,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,'assigned')",
+          [inserted[0].id,pole.unit_id,pole.director_agent_id,assignment.title,assignment.objective,assignment.priority,JSON.stringify(assignment.requiredCapabilities),JSON.stringify(assignment.assignmentRationale)]
+        );
         queued.push(inserted[0]);
         await tx.unsafe(
           "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('system',NULL,'autonomy.cycle.queued','organizational_unit',$1,$2::jsonb)",
-          [pole.unit_id,JSON.stringify({run_id:inserted[0].id,scheduled_for:scheduledFor.toISOString(),next_cycle_at:nextCycleAt.toISOString()})]
+          [pole.unit_id,JSON.stringify({run_id:inserted[0].id,scheduled_for:scheduledFor.toISOString(),next_cycle_at:nextCycleAt.toISOString(),director_agent_id:pole.director_agent_id,work_item_created:true})]
         );
       }
     }
@@ -75,7 +91,7 @@ export async function claimNextProactiveCycle({ workerId, leaseSeconds = 120 } =
       "UPDATE orchestration_runs SET status='failed',error_code='lease_exhausted',error_summary='Le bail a expiré après le nombre maximal de tentatives.',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE run_type='proactive_cycle' AND status='running' AND lease_expires_at < now() AND attempt_count >= max_attempts"
     );
     const rows = await tx.unsafe(
-      "WITH candidate AS (SELECT r0.id FROM orchestration_runs r0 JOIN pole_mandates pm ON pm.unit_id=r0.pole_id JOIN organizational_units u ON u.id=pm.unit_id WHERE r0.run_type='proactive_cycle' AND pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active' AND (r0.status='queued' OR (r0.status='running' AND r0.lease_expires_at < now() AND r0.attempt_count < r0.max_attempts)) ORDER BY r0.created_at,r0.id FOR UPDATE OF r0 SKIP LOCKED LIMIT 1) UPDATE orchestration_runs r SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(r.started_at,now()),attempt_count=r.attempt_count+1,updated_at=now() FROM candidate WHERE r.id=candidate.id RETURNING r.id,r.pole_id,r.status,r.idempotency_key,r.routing_rationale,r.budget_limit,r.attempt_count,r.max_attempts,r.lease_expires_at",
+      "WITH candidate AS (SELECT r0.id FROM orchestration_runs r0 JOIN pole_mandates pm ON pm.unit_id=r0.pole_id JOIN organizational_units u ON u.id=pm.unit_id JOIN agents director ON director.id=pm.director_agent_id AND director.unit_id=pm.unit_id AND director.status='active' AND director.id=ANY(r0.assigned_agent_ids) WHERE r0.run_type='proactive_cycle' AND NOT EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r0.id) AND pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active' AND (r0.status='queued' OR (r0.status='running' AND r0.lease_expires_at < now() AND r0.attempt_count < r0.max_attempts)) ORDER BY r0.created_at,r0.id LIMIT 1 FOR UPDATE OF r0 SKIP LOCKED) UPDATE orchestration_runs r SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(r.started_at,now()),attempt_count=r.attempt_count+1,updated_at=now() FROM candidate WHERE r.id=candidate.id RETURNING r.id,r.pole_id,r.status,r.idempotency_key,r.routing_rationale,r.assigned_agent_ids,r.budget_limit,r.attempt_count,r.max_attempts,r.lease_expires_at",
       [workerId,lease]
     );
     return rows[0] ? { claimed: true, run: rows[0] } : { claimed: false, reason: "queue_empty" };
@@ -91,7 +107,7 @@ export async function heartbeatProactiveCycle({ runId, workerId, leaseSeconds = 
       return { renewed: false, stopRequested: true, reason: control.emergency_stopped ? "emergency_stop" : "globally_paused" };
     }
     const rows = await tx.unsafe(
-      "UPDATE orchestration_runs r SET heartbeat_at=now(),lease_expires_at=now()+($3 * interval '1 second'),updated_at=now() WHERE r.id=$1 AND r.run_type='proactive_cycle' AND r.status='running' AND r.lease_owner=$2 AND EXISTS (SELECT 1 FROM pole_mandates pm JOIN organizational_units u ON u.id=pm.unit_id WHERE pm.unit_id=r.pole_id AND pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active') RETURNING r.id,r.lease_expires_at",
+      "UPDATE orchestration_runs r SET heartbeat_at=now(),lease_expires_at=now()+($3 * interval '1 second'),updated_at=now() WHERE r.id=$1 AND r.run_type='proactive_cycle' AND r.status='running' AND r.lease_owner=$2 AND EXISTS (SELECT 1 FROM pole_mandates pm JOIN organizational_units u ON u.id=pm.unit_id JOIN agents director ON director.id=pm.director_agent_id AND director.unit_id=pm.unit_id AND director.status='active' AND director.id=ANY(r.assigned_agent_ids) WHERE pm.unit_id=r.pole_id AND pm.autonomy_enabled=true AND pm.paused_at IS NULL AND u.status='active') RETURNING r.id,r.lease_expires_at",
       [runId,workerId,lease]
     );
     return rows[0] ? { renewed: true, run: rows[0] } : { renewed: false, stopRequested: true, reason: "lease_not_owned_or_pole_paused" };
