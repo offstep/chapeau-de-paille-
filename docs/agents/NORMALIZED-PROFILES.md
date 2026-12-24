@@ -36,7 +36,7 @@ Every profile below inherits these rules:
 | `code-reviewer` | Code/PR review | ECC `code-reviewer` + VoltAgent `reviewer` | Read-only review |
 | `security-reviewer` | Application/infrastructure security | ECC `security-reviewer` + VoltAgent `security-auditor` | Read-only audit |
 
-**Count:** 14 canonical profiles from the two sources. Together with the other 70 ECC profiles, the roster target is 84? No: the audit's consolidation arithmetic is 72 ECC + 14 VoltAgent − 3 absorbed duplicates = **83 distinct profiles**. This document specifies the 12 retained VoltAgent identities plus the 2 ECC canonical identities; it does not restate the other 70 ECC profiles.
+**Count:** 14 normalized fiches are documented here: 12 retained VoltAgent identities (including `postgres-pro`) and the 2 ECC canonical identities that absorb VoltAgent review roles. The final roster arithmetic is **71 retained ECC identities + 12 retained VoltAgent identities = 83 distinct profiles**. The 71 ECC identities include `code-reviewer` and `security-reviewer`; `database-reviewer` is consolidated into `postgres-pro`. The other 69 ECC profiles remain in the ECC reserve and are not restated here.
 
 ## Normalized mission fiches
 
