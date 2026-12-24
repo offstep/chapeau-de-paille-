@@ -25,6 +25,16 @@ function requestHash(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
+function safeExecution(execution) {
+  if (!execution) return null;
+  const allowed = [
+    "id","profile_instance_id","mission_id","agent_id","status","limits_json","metrics_json",
+    "result_json","error_code","error_summary","created_at","updated_at","started_at",
+    "completed_at","stop_requested_at","profile_id","profile_blob_sha","profile_instance_status"
+  ];
+  return Object.freeze(Object.fromEntries(allowed.filter(key => Object.hasOwn(execution,key)).map(key => [key,execution[key]])));
+}
+
 function safeErrorCode(error) {
   const code = typeof error?.providerCode === "string" ? error.providerCode :
     typeof error?.code === "string" ? error.code : "execution_failed";
@@ -92,7 +102,7 @@ export function createAgentExecutionService({
       profileInstanceId, missionId, agentId: instance.agent_id, idempotencyKey: key,
       requestHash: runHash, limits, createdBy: actor.actorId
     });
-    if (created.duplicate) return Object.freeze({ duplicate: true, execution: created.execution });
+    if (created.duplicate) return Object.freeze({ duplicate: true, execution: safeExecution(created.execution) });
 
     const executionId = created.execution.id;
     const startedAt = now();
@@ -156,7 +166,7 @@ export function createAgentExecutionService({
           result.status === "awaiting_approval" ? { result: { proposal: result.proposal } } :
           { result: { reason: result.reason ?? terminal } })
       });
-      return Object.freeze({ duplicate: false, execution: saved, outcome: result });
+      return Object.freeze({ duplicate: false, execution: safeExecution(saved), outcome: result });
     } catch (error) {
       await repository.transition({
         executionId, from: "running", to: "failed",
@@ -174,7 +184,7 @@ export function createAgentExecutionService({
     requirePresident(actor);
     const execution = await repository.getExecution(executionId);
     if (!execution) throw fail("Exécution introuvable.", 404);
-    return execution;
+    return safeExecution(execution);
   }
 
   async function stop({ executionId, actor }) {
@@ -183,7 +193,7 @@ export function createAgentExecutionService({
     const active = ["queued","running","awaiting_approval"].includes(execution.status);
     const stopRequested = active && Boolean(execution.stop_requested_at);
     if (stopRequested) controllers.get(executionId)?.abort();
-    return Object.freeze({ execution, stopRequested });
+    return Object.freeze({ execution: safeExecution(execution), stopRequested });
   }
 
   return Object.freeze({ start, status, stop });
