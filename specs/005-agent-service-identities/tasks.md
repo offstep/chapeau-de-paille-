@@ -29,7 +29,7 @@ Follow-up closes review findings: mandatory expiry, President-only credential in
 ## Review notes — 2026-12-22
 
 - CI workflow `Chapeau de Paille CI` completed successfully on the PR head.
-- Migration 007 is present on the isolated Neon branch `ai-usage-governor-validation`; the credential table and unique token-hash index were confirmed.
+- Migration 013 is present on the isolated Neon branch `ai-usage-governor-validation`; the credential table and unique token-hash index were confirmed.
 - Issuance and revocation write audit events in the same database transaction as the credential mutation.
 - Remaining gap: database-backed authentication tests for valid, expired, revoked, unknown credentials and deactivated agents. Do not treat this as fully verified until those cases are exercised.
 
