@@ -29,6 +29,7 @@ export function DirectMissionsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [budgetConfigured, setBudgetConfigured] = useState(false);
+  const [pendingRequest, setPendingRequest] = useState<{ message: string; key: string } | null>(null);
 
   const selectedProvider = providers.find(provider => provider.connectionId === selectedConnection) ?? null;
   const availableModels = selectedProvider?.models ?? [];
@@ -68,6 +69,7 @@ export function DirectMissionsPage() {
   function newConversation() {
     setActiveConversation(null);
     setMessages([]);
+    setPendingRequest(null);
     setDraft("");
     setError("");
   }
@@ -81,7 +83,8 @@ export function DirectMissionsPage() {
     setError("");
     setDraft("");
     try {
-      const key = crypto.randomUUID();
+      const key = pendingRequest?.message === message ? pendingRequest.key : crypto.randomUUID();
+      setPendingRequest({ message, key });
       const result = activeConversation
         ? await direct.sendMessage(activeConversation.id, message, key)
         : await direct.createConversation({ connectionId: selectedConnection, model: selectedModel, message }, key);
@@ -89,6 +92,7 @@ export function DirectMissionsPage() {
       const userMessage = result.userMessage as ChatMessage | undefined;
       const assistantMessage = result.assistantMessage as ChatMessage | undefined;
       if (userMessage && assistantMessage) setMessages(current => [...current, userMessage, assistantMessage]);
+      setPendingRequest(null);
       setConversations(await direct.conversations());
     } catch (cause) {
       setDraft(message);
