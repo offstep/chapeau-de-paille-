@@ -43,6 +43,9 @@ export function estimateDirectCostMicroUsd({ providerId, model, prompt, maxOutpu
     (estimatedInputTokens * rates.inputRateMicroUsdPerMillion +
       maxOutputTokens * rates.outputRateMicroUsdPerMillion) / 1_000_000
   );
+  if (!Number.isSafeInteger(estimated)) {
+    throw Object.assign(new Error("Estimation de coût hors limites. Vérifiez la tarification configurée."), { statusCode: 503 });
+  }
   return { estimatedCostMicroUsd: Math.max(1, estimated), rates, estimatedInputTokens };
 }
 
