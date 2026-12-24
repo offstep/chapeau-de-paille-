@@ -26,7 +26,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/a11y-architect.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "63f6c594c017af8741bf6f9da195552a87e5f6fc"
     },
     {
       "id": "agent-evaluator",
@@ -39,7 +40,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/agent-evaluator.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "8a44a257ca69c70ab84af73fad50d0376dcb107b"
     },
     {
       "id": "architect",
@@ -52,7 +54,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/architect.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "d65bea41b09b14faeb02f1dba606ce9f16933a33"
     },
     {
       "id": "bengali-reviewer",
@@ -65,7 +68,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/bengali-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "bbe0217503ee1ac0883ec7c7d6e5925a06a600d8"
     },
     {
       "id": "build-error-resolver",
@@ -78,7 +82,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/build-error-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "23be5e7c9ed26dbf3751f83eb4853c7add5612a0"
     },
     {
       "id": "chief-of-staff",
@@ -91,7 +96,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/chief-of-staff.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "0ceb151f3b9dc6e004f73a05dc4bde34825c9093"
     },
     {
       "id": "code-architect",
@@ -104,7 +110,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/code-architect.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "4877556d2164c7394359bf20914321fcc30b4545"
     },
     {
       "id": "code-explorer",
@@ -117,7 +124,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/code-explorer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "a97d0c3ce35f0493273f448fb70ec6f72f8c8278"
     },
     {
       "id": "code-reviewer",
@@ -130,7 +138,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/code-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "21fda98f1e498025c8f722bf354b89ffe0872f21"
     },
     {
       "id": "code-simplifier",
@@ -143,7 +152,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/code-simplifier.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "b14a4926c79551a2fd80629f9b3a5f703f36204f"
     },
     {
       "id": "comment-analyzer",
@@ -156,7 +166,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/comment-analyzer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "a8e0f48e618bebb5a56b59997c306cbe99435201"
     },
     {
       "id": "commit-reviewer",
@@ -169,7 +180,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/commit-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "3181edcf14afd113fbf72d3413709d61502c5513"
     },
     {
       "id": "conversation-analyzer",
@@ -182,7 +194,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/conversation-analyzer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "1e557c2dc3b2d6c71d5764e9b0d669c05bd4f883"
     },
     {
       "id": "cpp-build-resolver",
@@ -195,7 +208,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/cpp-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "9eb29d969968f366160d61284800a4039fad8291"
     },
     {
       "id": "cpp-reviewer",
@@ -208,7 +222,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/cpp-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "d29e7ae19620ba37f5727eadedf92d698dc91cd0"
     },
     {
       "id": "csharp-reviewer",
@@ -221,7 +236,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/csharp-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "57bbaf6d65de8cc06b2171eaab7bafaa84cb2efe"
     },
     {
       "id": "dart-build-resolver",
@@ -234,7 +250,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/dart-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "872b99e4eb71aac0a90632468bd0be39e66b88a6"
     },
     {
       "id": "database-reviewer",
@@ -247,7 +264,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/database-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "8537765b7ca94b5b349267b1b36cb5d9fd92d626"
     },
     {
       "id": "django-build-resolver",
@@ -260,7 +278,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/django-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "0a7f93f5135a7d5e33d5ac2adf8e18a9e44cb3ee"
     },
     {
       "id": "django-reviewer",
@@ -273,7 +292,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/django-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "73725e4b427f03d12cc43fd8ff313cbdf0772081"
     },
     {
       "id": "doc-updater",
@@ -286,7 +306,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/doc-updater.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "5cc7dac99637e3accf23605edf38ed25b92ed4a0"
     },
     {
       "id": "docs-lookup",
@@ -299,7 +320,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/docs-lookup.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "f018ce4eb09f209760683f2ae52bfb80640f828d"
     },
     {
       "id": "e2e-runner",
@@ -312,7 +334,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/e2e-runner.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "12b629a950c86c84db9feba09b8794fc96f4d9e4"
     },
     {
       "id": "fastapi-reviewer",
@@ -325,7 +348,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/fastapi-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "f4c79b95c238085e777fa10b154dd6e6c5cb2a10"
     },
     {
       "id": "flutter-reviewer",
@@ -338,7 +362,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/flutter-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "2d8abef302080d15547eb1a1b166dbf8eed7051a"
     },
     {
       "id": "fsharp-reviewer",
@@ -351,7 +376,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/fsharp-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "9628c328e0e2ca8e203fc946423753adb4ec47a7"
     },
     {
       "id": "gan-evaluator",
@@ -364,7 +390,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/gan-evaluator.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "0c3c0c9ee06ba7e19d95f1aff15a4d7644d559da"
     },
     {
       "id": "gan-generator",
@@ -377,7 +404,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/gan-generator.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "af0c577ff3180a85e051441914d8da22fde6eeb7"
     },
     {
       "id": "gan-planner",
@@ -390,7 +418,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/gan-planner.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "57a018249a89523032f2997e54457ed89fb08c86"
     },
     {
       "id": "gdscript-reviewer",
@@ -403,7 +432,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/gdscript-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "ee352fa4bb258f219270a045ceb4e2e68dd9dbc3"
     },
     {
       "id": "go-build-resolver",
@@ -416,7 +446,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/go-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "b3dbe383b4f2d6407a5f136c1a58678568330da2"
     },
     {
       "id": "go-reviewer",
@@ -429,7 +460,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/go-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "72dc7654ae34325cb6af2340ba752c450e8aae16"
     },
     {
       "id": "harmonyos-app-resolver",
@@ -442,7 +474,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/harmonyos-app-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "ef52fd09de9a9acb33d5b978517addb0f06a28d6"
     },
     {
       "id": "harness-optimizer",
@@ -455,7 +488,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/harness-optimizer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "cdb09e31d43349a108476a449bd24d2106b3a6fc"
     },
     {
       "id": "healthcare-reviewer",
@@ -468,7 +502,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/healthcare-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "187079ca75367173457be39913b8765d4447659f"
     },
     {
       "id": "homelab-architect",
@@ -481,7 +516,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/homelab-architect.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "608d59eb301162be6c9fa6f6b9a0179839bd04dd"
     },
     {
       "id": "java-build-resolver",
@@ -494,7 +530,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/java-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "ba638dd07208f38df6fef1a0ae86abec69699359"
     },
     {
       "id": "java-reviewer",
@@ -507,7 +544,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/java-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "fbe19bf40d8e69954173af9ae545e3c6490e7da5"
     },
     {
       "id": "kotlin-build-resolver",
@@ -520,7 +558,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/kotlin-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "45315270f13e4fd2369c376d75dbe3ae7959771a"
     },
     {
       "id": "kotlin-reviewer",
@@ -533,7 +572,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/kotlin-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "95ed8a2c32f8ba2f4bdca8cb4f2d772d92ef263a"
     },
     {
       "id": "loop-operator",
@@ -546,7 +586,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/loop-operator.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "4da0665eb5ae3f8dd5712005b9de3583d907769b"
     },
     {
       "id": "marketing-agent",
@@ -559,7 +600,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/marketing-agent.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "adf46403e2b5acd0143d2f2eb9fea17ba5c460dc"
     },
     {
       "id": "mle-reviewer",
@@ -572,7 +614,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/mle-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "9b5c8d55a56ed77167ea2d4f4a32d3f6e19f278f"
     },
     {
       "id": "network-architect",
@@ -585,7 +628,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/network-architect.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "181fc473a94d2a8c29c365573c12b0d449f4e74a"
     },
     {
       "id": "network-config-reviewer",
@@ -598,7 +642,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/network-config-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "1362f47015c80626ceda49b561d8975b2240318c"
     },
     {
       "id": "network-troubleshooter",
@@ -611,7 +656,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/network-troubleshooter.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "4bd666026de7009175bc521a8b3042aeae800ca8"
     },
     {
       "id": "opensource-forker",
@@ -624,7 +670,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/opensource-forker.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "b2c07103b6d072600a4ebba04a79cfd4a8ef7e67"
     },
     {
       "id": "opensource-packager",
@@ -637,7 +684,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/opensource-packager.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "e6e24199dc2a21f01f5ae370fba48bf27ac97185"
     },
     {
       "id": "opensource-sanitizer",
@@ -650,7 +698,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/opensource-sanitizer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "c61e1de4aa38aebb82c7fe596658cfc31c15b41f"
     },
     {
       "id": "performance-optimizer",
@@ -663,7 +712,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/performance-optimizer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "4d5de6f963600ce606020caa70f1ae7cc2ad9aad"
     },
     {
       "id": "php-reviewer",
@@ -676,7 +726,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/php-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "130ef6a88975dde5747c684352141d3162e10b65"
     },
     {
       "id": "planner",
@@ -689,7 +740,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/planner.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "e9e282f54d5ea8dbecae31d00c8647960c089f05"
     },
     {
       "id": "pr-test-analyzer",
@@ -702,7 +754,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/pr-test-analyzer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "07bf41ebda6590a73a274e4598e3a00dc654a919"
     },
     {
       "id": "python-reviewer",
@@ -715,7 +768,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/python-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "b1b3ee6f53dfb21f1d97b70f4ba5be17a142e11f"
     },
     {
       "id": "pytorch-build-resolver",
@@ -728,7 +782,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/pytorch-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "88f567968a3058aa1a6828fc2d32fa83681bdfe9"
     },
     {
       "id": "rag-pipeline-reviewer",
@@ -741,7 +796,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/rag-pipeline-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "eb5ef7be6aa642a68df03ee9a2f3d3d4cf96881c"
     },
     {
       "id": "react-build-resolver",
@@ -754,7 +810,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/react-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "b264f0562e3d4074d94c5e77ebdf1577f806196d"
     },
     {
       "id": "react-reviewer",
@@ -767,7 +824,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/react-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "789f22007aa2b6bc3ca45f0b3baee78f087484ac"
     },
     {
       "id": "refactor-cleaner",
@@ -780,7 +838,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/refactor-cleaner.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "093c8f6478052f3cc78072204fca957ffac82f07"
     },
     {
       "id": "ruby-reviewer",
@@ -793,7 +852,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/ruby-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "cea2dbef1119e2587f7f461ef71510c3f3d4d783"
     },
     {
       "id": "rust-build-resolver",
@@ -806,7 +866,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/rust-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "552d267cd5eeed414014eab340935598ff7ff1f8"
     },
     {
       "id": "rust-reviewer",
@@ -819,7 +880,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/rust-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "380fb0d9fb3753fcdb7f8b80343a35e9fd6cbe8d"
     },
     {
       "id": "security-reviewer",
@@ -832,7 +894,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/security-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "2270b6d9157bd7fdb84504a49f46fa6e59eb086f"
     },
     {
       "id": "seo-specialist",
@@ -845,7 +908,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/seo-specialist.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "fd127ec08b999d92f0a31a1ccf76e4b8958e7339"
     },
     {
       "id": "silent-failure-hunter",
@@ -858,7 +922,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/silent-failure-hunter.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "e38053453908f27687826db7b34ba5849971205b"
     },
     {
       "id": "spec-miner",
@@ -871,7 +936,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/spec-miner.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "1768719f762f6ac074b1dae3786916bce186b918"
     },
     {
       "id": "swift-build-resolver",
@@ -884,7 +950,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/swift-build-resolver.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "5896e74e70c766747c00552ad6615fec92951583"
     },
     {
       "id": "swift-reviewer",
@@ -897,7 +964,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/swift-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "c77c2b0db5bdc8faf95aa9f679c952bb0837ec11"
     },
     {
       "id": "tdd-guide",
@@ -910,7 +978,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/tdd-guide.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "d4f6443b8fa3b7e31d469d9b557b658f612f6077"
     },
     {
       "id": "type-design-analyzer",
@@ -923,7 +992,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/type-design-analyzer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "394f2626be1bcb7ff89ba3bb042b6eed99ac6e1f"
     },
     {
       "id": "typescript-reviewer",
@@ -936,7 +1006,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/typescript-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "c72b2edd6acfbd3b2ed6f82241c841d359d13afa"
     },
     {
       "id": "vue-reviewer",
@@ -949,7 +1020,8 @@
       "upstream": "https://github.com/affaan-m/ECC/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/agents/vue-reviewer.md",
       "license": "MIT",
       "tests": [],
-      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated."
+      "notes": "Copied verbatim from ECC; not yet adapted to Chapeau de Paille runtime or independently validated.",
+      "blobSha": "6e47ab015daa490a4fa6daf07a12a471bdbb6d53"
     }
   ]
 }
