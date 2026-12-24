@@ -247,6 +247,13 @@ export function createAgentExecutionService({
     if (!execution || execution.mission_id !== payload.missionId || execution.agent_id !== payload.agentId) {
       throw fail("L'exécution liée à cette proposition est introuvable.", 404);
     }
+    const persistedProposal = execution.result_json?.proposal;
+    if (!persistedProposal || persistedProposal.decisionId !== decisionId ||
+        persistedProposal.tool !== proposal.tool ||
+        JSON.stringify(persistedProposal.input) !== JSON.stringify(proposal.input)) {
+      throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
+    }
+    if (execution.stop_requested_at) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
     if (execution.status === "completed") return Object.freeze({ decisionId, execution: safeExecution(execution), duplicate: true });
     if (execution.status !== "awaiting_approval") throw fail("L'exécution n'attend plus cette approbation.", 409);
     if (!toolExecutor) throw fail("Le runtime d'outils ECC n'est pas configuré.", 503);
