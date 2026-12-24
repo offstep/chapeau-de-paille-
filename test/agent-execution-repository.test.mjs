@@ -43,8 +43,8 @@ test("creates an instance only with recorded approval evidence", async () => {
     createdBy: "president-user"
   });
   assert.equal(row.status, "approved");
-  assert.match(db.calls[0].query, /INSERT INTO agent_profile_instances/);
-  assert.match(db.calls[0].query, /'approved'/);
+  assert.match(db.calls[1].query, /INSERT INTO agent_profile_instances/);
+  assert.match(db.calls[1].query, /'approved'/);
 });
 
 test("execution idempotency replays same payload and rejects key reuse with a different hash", async () => {
