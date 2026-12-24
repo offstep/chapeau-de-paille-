@@ -7,8 +7,8 @@ const presidentToken = "president-token-for-api-tests-0123456789";
 const agentToken = "agent-token-for-api-tests-0123456789";
 const adminToken = "admin-token-for-api-tests-0123456789";
 
-async function withServer(env, run) {
-  const server = createAppServer({ env, logger: { error() {} } });
+async function withServer(env, run, databaseFactory) {
+  const server = createAppServer({ env, logger: { error() {} }, ...(databaseFactory ? { databaseFactory } : {}) });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   try {
@@ -199,6 +199,6 @@ test("ECC execution endpoint remains disabled by default before database access"
     });
     assert.equal(response.status, 503);
     assert.match((await response.json()).error, /désactivé/i);
-  });
+  }, () => { databaseCalls++; throw new Error("database must not be accessed"); });
   assert.equal(databaseCalls, 0);
 });
