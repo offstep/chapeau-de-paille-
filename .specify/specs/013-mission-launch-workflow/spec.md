@@ -11,7 +11,7 @@ The President creates a mission, chooses the responsible pole, chooses a connect
 
 ## Functional requirements
 - FR-001: The mission form collects title, objective, context/instructions, priority, optional project, required capabilities and optional deadline.
-- FR-002: The President selects a pole from active organizational poles. If the product later permits automatic routing, that must be an explicit separate choice; it must not silently override a selected pole.
+- FR-002: Direct mode does not require a pole or agent. The UI must make this explicit. An orchestrated mode with pole selection is a separate future workflow.
 - FR-003: The President selects a connected provider and a model available for that provider. The UI must not show disconnected providers or models not allowlisted by the backend.
 - FR-004: Provider/model selection is mission-scoped execution configuration; it must not overwrite an integration connection's global settings.
 - FR-005: On “Lancer la mission”, the backend validates mission ownership, pole status, provider connection, encrypted secret availability, model allowlist, user permissions, usage budget and execution limits before creating a run.
@@ -34,7 +34,7 @@ The President creates a mission, chooses the responsible pole, chooses a connect
 - AC-003: The run uses the selected provider/model; tests prove that no other provider is silently called.
 - AC-004: The UI refreshes actual backend run state and displays real events/results.
 - AC-005: Stop, timeout, provider failure, budget rejection and duplicate launch are tested.
-- AC-006: No individual agent picker is required.
+- AC-006: No pole or individual agent picker is shown in direct mode.
 - AC-007: No secrets are exposed to the browser or persisted in mission payloads.
 - AC-008: Production migrations, feature activation and real billable provider calls require separate explicit approval.
 
