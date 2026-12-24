@@ -95,7 +95,7 @@ test("text generation receives a longer timeout than provider checks", async () 
   try {
     const adapter = createProviderAdapters({
       timeoutMs: 500,
-      generationTimeoutMs: 40000,
+      generationTimeoutMs: 120000,
       fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ content: [{ type: "text", text: "ok" }] }) })
     }).anthropic;
     const result = await adapter.execute({
@@ -104,7 +104,7 @@ test("text generation receives a longer timeout than provider checks", async () 
       secret: key
     });
     assert.equal(result.ok, true);
-    assert.ok(durations.includes(40000));
+    assert.ok(durations.includes(120000));
   } finally {
     AbortSignal.timeout = originalTimeout;
   }
