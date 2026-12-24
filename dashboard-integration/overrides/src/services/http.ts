@@ -110,11 +110,11 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
     },
     skillUsage: { overview: () => get("/api/skill-usage/overview", "skillUsage") },
     directAi: {
-      catalog: () => call("GET", "/api/direct-ai/catalog"),
-      conversations: () => get("/api/direct-conversations", "conversations"),
-      messages: (id: string) => call("GET", "/api/direct-conversations/" + e(id) + "/messages"),
-      createConversation: (input, idempotencyKey) => call("POST", "/api/direct-conversations", input, { "Idempotency-Key": idempotencyKey }),
-      sendMessage: (id, message, idempotencyKey) => call("POST", "/api/direct-conversations/" + e(id) + "/messages", { message }, { "Idempotency-Key": idempotencyKey })
+      catalog: () => call<{ providers: Array<{ connectionId: string; providerId: string; providerName: string; displayName: string; models: Array<{ id: string; name: string }>; modelError?: string }>; budgetConfigured: boolean; maxOutputTokens: number }>("GET", "/api/direct-ai/catalog"),
+      conversations: () => get<Array<{ id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string }>>("/api/direct-conversations", "conversations"),
+      messages: (id: string) => call<{ conversation: Record<string, unknown>; messages: Array<Record<string, unknown>> }>("GET", "/api/direct-conversations/" + e(id) + "/messages"),
+      createConversation: (input, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations", input, { "Idempotency-Key": idempotencyKey }),
+      sendMessage: (id, message, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations/" + e(id) + "/messages", { message }, { "Idempotency-Key": idempotencyKey })
     },
     system: {
       status: async () => {
