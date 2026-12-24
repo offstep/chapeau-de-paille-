@@ -41,7 +41,7 @@ test("returns the first exceeded hard ceiling and permits work within every ceil
 });
 
 test("fails closed for missing, zero or malformed limit configuration", () => {
-  assert.throws(() => evaluateExecutionLimits({ steps: 0 }, {}), /limits/i);
+  assert.throws(() => evaluateExecutionLimits({ steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 }, {}), /limits/i);
   assert.throws(() => evaluateExecutionLimits({ steps: -1 }, {
     maxSteps: 5, maxDurationMs: 10, maxInputTokens: 10, maxOutputTokens: 10, maxCostMicroUsd: 10
   }), /metrics/i);
