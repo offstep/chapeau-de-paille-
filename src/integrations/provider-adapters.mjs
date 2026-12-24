@@ -84,7 +84,7 @@ function extractText(value) {
   return "";
 }
 
-function createAdapter(providerId, { fetchImpl, timeoutMs }) {
+function createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs }) {
   const checkConfig = CHECKS[providerId];
   const test = async ({ secret }) => {
     const apiKey = secret?.apiKey;
@@ -173,7 +173,7 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
     try {
       const response = await fetchImpl(url, {
         method, headers, ...(body ? { body: JSON.stringify(body) } : {}),
-        signal: AbortSignal.timeout(timeoutMs), redirect: "error"
+        signal: AbortSignal.timeout(toolKey === "generate_text" ? generationTimeoutMs : timeoutMs), redirect: "error"
       });
       if (!response.ok) return { ok: false, message: failureMessage(response.status), statusCode: response.status };
       const data = await readJsonResponse(response);
@@ -204,10 +204,11 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
   return Object.freeze({ test, refresh: test, listModels, execute });
 }
 
-export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {
+export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs = 15000, generationTimeoutMs = 45000 } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("Une fonction fetch est obligatoire.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) throw new RangeError("Le délai doit être compris entre 100 et 30 000 ms.");
-  return Object.fromEntries(Object.keys(CHECKS).map(providerId => [providerId, createAdapter(providerId, { fetchImpl, timeoutMs })]));
+  if (!Number.isSafeInteger(generationTimeoutMs) || generationTimeoutMs < 100 || generationTimeoutMs > 45000) throw new RangeError("Le délai de génération doit être compris entre 100 et 45 000 ms.");
+  return Object.fromEntries(Object.keys(CHECKS).map(providerId => [providerId, createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs })]));
 }
 
 export function registerBuiltInIntegrationAdapters(register = registerIntegrationAdapter) {

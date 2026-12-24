@@ -83,3 +83,29 @@ test("model catalogues expose exact provider model identifiers without secrets",
     assert.equal(request.options.redirect, "error");
   }
 });
+
+
+test("text generation receives a longer timeout than provider checks", async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const durations = [];
+  AbortSignal.timeout = milliseconds => {
+    durations.push(milliseconds);
+    return originalTimeout(milliseconds);
+  };
+  try {
+    const adapter = createProviderAdapters({
+      timeoutMs: 500,
+      generationTimeoutMs: 40000,
+      fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ content: [{ type: "text", text: "ok" }] }) })
+    }).anthropic;
+    const result = await adapter.execute({
+      toolKey: "generate_text",
+      input: { model: "claude-test", prompt: "hello", maxOutputTokens: 10 },
+      secret: key
+    });
+    assert.equal(result.ok, true);
+    assert.ok(durations.includes(40000));
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+});
