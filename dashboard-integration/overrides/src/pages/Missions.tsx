@@ -178,7 +178,7 @@ export function DirectMissionsPage() {
             placeholder="Écris ta question à Claude ou à un autre modèle…"
             className="w-full resize-y rounded-2xl border border-line bg-transparent p-4 text-sm outline-none focus:border-accent" />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-muted">{draft.length.toLocaleString()} / 16 000 caractères · Sortie plafonnée à 1 024 tokens</span>
+            <span className="text-xs text-muted">{draft.length.toLocaleString()} / 16 000 caractères · Sortie plafonnée à 2 048 tokens</span>
             <button type="submit" disabled={busy || !budgetConfigured || !draft.trim() || (!activeConversation && (!selectedConnection || !selectedModel))}
               className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
               {busy ? "Envoi…" : "Envoyer au modèle"}
