@@ -55,6 +55,7 @@ export function createAgentExecutionService({
       FROM agent_profile_instances i
       JOIN missions m ON m.id=i.mission_id
       JOIN agents a ON a.id=i.agent_id
+      JOIN decisions d ON d.id=i.approval_decision_id AND d.status='approved'
       WHERE i.id=$1 AND i.mission_id=$2
       LIMIT 1
     `, [profileInstanceId,missionId]);
