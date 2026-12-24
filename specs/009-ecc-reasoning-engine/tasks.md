@@ -148,11 +148,11 @@ Implementation evidence for T023–T025: `src/ai/agent-tool-policy.mjs`, `src/in
   - Paths: `docs/architecture.md`, `README.md`
   - Depends on: T028.
   - Verify: no claim that 72 profiles are always-on or active processes.
-- [ ] T030 Update `package.json` check scripts only for confirmed new source modules and add focused test commands if consistent with repository conventions.
+- [x] T030 Update `package.json` check scripts only for confirmed new source modules and add focused test commands if consistent with repository conventions.
   - Path: `package.json`
   - Depends on: T005, T008, T010, T012, T014, T017, T019, T024.
   - Verify: `npm run check`.
-- [ ] T031 Run targeted tests and full regression suite; record exact outcomes and distinguish pre-existing failures from regressions.
+- [x] T031 Run targeted tests and full regression suite; record exact outcomes and distinguish pre-existing failures from regressions.
   - Paths: all new/affected test files.
   - Depends on: T021, T025, T027, T030.
   - Verify: `npm test`, `npm run check`; no live provider calls.
@@ -160,6 +160,8 @@ Implementation evidence for T023–T025: `src/ai/agent-tool-policy.mjs`, `src/in
   - Path: `docs/agent-reasoning-engine.md` and migration documentation/comments.
   - Depends on: T016, T027, T031.
   - Verify: rehearse on disposable database; settled usage/audit evidence remains intact.
+
+CI evidence for commit `23fa875a60647dba365ca58e4c7ecd40c53926ea`: GitHub Actions runs [51613647740](https://github.com/offstep/chapeau-de-paille-/actions/runs/51613647740) and [51613637259](https://github.com/offstep/chapeau-de-paille-/actions/runs/51613637259) completed successfully; `npm run check` passed and `npm test` passed **163/163**.
 
 ## Human / Presidential approval gates — not ordinary engineering tasks
 
