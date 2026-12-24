@@ -38,13 +38,13 @@ test("direct request estimate reserves input and maximum output cost", () => {
   });
   const estimate = estimateDirectCostMicroUsd({
     providerId: "anthropic", model: "claude-test", prompt: "abcd".repeat(100),
-    maxOutputTokens: 1024, pricing: config.pricing
+    maxOutputTokens: 2048, pricing: config.pricing
   });
   assert.equal(estimate.estimatedInputTokens, 100);
   assert.equal(estimate.estimatedCostMicroUsd, 31020);
   assert.throws(() => estimateDirectCostMicroUsd({
     providerId: "anthropic", model: "unknown", prompt: "hello",
-    maxOutputTokens: 1024, pricing: config.pricing
+    maxOutputTokens: 2048, pricing: config.pricing
   }), /Tarification vérifiée absente/);
 });
 
