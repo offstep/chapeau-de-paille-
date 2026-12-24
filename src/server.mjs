@@ -778,6 +778,224 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
       }
 
+
+      // Direct President-to-provider conversations. This path deliberately bypasses
+      // agent orchestration and never exposes provider credentials to the browser.
+      const directConversationPath = url.pathname.match(/^\/api\/direct-conversations\/([0-9a-f-]{36})\/messages$/i);
+      const isDirectConversationCollection = url.pathname === "/api/direct-conversations";
+      const isDirectCatalog = url.pathname === "/api/direct-ai/catalog";
+      const requireDirectPresident = () => {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active" || !actor.actorId) {
+          throw Object.assign(new Error("Un compte Président actif est requis pour les conversations directes."), { statusCode: 403 });
+        }
+      };
+      if ((isDirectCatalog && request.method === "GET") ||
+          (isDirectConversationCollection && request.method === "GET") ||
+          (isDirectConversationCollection && request.method === "POST") ||
+          (directConversationPath && ["GET","POST"].includes(request.method))) {
+        requireDirectPresident();
+        const sql = databaseFactory(env);
+        const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
+        const { decryptSecret } = await import("./integrations/secret-vault.mjs");
+        const {
+          validateDirectMessage, validateIdempotencyKey, getDirectAiBudgetConfig,
+          estimateDirectCostMicroUsd, normalizeDirectUsage, calculateDirectActualCost
+        } = await import("./integrations/direct-conversation.mjs");
+
+        if (isDirectCatalog && request.method === "GET") {
+          const rows = await sql.unsafe(
+            "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
+          );
+          const providers = [];
+          for (const row of rows) {
+            const adapter = getIntegrationAdapter(row.provider_id);
+            if (typeof adapter?.listModels !== "function" || !row.secret_ref || !row.ciphertext) continue;
+            try {
+              const secret = decryptSecret(row, env);
+              const models = await adapter.listModels({ secret, connection: { id: row.connection_id, providerId: row.provider_id } });
+              providers.push({
+                connectionId: row.connection_id, providerId: row.provider_id,
+                providerName: row.provider_name, displayName: row.display_name, models
+              });
+            } catch (error) {
+              providers.push({
+                connectionId: row.connection_id, providerId: row.provider_id,
+                providerName: row.provider_name, displayName: row.display_name,
+                models: [], modelError: typeof error?.message === "string" ? error.message.slice(0,240) : "Catalogue fournisseur indisponible."
+              });
+            }
+          }
+          let budgetConfigured = false;
+          try { getDirectAiBudgetConfig(env); budgetConfigured = true; } catch {}
+          return sendJson(response, 200, { providers, budgetConfigured, maxOutputTokens: 1024 });
+        }
+
+        if (isDirectConversationCollection && request.method === "GET") {
+          const conversations = await sql.unsafe(
+            "SELECT c.id,c.title,c.provider_id,c.model,c.created_at,c.updated_at,(SELECT count(*) FROM direct_ai_messages m WHERE m.conversation_id=c.id AND m.role='assistant' AND m.status='completed') AS response_count FROM direct_ai_conversations c WHERE c.actor_id=$1 ORDER BY c.updated_at DESC LIMIT 100",
+            [actor.actorId]
+          );
+          return sendJson(response, 200, { conversations });
+        }
+
+        const sendDirectMessage = async ({ conversation, message, idempotencyKey }) => {
+          const config = getDirectAiBudgetConfig(env);
+          const pricing = estimateDirectCostMicroUsd({
+            providerId: conversation.provider_id, model: conversation.model, prompt: message,
+            maxOutputTokens: 1024, pricing: config.pricing
+          });
+          const connectionRows = await sql.unsafe(
+            "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
+            [conversation.connection_id]
+          );
+          const connection = connectionRows[0];
+          if (!connection || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
+            throw Object.assign(new Error("La connexion fournisseur n'est plus vérifiée. Retournez dans Intégrations et relancez le test."), { statusCode: 409 });
+          }
+          const adapter = getIntegrationAdapter(connection.provider_id);
+          if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") {
+            throw Object.assign(new Error("Cet adaptateur ne prend pas en charge les conversations directes."), { statusCode: 501 });
+          }
+          const secret = decryptSecret(connection, env);
+          const availableModels = await adapter.listModels({ secret, connection: { id: connection.id, providerId: connection.provider_id } });
+          if (!availableModels.some(model => model.id === conversation.model)) {
+            throw Object.assign(new Error("Ce modèle n'est plus disponible pour cette connexion. Choisissez un modèle à nouveau."), { statusCode: 409 });
+          }
+
+          const reservation = await sql.begin(async tx => {
+            await tx.unsafe("SELECT pg_advisory_xact_lock(hashtext('chapeau-direct-ai-monthly-budget'))");
+            const totals = await tx.unsafe(
+              "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND status IN ('pending','completed','uncertain')",
+              [actor.actorId]
+            );
+            const spent = Number(totals[0]?.spent ?? 0);
+            if (spent + pricing.estimatedCostMicroUsd > config.monthlyLimitMicroUsd) {
+              throw Object.assign(new Error("Plafond mensuel direct IA atteint. Aucun appel fournisseur n'a été lancé."), { statusCode: 429 });
+            }
+            const inserted = await tx.unsafe(
+              "INSERT INTO direct_ai_messages(conversation_id,actor_id,role,content,status,idempotency_key,estimated_cost_micro_usd) VALUES($1,$2,'user',$3,'pending',$4,$5) ON CONFLICT(actor_id,idempotency_key) WHERE role='user' AND idempotency_key IS NOT NULL DO NOTHING RETURNING id,created_at",
+              [conversation.id,actor.actorId,message,idempotencyKey,pricing.estimatedCostMicroUsd]
+            );
+            if (inserted[0]) return { messageId: inserted[0].id, duplicate: false };
+            const existing = await tx.unsafe(
+              "SELECT id,status,conversation_id FROM direct_ai_messages WHERE actor_id=$1 AND idempotency_key=$2 AND role='user' LIMIT 1",
+              [actor.actorId,idempotencyKey]
+            );
+            return { existing: existing[0] ?? null, duplicate: true };
+          });
+          if (reservation.duplicate) {
+            if (!reservation.existing || reservation.existing.conversation_id !== conversation.id) {
+              throw Object.assign(new Error("Cette clé d'idempotence a déjà été utilisée pour une autre requête."), { statusCode: 409 });
+            }
+            const prior = await sql.unsafe(
+              "SELECT u.id AS user_message_id,u.content AS user_content,u.status,a.id AS assistant_message_id,a.content AS assistant_content,u.usage,u.actual_cost_micro_usd FROM direct_ai_messages u LEFT JOIN direct_ai_messages a ON a.reply_to_message_id=u.id WHERE u.id=$1 LIMIT 1",
+              [reservation.existing.id]
+            );
+            if (prior[0]?.assistant_message_id) return { duplicate: true, conversationId: conversation.id, userMessage: { id: prior[0].user_message_id, role: "user", content: prior[0].user_content }, assistantMessage: { id: prior[0].assistant_message_id, role: "assistant", content: prior[0].assistant_content }, usage: prior[0].usage, costMicroUsd: prior[0].actual_cost_micro_usd };
+            throw Object.assign(new Error("Cette requête est déjà en cours ou a échoué. Réessayez avec une nouvelle clé d'idempotence."), { statusCode: 409 });
+          }
+
+          let outcome;
+          try {
+            outcome = await adapter.execute({
+              toolKey: "generate_text",
+              input: { prompt: message, model: conversation.model, maxOutputTokens: 1024 },
+              secret,
+              connection: { id: connection.id, providerId: connection.provider_id }
+            });
+          } catch {
+            await sql.unsafe("UPDATE direct_ai_messages SET status='uncertain',error_message='Résultat fournisseur incertain; estimation conservée.' WHERE id=$1", [reservation.messageId]);
+            throw Object.assign(new Error("La connexion a été interrompue pendant l'appel. Le coût éventuel est réservé dans le plafond jusqu'à vérification."), { statusCode: 502 });
+          }
+          if (outcome?.ok !== true || typeof outcome.output?.text !== "string") {
+            const uncertain = !Number.isInteger(outcome?.statusCode) || outcome.statusCode >= 500 || outcome.statusCode === 429;
+            await sql.unsafe(
+              "UPDATE direct_ai_messages SET status=$2,error_message=$3 WHERE id=$1",
+              [reservation.messageId,uncertain ? "uncertain" : "failed",String(outcome?.message ?? "Échec fournisseur.").slice(0,500)]
+            );
+            throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas répondu correctement.")), { statusCode: 502 });
+          }
+          const usage = normalizeDirectUsage(conversation.provider_id, outcome.usage);
+          const actualCost = calculateDirectActualCost(usage, pricing.rates);
+          const accountedCost = actualCost ?? pricing.estimatedCostMicroUsd;
+          const assistantText = outcome.output.text.slice(0,50000);
+          const saved = await sql.begin(async tx => {
+            await tx.unsafe(
+              "UPDATE direct_ai_messages SET status='completed',usage=$2::jsonb,actual_cost_micro_usd=$3 WHERE id=$1",
+              [reservation.messageId,JSON.stringify(usage ?? { tokenUsage: "not-reported", estimated: true }),accountedCost]
+            );
+            const assistant = await tx.unsafe(
+              "INSERT INTO direct_ai_messages(conversation_id,actor_id,role,content,status,reply_to_message_id,usage) VALUES($1,$2,'assistant',$3,'completed',$4,$5::jsonb) RETURNING id,created_at",
+              [conversation.id,actor.actorId,assistantText,reservation.messageId,JSON.stringify(usage ?? {})]
+            );
+            await tx.unsafe("UPDATE direct_ai_conversations SET updated_at=now() WHERE id=$1", [conversation.id]);
+            return assistant[0];
+          });
+          return {
+            duplicate: false, conversationId: conversation.id,
+            userMessage: { id: reservation.messageId, role: "user", content: message },
+            assistantMessage: { id: saved.id, role: "assistant", content: assistantText },
+            usage, costMicroUsd: accountedCost, costIsEstimate: actualCost === null
+          };
+        };
+
+        if (isDirectConversationCollection && request.method === "POST") {
+          const body = await readJsonBody(request);
+          const { message } = validateDirectMessage(body);
+          const idempotencyKey = validateIdempotencyKey(request.headers["idempotency-key"]);
+          const connectionId = typeof body.connectionId === "string" ? body.connectionId : "";
+          const model = typeof body.model === "string" ? body.model.trim() : "";
+          if (!/^[0-9a-f-]{36}$/i.test(connectionId)) throw Object.assign(new Error("Identifiant de connexion invalide."), { statusCode: 400 });
+          if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
+          const rows = await sql.unsafe(
+            "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
+            [connectionId]
+          );
+          const connection = rows[0];
+          if (!connection || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
+            throw Object.assign(new Error("Choisissez une connexion fournisseur active et testée dans Intégrations."), { statusCode: 409 });
+          }
+          const adapter = getIntegrationAdapter(connection.provider_id);
+          if (typeof adapter?.listModels !== "function") throw Object.assign(new Error("Catalogue de modèles indisponible pour ce fournisseur."), { statusCode: 501 });
+          const secret = decryptSecret(connection, env);
+          const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId: connection.provider_id } });
+          if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
+          const title = message.replace(/\\s+/g," ").slice(0,100);
+          const created = await sql.unsafe(
+            "INSERT INTO direct_ai_conversations(actor_id,connection_id,provider_id,model,title) VALUES($1,$2,$3,$4,$5) RETURNING id,title,provider_id,model,created_at,updated_at",
+            [actor.actorId,connectionId,connection.provider_id,model,title]
+          );
+          const result = await sendDirectMessage({ conversation: { ...created[0], connection_id: connectionId }, message, idempotencyKey });
+          return sendJson(response, 201, { conversation: created[0], ...result });
+        }
+
+        if (directConversationPath && request.method === "GET") {
+          const rows = await sql.unsafe(
+            "SELECT id,title,provider_id,model,created_at,updated_at FROM direct_ai_conversations WHERE id=$1 AND actor_id=$2 LIMIT 1",
+            [directConversationPath[1],actor.actorId]
+          );
+          if (!rows[0]) throw Object.assign(new Error("Conversation introuvable."), { statusCode: 404 });
+          const messages = await sql.unsafe(
+            "SELECT id,role,content,status,usage,error_message,created_at FROM direct_ai_messages WHERE conversation_id=$1 ORDER BY created_at,id",
+            [rows[0].id]
+          );
+          return sendJson(response, 200, { conversation: rows[0], messages });
+        }
+
+        if (directConversationPath && request.method === "POST") {
+          const rows = await sql.unsafe(
+            "SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations WHERE id=$1 AND actor_id=$2 LIMIT 1",
+            [directConversationPath[1],actor.actorId]
+          );
+          if (!rows[0]) throw Object.assign(new Error("Conversation introuvable."), { statusCode: 404 });
+          const body = await readJsonBody(request);
+          const { message } = validateDirectMessage(body);
+          const idempotencyKey = validateIdempotencyKey(request.headers["idempotency-key"]);
+          const result = await sendDirectMessage({ conversation: rows[0], message, idempotencyKey });
+          return sendJson(response, 201, result);
+        }
+      }
+
       const executeToolPath = url.pathname.match(/^\/api\/agents\/([0-9a-f-]{36})\/tools\/([0-9a-f-]{36})\/execute$/i);
       if (request.method === "POST" && executeToolPath) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
