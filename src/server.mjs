@@ -481,8 +481,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const stopExecutionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})\/stop$/i);
       if (request.method === "POST" && stopExecutionMatch) {
         const service = buildAgentExecutionService(env,databaseFactory);
-        const execution = await service.stop({ executionId: stopExecutionMatch[1], actor });
-        return sendJson(response, 202, { execution, stopRequested: true });
+        const result = await service.stop({ executionId: stopExecutionMatch[1], actor });
+        return sendJson(response, result.stopRequested ? 202 : 200, result);
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
