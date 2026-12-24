@@ -59,7 +59,6 @@ function box(parent, w, h, d, material, x, y, z, opts={}) {
   parent.add(mesh); return mesh;
 }
 function cylinder(parent, r1, r2, h, material, x,y,z, segments=12) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments), material);
   mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
 function labelSprite(text, color='#e8c98d') {
@@ -226,9 +225,7 @@ let target=new THREE.Vector3(0,2,0), radius=64, azimuth=.72, polar=1.05;
 const minRadius=22,maxRadius=92;
 function updateCamera(){
  polar=Math.max(.28,Math.min(1.38,polar));
- const x=target.x+radius*Math.sin(polar)*Math.sin(azimuth);
  const y=target.y+radius*Math.cos(polar);
- const z=target.z+radius*Math.sin(polar)*Math.cos(azimuth);
  camera.position.set(x,y,z); camera.lookAt(target);
 }
 updateCamera();
@@ -310,7 +307,6 @@ resize();
 const clock=new THREE.Clock();
 function animate(){
  requestAnimationFrame(animate);
- const t=clock.getElapsedTime();
  orb.position.y=2.45+Math.sin(t*.7)*.08;
  renderer.render(scene,camera);
 }
@@ -324,7 +320,6 @@ const dashboardTitle = document.querySelector('#dashboard-title');
 const dashboardSubtitle = document.querySelector('#dashboard-subtitle');
 const dashboardKpis = document.querySelector('#dashboard-kpis');
 const dashboardContent = document.querySelector('#dashboard-content');
-const dashboardNote = document.querySelector('#dashboard-note');
 const dashboardNote = document.querySelector('#dashboard-note');
 const dashboardCopy = {
  budget:{title:'Budget central',subtitle:'Trésorerie, enveloppes et dépenses autorisées.',kpis:[['Budget total','—','En attente des données'],['Disponible','—','Solde consolidé'],['Engagé','—','Dépenses approuvées'],['Dépensé','—','Transactions exécutées']],heading:'Répartition budgétaire',body:'Les budgets seront ventilés par institution, mission et devise. Chaque sortie sera reliée à une demande, une validation et une transaction traçable.',items:[['Trésorerie centrale','Soldes EUR · USD · XOF'],['Demandes de financement','Soumises, approuvées ou rejetées'],['Dépenses des équipes','Montants et justificatifs']]},
@@ -393,7 +388,6 @@ async function renderDashboard(tab='budget'){
   const note=document.createElement('p');note.className='dashboard-note';note.textContent='Les montants comptables restent séparés par devise. L’équivalent FCFA est une estimation indicative au taux USD/XOF de 612,6431 du '+USD_XOF_RATE_DATE+' (source : PWIC, référence BCE/ECB convertie via la parité fixe BCEAO) ; il ne modifie jamais les soldes comptables.';dashboardContent.append(note);
   if(dashboardNote)dashboardNote.textContent='DONNÉES RÉELLES · Dernière lecture : '+new Date().toLocaleString('fr-FR');
  }catch(error){
-  const panel=document.createElement('section');panel.className='dashboard-panel';
   const title=document.createElement('h3');title.textContent='Données indisponibles';const message=document.createElement('p');message.textContent=error.message||'Impossible de charger les données financières.';
   const retry=document.createElement('button');retry.className='primary-button';retry.textContent='RÉESSAYER';retry.addEventListener('click',()=>renderDashboard(tab));
   panel.append(title,message,retry);dashboardContent.append(panel);
@@ -443,7 +437,6 @@ async function getSessionToken() {
 }
 async function apiRequest(path, options={}) {
   if (!accessToken) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch(API_BASE + path, {
     ...options,
     headers: { 'content-type':'application/json', authorization:'Bearer '+accessToken, ...(options.headers||{}) }
   });
@@ -454,7 +447,6 @@ async function apiRequest(path, options={}) {
 async function completeLogin() {
   const token = await getSessionToken();
   if (!token) throw new Error('La session Neon Auth est introuvable.');
-  const result = await apiRequest('/api/me');
   currentIdentity = result.user;
   if (currentIdentity.status !== 'active' || !['admin', 'president'].includes(currentIdentity.role)) {
     if (currentIdentity.status === 'unassigned' || !currentIdentity.role) {
@@ -517,7 +509,6 @@ authForm.addEventListener('submit', async event => {
       if (signupResult?.error) throw new Error(signupResult.error.message || 'Création du compte impossible.');
       accountCreated = true;
       showAuthMessage('Compte créé. Finalisation de la connexion sécurisée…');
-      const token = await getSessionToken();
       if (!token) {
         showAuthMessage('Compte créé. Connectez-vous avec vos identifiants pour terminer la vérification.');
         setAuthMode('signin');
@@ -589,10 +580,7 @@ async function loadAccounts() {
   const { users } = await apiRequest('/api/users');
   if (!users.length) { accountList.textContent='Aucun compte enregistré.'; return; }
   for (const user of users) {
-    const row=document.createElement('div'); row.className='account-row';
     const identity=document.createElement('div');
-    const name=document.createElement('strong'); name.textContent=user.name || user.email;
-    const email=document.createElement('small'); email.textContent=user.email+' · '+(user.email_verified?'e-mail vérifié':'e-mail non vérifié');
     identity.append(name,email); row.append(identity);
     const select=document.createElement('select'); select.className='role-select';
     const empty=document.createElement('option'); empty.value=''; empty.textContent=user.role || 'Sans fonction'; select.append(empty);
