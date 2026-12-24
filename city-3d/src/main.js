@@ -350,6 +350,7 @@ const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
 const authName = document.querySelector('#auth-name');
+const authNameField = document.querySelector('#auth-name-field');
 const authNameLabel = document.querySelector('#auth-name-label');
 const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
@@ -406,6 +407,9 @@ async function completeLogin() {
 function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const registering = authMode === 'signup';
+  // Toggle the whole field and the control together; do not rely on a second
+  // module to synchronize the wrapper after this click handler runs.
+  authNameField.hidden = !registering;
   authName.hidden = !registering;
   authNameLabel.hidden = !registering;
   authName.required = registering;
@@ -421,12 +425,18 @@ function setAuthMode(mode) {
   forgotPasswordButton.hidden = registering || Boolean(resetToken);
   showAuthMessage('');
 }
+for (const [field, label] of [[authName, 'Nom complet'], [authEmail, 'Adresse e-mail'], [authPassword, 'Mot de passe']]) {
+  field.addEventListener('invalid', () => {
+    showAuthMessage(`${label} : vérifiez le champ avant de continuer.`, true);
+  });
+}
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (resetToken) return;
   const submit = authForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   showAuthMessage(authMode === 'signup' ? 'Création sécurisée du compte…' : 'Vérification sécurisée en cours…');
+  let accountCreated = false;
   try {
     if (authMode === 'signup') {
       const name = authName.value.trim();
@@ -436,6 +446,8 @@ authForm.addEventListener('submit', async event => {
       if (password.length < 8 || password.length > 128) throw new Error('Le mot de passe doit contenir entre 8 et 128 caractères.');
       const signupResult = await neonAuth.signUp.email({ name, email, password });
       if (signupResult?.error) throw new Error(signupResult.error.message || 'Création du compte impossible.');
+      accountCreated = true;
+      showAuthMessage('Compte créé. Finalisation de la connexion sécurisée…');
       const token = await getSessionToken();
       if (!token) {
         showAuthMessage('Compte créé. Connectez-vous avec vos identifiants pour terminer la vérification.');
@@ -451,7 +463,10 @@ authForm.addEventListener('submit', async event => {
       await completeLogin();
     }
   } catch (error) {
-    showAuthMessage(error.message || (authMode === 'signup' ? 'Création impossible.' : 'Connexion impossible.'), true);
+    const detail = error?.message || String(error || 'Erreur inconnue');
+    showAuthMessage(accountCreated
+      ? 'Compte créé, mais la connexion automatique a échoué : ' + detail + ' Vous pouvez vous connecter avec vos identifiants.'
+      : detail || (authMode === 'signup' ? 'Création impossible.' : 'Connexion impossible.'), true);
   } finally { submit.disabled = false; }
 });
 authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'signin' : 'signup'));
