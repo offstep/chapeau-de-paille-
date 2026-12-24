@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ACTION, authorize } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 import { routeApprovedMission } from "./orchestration-service.mjs";
+import { isKnownAgentProfile } from "../domain/agent-registry.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = {
@@ -151,11 +152,14 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     permission(actor); const b=await bodyFor(readBody); const name=clean(b.name,2,120,"Nom d'agent invalide.");
     const role=clean(b.role,2,120,"Rôle d'agent invalide.");
     const status=statuses.agent.includes(b.status)?b.status:"planned";
+    const profileId=b.profile_id==null||b.profile_id===""?null:clean(b.profile_id,2,120,"Identifiant de profil invalide.");
+    if(profileId&&!isKnownAgentProfile(profileId)) fail("Profil spécialiste inconnu dans le registre canonique.");
+    if(status==="active"&&!profileId) fail("Un agent actif doit être lié à un profil spécialiste du registre.");
     const id=randomUUID();
     const agent=await sql.begin(async tx=>{
-      const rows=await tx.unsafe("INSERT INTO agents(id,name,role,unit_id,project_id,status,capabilities,permissions) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb) RETURNING *",
-        [id,name,role,b.unit_id||null,b.project_id||null,status,json(b.capabilities),json(b.permissions)]);
-      await audit(tx,actor,"agent.profile_created","agent",id,{name,role,status,launched:false}); return rows[0];
+      const rows=await tx.unsafe("INSERT INTO agents(id,name,role,unit_id,project_id,status,capabilities,permissions,profile_id) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9) RETURNING *",
+        [id,name,role,b.unit_id||null,b.project_id||null,status,json(b.capabilities),json(b.permissions),profileId]);
+      await audit(tx,actor,"agent.profile_created","agent",id,{name,role,status,profile_id:profileId,launched:false}); return rows[0];
     });
     return {status:201,payload:{agent,launched:false}};
   }
@@ -163,11 +167,14 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if(method==="PUT"&&agentMatch){
     permission(actor); const b=await bodyFor(readBody); const name=clean(b.name,2,120,"Nom d'agent invalide."); const role=clean(b.role,2,120,"Rôle d'agent invalide.");
     if(!statuses.agent.includes(b.status)) fail("Statut d'agent invalide.");
+    const profileId=b.profile_id==null||b.profile_id===""?null:clean(b.profile_id,2,120,"Identifiant de profil invalide.");
+    if(profileId&&!isKnownAgentProfile(profileId)) fail("Profil spécialiste inconnu dans le registre canonique.");
+    if(b.status==="active"&&!profileId) fail("Un agent actif doit être lié à un profil spécialiste du registre.");
     const agent=await sql.begin(async tx=>{
-      const rows=await tx.unsafe("UPDATE agents SET name=$2,role=$3,unit_id=$4,project_id=$5,status=$6,capabilities=$7::jsonb,permissions=$8::jsonb,updated_at=now() WHERE id=$1 RETURNING *",
-        [agentMatch[1],name,role,b.unit_id||null,b.project_id||null,b.status,json(b.capabilities),json(b.permissions)]);
+      const rows=await tx.unsafe("UPDATE agents SET name=$2,role=$3,unit_id=$4,project_id=$5,status=$6,capabilities=$7::jsonb,permissions=$8::jsonb,profile_id=$9,updated_at=now() WHERE id=$1 RETURNING *",
+        [agentMatch[1],name,role,b.unit_id||null,b.project_id||null,b.status,json(b.capabilities),json(b.permissions),profileId]);
       if(!rows[0]) fail("Agent introuvable.",404);
-      await audit(tx,actor,"agent.profile_updated","agent",agentMatch[1],{name,role,status:b.status}); return rows[0];
+      await audit(tx,actor,"agent.profile_updated","agent",agentMatch[1],{name,role,status:b.status,profile_id:profileId}); return rows[0];
     });
     return {status:200,payload:{agent,launched:false}};
   }
