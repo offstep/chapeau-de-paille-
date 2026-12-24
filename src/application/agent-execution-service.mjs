@@ -98,10 +98,10 @@ export function createAgentExecutionService({
     await repository.transition({ executionId, from: "queued", to: "running", metrics: {
       steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0
     } });
-    await repository.recordAudit({ actorId: actor.actorId, action: "ecc_execution.started", executionId, metadata: { missionId, profileInstanceId, profileId: instance.profile_id, model } });
     const controller = new AbortController();
     controllers.set(executionId, controller);
     try {
+      await repository.recordAudit({ actorId: actor.actorId, action: "ecc_execution.started", executionId, metadata: { missionId, profileInstanceId, profileId: instance.profile_id, model } });
       const checkedProfileRepository = {
         loadProfile: async profileId => {
           const profile = await profileRepository.loadProfile(profileId);
