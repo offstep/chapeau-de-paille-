@@ -8,7 +8,7 @@ const { DirectMissionsPage } = await import("./Missions");
 test("direct mission page exposes accessible provider, model and message controls", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
   assert.match(html, /Échange direct avec le modèle IA choisi/);
-  assert.match(html, /Aucun agent ni pôle n'est mobilisé/);
+  assert.match(html, /Aucun agent ni pôle n(?:&#x27;|')est mobilisé/);
   assert.match(html, /<label[^>]*>Fournisseur/);
   assert.match(html, /<label[^>]*>Modèle/);
   assert.match(html, /<textarea[^>]*maxlength="16000"/i);
