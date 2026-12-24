@@ -55,6 +55,7 @@ export function DirectMissionsPage() {
   useEffect(() => { void refresh(); }, []);
 
   async function openConversation(conversation: Conversation) {
+    setPendingRequest(null);
     setError("");
     setBusy(true);
     try {
@@ -134,6 +135,7 @@ export function DirectMissionsPage() {
             <select value={selectedConnection} onChange={event => {
               const connectionId = event.target.value;
               setSelectedConnection(connectionId);
+              setPendingRequest(null);
               const next = providers.find(provider => provider.connectionId === connectionId);
               setSelectedModel(next?.models[0]?.id ?? "");
             }} className="h-11 rounded-xl border border-line bg-transparent px-3 text-sm">
@@ -142,7 +144,7 @@ export function DirectMissionsPage() {
             </select>
           </label>
           <label className="grid gap-1.5 text-sm font-medium">Modèle
-            <select value={selectedModel} onChange={event => setSelectedModel(event.target.value)} disabled={!availableModels.length}
+            <select value={selectedModel} onChange={event => { setSelectedModel(event.target.value); setPendingRequest(null); }} disabled={!availableModels.length}
               className="h-11 rounded-xl border border-line bg-transparent px-3 text-sm disabled:opacity-50">
               {availableModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}
             </select>
