@@ -27,7 +27,7 @@ function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"
     transition: async input => { calls.push({ transition: input }); return { id: ids.executionId, status: input.to }; },
     appendStep: async input => { calls.push({ step: input }); return input; },
     recordAudit: async input => { calls.push({ audit: input }); if (auditFails) throw new Error("audit unavailable"); return { id: "audit-1" }; },
-    getExecution: async () => ({ id: ids.executionId, status: "completed" }),
+    getExecution: async () => ({ id: ids.executionId, status: "completed", request_hash: "a".repeat(64), idempotency_key: "private-key", profile_id: "security-reviewer" }),
     requestStop: async () => ({ id: ids.executionId, status: "running", stop_requested_at: "now" })
   };
   const profileRepository = { loadProfile: async () => ({ id: "security-reviewer", blobSha: "a".repeat(40), sourceRef: "b".repeat(40), content: "review" }) };
@@ -83,6 +83,11 @@ test("status and stop operations require the President", async () => {
   const { service } = setup();
   await assert.rejects(service.status({ executionId: ids.executionId, actor: { role: "agent", status: "active", actorId: ids.agentId } }), error => error.statusCode === 403);
   await assert.rejects(service.stop({ executionId: ids.executionId, actor: { role: "agent", status: "active", actorId: ids.agentId } }), error => error.statusCode === 403);
+  const status = await service.status({ executionId: ids.executionId, actor: president });
+  assert.equal(status.id, ids.executionId);
+  assert.equal(status.profile_id, "security-reviewer");
+  assert.equal(Object.hasOwn(status, "request_hash"), false);
+  assert.equal(Object.hasOwn(status, "idempotency_key"), false);
   const stopped = await service.stop({ executionId: ids.executionId, actor: president });
   assert.equal(stopped.stopRequested, true);
   assert.equal(stopped.execution.status, "running");
