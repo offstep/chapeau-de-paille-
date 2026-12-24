@@ -38,7 +38,8 @@ export function estimateDirectCostMicroUsd({ providerId, model, prompt, maxOutpu
       (rates.inputRateMicroUsdPerMillion === 0 && rates.outputRateMicroUsdPerMillion === 0)) {
     throw Object.assign(new Error("Tarification vérifiée absente pour ce modèle. Aucun appel n'a été lancé."), { statusCode: 503 });
   }
-  const estimatedInputTokens = Math.max(1, Math.ceil(prompt.length / 4));
+  // Conservative reservation: assume up to one input token per character.
+  const estimatedInputTokens = Math.max(1, prompt.length);
   const estimated = Math.ceil(
     (estimatedInputTokens * rates.inputRateMicroUsdPerMillion +
       maxOutputTokens * rates.outputRateMicroUsdPerMillion) / 1_000_000
