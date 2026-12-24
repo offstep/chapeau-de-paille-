@@ -7,8 +7,8 @@ const presidentToken = "president-token-for-api-tests-0123456789";
 const agentToken = "agent-token-for-api-tests-0123456789";
 const adminToken = "admin-token-for-api-tests-0123456789";
 
-async function withServer(env, run, databaseFactory) {
-  const server = createAppServer({ env, logger: { error() {} }, ...(databaseFactory ? { databaseFactory } : {}) });
+async function withServer(env, run, databaseFactory, agentExecutionServiceFactory) {
+  const server = createAppServer({ env, logger: { error() {} }, ...(databaseFactory ? { databaseFactory } : {}), ...(agentExecutionServiceFactory ? { agentExecutionServiceFactory } : {}) });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   try {
@@ -253,4 +253,39 @@ test("ECC execution status and stop routes enforce President access and accurate
     assert.equal(stop.status, 202);
     assert.equal((await stop.json()).stopRequested, true);
   }, () => database);
+});
+
+
+test("ECC mission execution route forwards authenticated mission and idempotency data", async () => {
+  const env = {
+    ECC_REASONING_ENABLED: "true",
+    AUTH_TOKENS_JSON: JSON.stringify([
+      { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+    ])
+  };
+  const calls = [];
+  const factory = () => ({
+    start: async input => {
+      calls.push(input);
+      return { duplicate: false, execution: { id: "33333333-3333-4333-8333-333333333333", status: "completed" } };
+    }
+  });
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/missions/11111111-1111-4111-8111-111111111111/agent-executions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${presidentToken}`,
+        "content-type": "application/json",
+        "idempotency-key": "mission-run-001"
+      },
+      body: JSON.stringify({ profileInstanceId: "22222222-2222-4222-8222-222222222222" })
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).execution.status, "completed");
+  }, () => { throw new Error("test service factory should avoid the database"); }, factory);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].missionId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(calls[0].profileInstanceId, "22222222-2222-4222-8222-222222222222");
+  assert.equal(calls[0].idempotencyKey, "mission-run-001");
+  assert.equal(calls[0].actor.actorId, "president-test");
 });
