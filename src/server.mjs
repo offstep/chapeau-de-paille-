@@ -807,12 +807,24 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
           );
           const providers = [];
+          let directBudget = null;
+          try { directBudget = getDirectAiBudgetConfig(env); } catch {}
           for (const row of rows) {
             const adapter = getIntegrationAdapter(row.provider_id);
             if (typeof adapter?.listModels !== "function" || !row.secret_ref || !row.ciphertext) continue;
             try {
               const secret = decryptSecret(row, env);
-              const models = await adapter.listModels({ secret, connection: { id: row.connection_id, providerId: row.provider_id } });
+              const discovered = await adapter.listModels({ secret, connection: { id: row.connection_id, providerId: row.provider_id } });
+              const models = discovered.map(model => {
+                let pricingConfigured = false;
+                if (directBudget) {
+                  try {
+                    estimateDirectCostMicroUsd({ providerId: row.provider_id, model: model.id, prompt: "x", maxOutputTokens: 2048, pricing: directBudget.pricing });
+                    pricingConfigured = true;
+                  } catch {}
+                }
+                return { ...model, pricingConfigured };
+              });
               providers.push({
                 connectionId: row.connection_id, providerId: row.provider_id,
                 providerName: row.provider_name, displayName: row.display_name, models
@@ -825,9 +837,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               });
             }
           }
-          let budgetConfigured = false;
-          try { getDirectAiBudgetConfig(env); budgetConfigured = true; } catch {}
-          return sendJson(response, 200, { providers, budgetConfigured, maxOutputTokens: 2048 });
+          return sendJson(response, 200, { providers, budgetConfigured: directBudget !== null, maxOutputTokens: 2048 });
         }
 
         if (isDirectConversationCollection && request.method === "GET") {
