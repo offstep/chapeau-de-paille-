@@ -459,6 +459,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
       const missionExecutionMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/agent-executions$/i);
       if (request.method === "POST" && missionExecutionMatch) {
+        if (env.ECC_REASONING_ENABLED !== "true") throw Object.assign(new Error("Le moteur ECC est désactivé par configuration."), { statusCode: 503 });
         const body = await readJsonBody(request);
         const service = buildAgentExecutionService(env,databaseFactory);
         const result = await service.start({
