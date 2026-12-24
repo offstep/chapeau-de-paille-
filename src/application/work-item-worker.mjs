@@ -138,8 +138,8 @@ export async function delegateAssignedWorkItems({ workItemId, agentId, workerId,
     if (!parent) return {delegated:false,reason:"director_lease_not_owned"};
     const recipientIds = tasks.map(task=>task.assignedAgentId);
     const recipientRows = await tx.unsafe(
-      "SELECT id,name,capabilities FROM agents WHERE id=ANY($1::uuid[]) AND unit_id=$2 AND status='active'",
-      [recipientIds,parent.pole_id]
+      "SELECT id,name,capabilities,profile_id FROM agents WHERE id=ANY($1::uuid[]) AND unit_id=$2 AND status='active' AND profile_id=ANY($3::text[])",
+      [recipientIds,parent.pole_id,AGENT_PROFILE_IDS]
     );
     if (recipientRows.length !== recipientIds.length) {
       return {delegated:false,reason:"recipient_not_active_in_pole"};
