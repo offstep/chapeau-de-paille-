@@ -121,6 +121,6 @@ test("honors a stop signal before loading or calling the provider", async () => 
     inferenceGateway: { estimateCost: () => 1, run: async () => { calls++; } }
   });
   assert.equal(result.status, "stopped");
-  assert.equal(loaded, true);
+  assert.equal(loaded, false);
   assert.equal(calls, 0);
 });
