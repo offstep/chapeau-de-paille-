@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../services";
 import { Card, PageHeader } from "../components/ui";
 
@@ -29,7 +29,7 @@ function Status({ value: status }: { value: unknown }) {
   const label = value(status, "État inconnu");
   return <span className={"inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold " + statusTone(label)}>{label}</span>;
 }
-function ActionButton({ children, onClick, disabled = false, danger = false }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
+function ActionButton({ children, onClick, disabled = false, danger = false }: { children: ReactNode; onClick: () => void; disabled?: boolean; danger?: boolean }) {
   return <button type="button" onClick={onClick} disabled={disabled} className={"inline-flex min-h-9 items-center justify-center rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 " + (danger ? "border-rose-500/30 text-rose-600 hover:bg-rose-500/10" : "border-line hover:border-accent/50 hover:bg-raised")}>{children}</button>;
 }
 function SectionTitle({ title, detail, count }: { title: string; detail: string; count?: number }) {
