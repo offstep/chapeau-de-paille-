@@ -43,5 +43,10 @@ fi
 mkdir -p "$OUTPUT"
 cp -a "$BUILD_DIR"/. "$OUTPUT"/
 test -f "$OUTPUT/index.html" || { echo "Dashboard output is missing index.html"; exit 1; }
+if [ -f "$OUTPUT/app.js" ]; then
+  grep -Fq 'Diagnostic fournisseur' "$OUTPUT/app.js" || { echo "Dashboard bundle is missing the rebuilt integrations screen"; exit 1; }
+  grep -Eq 'app\.js\?v=[a-f0-9]{12}' "$OUTPUT/index.html" || { echo "Dashboard JavaScript URL is not cache-versioned"; exit 1; }
+  grep -Eq 'styles\.css\?v=[a-f0-9]{12}' "$OUTPUT/index.html" || { echo "Dashboard stylesheet URL is not cache-versioned"; exit 1; }
+fi
 printf '%s\n' '{"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}' > "$OUTPUT/vercel.json"
 echo "Dashboard ready in $OUTPUT"
