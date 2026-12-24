@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../services";
 import { Card, Empty, PageHeader } from "../components/ui";
 
@@ -95,10 +95,6 @@ export function DirectMissionsPage() {
       setError(cause instanceof Error ? cause.message : "L'envoi a échoué.");
     } finally { setBusy(false); }
   }
-
-  const currentProvider = useMemo(() => activeConversation
-    ? providers.find(provider => provider.providerId === activeConversation.provider_id)
-    : selectedProvider, [activeConversation, providers, selectedProvider]);
 
   return <>
     <PageHeader title="Missions" lead="Échange direct avec le modèle IA choisi. Aucun agent ni pôle n'est mobilisé dans ce mode." />
