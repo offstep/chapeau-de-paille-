@@ -46,11 +46,11 @@ Production-hardening, durable per-agent idempotency, and President-only crash re
 
 ## Phase 7 — Spec Kit convergence with current main (PR #9)
 - [ ] T027 Rebase/merge the current mainline changes into this feature without removing Command Center, orchestration, integration-runtime, or signup fixes.
-- [ ] T028 Reconcile the shared HTTP server and auth implementation; preserve Neon Auth role resolution while adding service-credential auth and OpenAI inference.
+- [x] T028 Reconcile the shared HTTP server and auth implementation; preserve Neon Auth role resolution while adding service-credential auth and OpenAI inference.
 - [x] T029a Resolve migration filename collisions: main owns migrations 006–011; move gateway migrations to 012–015 and update the feature plan, task references and operator documentation.
 - [ ] T029b Validate migration dependency order and apply migrations 012–015 only on an isolated Neon branch.
-- [ ] T030 Merge CI requirements so backend tests, dashboard build, syntax checks, and database-backed tests remain covered on PR branches.
-- [ ] T031 Merge city dashboard changes without regressing the current mainline finance, auth, diagnostics, and dashboard behavior.
+- [x] T030 Merge CI requirements so backend tests, dashboard build, syntax checks, and database-backed tests remain covered on PR branches.
+- [x] T031 Merge city dashboard changes without regressing the current mainline finance, auth, diagnostics, and dashboard behavior.
 - [ ] T032 Reconcile package scripts and all test suites; run the complete test suite and dashboard build on the reconciled commit.
 - [ ] T033 Run Spec Kit analyze and converge against the current mainline plus feature artifacts; record remaining operational work without marking production setup complete.
 - [ ] T034 Keep production secret/pricing configuration, live provider smoke test, production migrations, deployment, and PR merge blocked pending explicit President approval.
