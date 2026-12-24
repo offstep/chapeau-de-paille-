@@ -18,7 +18,7 @@ Le moteur transforme un profil ECC sélectionné en une exécution bornée, lié
 La constitution opérationnelle reste prioritaire.
 
 1. Une instance ECC opérationnelle doit être créée à partir d'un profil précis, avec empreinte, mission, pôle et identité d'agent.
-2. La création et le déploiement du renfort exigent une preuve de validation présidentielle (approval_reference, approved_by, approved_at).
+2. La création et le déploiement du renfort exigent une ligne de décision existante dans decisions, liée par approval_decision_id et dont le statut est approved. L'auteur et la date sont repris de la décision ; une simple référence textuelle ne suffit pas.
 3. Le moteur n'exécute que les instances déjà activées et liées à une mission approuvée ou en cours.
 4. La première version des routes d'exécution est réservée au Président actif. Aucun pouvoir nouveau n'est accordé aux directeurs de pôle.
 5. Une proposition d'action est un objet en attente. Elle n'est pas un appel d'outil et n'entraîne aucun effet externe.
