@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAppServer } from "../src/server.mjs";
+import { createAppServer, parseEccExecutionLimits } from "../src/server.mjs";
 import { ROLE } from "../src/domain/policy.mjs";
 
 const presidentToken = "president-token-for-api-tests-0123456789";
@@ -201,4 +201,19 @@ test("ECC execution endpoint remains disabled by default before database access"
     assert.match((await response.json()).error, /désactivé/i);
   }, () => { databaseCalls++; throw new Error("database must not be accessed"); });
   assert.equal(databaseCalls, 0);
+});
+
+
+test("ECC execution limits require explicit positive server configuration", () => {
+  assert.throws(() => parseEccExecutionLimits({}), error => error.statusCode === 503);
+  assert.throws(() => parseEccExecutionLimits({ ECC_REASONING_LIMITS_JSON: JSON.stringify({
+    maxSteps: 0, maxDurationMs: 1000, maxInputTokens: 1000, maxOutputTokens: 100, maxCostMicroUsd: 100
+  }) }), error => error.statusCode === 503);
+  assert.deepEqual(parseEccExecutionLimits({ ECC_REASONING_LIMITS_JSON: JSON.stringify({
+    maxSteps: 5, maxDurationMs: 30_000, maxInputTokens: 10_000,
+    maxOutputTokens: 2_000, maxCostMicroUsd: 500_000, maxOutputTokensPerStep: 500
+  }) }), {
+    maxSteps: 5, maxDurationMs: 30_000, maxInputTokens: 10_000,
+    maxOutputTokens: 2_000, maxCostMicroUsd: 500_000, maxOutputTokensPerStep: 500
+  });
 });
