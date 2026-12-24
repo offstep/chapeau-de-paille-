@@ -94,9 +94,11 @@ export function createAgentExecutionService({
     if (created.duplicate) return Object.freeze({ duplicate: true, execution: created.execution });
 
     const executionId = created.execution.id;
+    const startedAt = now();
     await repository.transition({ executionId, from: "queued", to: "running", metrics: {
       steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0
     } });
+    await repository.recordAudit({ actorId: actor.actorId, action: "ecc_execution.started", executionId, metadata: { missionId, profileInstanceId, profileId: instance.profile_id, model } });
     const controller = new AbortController();
     controllers.set(executionId, controller);
     try {
@@ -121,7 +123,14 @@ export function createAgentExecutionService({
         inferenceGateway,
         now,
         signal: controller.signal,
-        onStep: step => repository.appendStep({
+        beforeStep: step => repository.recordAudit({
+          actorId: actor.actorId,
+          action: "ecc_execution.inference_dispatch_requested",
+          executionId,
+          metadata: { stepNo: step.stepNo, model: step.model, estimatedInputTokens: step.estimatedInputTokens, estimatedCostMicroUsd: step.estimatedCostMicroUsd }
+        }),
+        onStep: async step => {
+          await repository.appendStep({
           executionId,
           stepNo: step.stepNo,
           stepType: step.stepType,
@@ -130,12 +139,15 @@ export function createAgentExecutionService({
           outputSummary: step.outputSummary,
           usage: step.usage,
           providerRequestId: step.providerRequestId
-        })
+          });
+          await repository.recordAudit({ actorId: actor.actorId, action: "ecc_execution.step_recorded", executionId, metadata: { stepNo: step.stepNo, stepType: step.stepType, status: step.status, usage: step.usage } });
+        }
       });
       const terminal = result.status === "completed" ? "completed" :
         result.status === "awaiting_approval" ? "awaiting_approval" :
         result.status === "limit_reached" ? "limit_reached" :
         result.status === "stopped" ? "stopped" : "failed";
+      await repository.recordAudit({ actorId: actor.actorId, action: `ecc_execution.${terminal}`, executionId, metadata: { metrics: result.metrics } });
       const saved = await repository.transition({
         executionId, from: "running", to: terminal,
         metrics: result.metrics,
@@ -147,7 +159,7 @@ export function createAgentExecutionService({
     } catch (error) {
       await repository.transition({
         executionId, from: "running", to: "failed",
-        metrics: { steps: 0, elapsedMs: Math.max(0, now()), inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
+        metrics: { steps: 0, elapsedMs: Math.max(0, now() - startedAt), inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
         errorCode: safeErrorCode(error),
         errorSummary: "L'exécution du spécialiste a échoué. Vérifiez le journal et le rapprochement IA."
       }).catch(() => {});
