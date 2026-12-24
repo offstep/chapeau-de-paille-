@@ -35,30 +35,38 @@ export function createAgentExecutionRepository(database) {
       requireUuid(input?.missionId, "Mission");
       requireUuid(input?.poleId, "Pôle");
       requireUuid(input?.agentId, "Agent");
+      requireUuid(input?.approvalDecisionId, "Décision d'approbation");
       if (typeof input.profileId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(input.profileId) ||
           !SHA1.test(input.profileBlobSha ?? "") || !SHA1.test(input.sourceRef ?? "")) {
         throw fail("Profil ECC ou provenance invalide.");
       }
       if (typeof input.sourceRepository !== "string" || !input.sourceRepository.startsWith("https://") ||
-          typeof input.approvalReference !== "string" || !input.approvalReference.trim() ||
-          typeof input.approvedBy !== "string" || !input.approvedBy.trim() ||
-          !input.approvedAt || Number.isNaN(Date.parse(input.approvedAt)) ||
           typeof input.createdBy !== "string" || !input.createdBy.trim()) {
-        throw fail("Une validation présidentielle traçable est obligatoire avant le déploiement du profil.", 403);
+        throw fail("Références de provenance ou acteur invalides.");
       }
-      const rows = await database.unsafe(`
-        INSERT INTO agent_profile_instances
-          (profile_id,profile_blob_sha,source_repository,source_ref,mission_id,pole_id,agent_id,
-           status,authorized_scope,approval_reference,approved_by,approved_at,created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'approved',$8::jsonb,$9,$10,$11,$12)
-        RETURNING *
-      `, [
-        input.profileId,input.profileBlobSha.toLowerCase(),input.sourceRepository,input.sourceRef.toLowerCase(),
-        input.missionId,input.poleId,input.agentId,json(input.authorizedScope),
-        input.approvalReference.trim(),input.approvedBy.trim(),input.approvedAt,input.createdBy.trim()
-      ]);
-      if (!rows[0]) throw fail("Création de l'instance ECC non confirmée.", 503);
-      return rows[0];
+      return database.begin(async tx => {
+        const approvals = await tx.unsafe(
+          "SELECT id,status,decided_by,decided_at FROM decisions WHERE id=$1 FOR UPDATE",
+          [input.approvalDecisionId]
+        );
+        const approval = approvals[0];
+        if (!approval || approval.status !== "approved" || !approval.decided_by || !approval.decided_at) {
+          throw fail("Une décision présidentielle approuvée et traçable est obligatoire avant le déploiement du profil.", 403);
+        }
+        const rows = await tx.unsafe(`
+          INSERT INTO agent_profile_instances
+            (profile_id,profile_blob_sha,source_repository,source_ref,mission_id,pole_id,agent_id,
+             status,authorized_scope,approval_decision_id,approval_reference,approved_by,approved_at,created_by)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,'approved',$8::jsonb,$9,$10,$11,$12,$13)
+          RETURNING *
+        `, [
+          input.profileId,input.profileBlobSha.toLowerCase(),input.sourceRepository,input.sourceRef.toLowerCase(),
+          input.missionId,input.poleId,input.agentId,json(input.authorizedScope),
+          approval.id,String(approval.id),approval.decided_by,approval.decided_at,input.createdBy.trim()
+        ]);
+        if (!rows[0]) throw fail("Création de l'instance ECC non confirmée.", 503);
+        return rows[0];
+      });
     },
 
     async createExecution(input) {
