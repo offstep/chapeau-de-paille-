@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../services";
 import { Card, Empty, PageHeader } from "../components/ui";
+import { DirectMissionsPage } from "./Missions";
 
 type DataRecord = Record<string, unknown>;
 type SectionProps = { title: string; lead: string; load: () => Promise<unknown> };
@@ -76,7 +77,7 @@ const loadIntegrations = async () => {
 
 export function OrganisationPage() { return <ConnectedList title="Organisation" lead="Rôles, unités et structure organisationnelle." load={loadOrganisation} />; }
 export function AgentsPage() { return <ConnectedList title="Agents" lead="Agents enregistrés, affectations et capacités." load={loadAgents} />; }
-export function MissionsPage() { return <ConnectedList title="Missions" lead="Missions, priorités, responsables et avancement." load={loadMissions} />; }
+export function MissionsPage() { return <DirectMissionsPage />; }
 export function SkillsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
