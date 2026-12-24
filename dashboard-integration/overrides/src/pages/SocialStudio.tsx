@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as lu from "react-icons/lu";
+import type { IconType } from "react-icons";
 import { Card, PageHeader } from "../components/ui";
 
 type Platform = { id: string; name: string; initials: string; tone: string; kind: string; capabilities: string; note: string };
@@ -19,7 +20,7 @@ const tabs = [
 ] as const;
 type Tab = typeof tabs[number]["id"];
 
-function Metric({ label, value, detail, icon: Icon }: { label: string; value: string; detail: string; icon: typeof lu.LuEye }) {
+function Metric({ label, value, detail, icon: Icon }: { label: string; value: string; detail: string; icon: IconType }) {
   return <Card><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p><p className="mt-1 text-xs text-muted">{detail}</p></div><span className="grid size-10 place-items-center rounded-xl bg-raised text-muted"><Icon className="size-5" /></span></div></Card>;
 }
 
@@ -43,7 +44,7 @@ function PlatformCard({ platform }: { platform: Platform }) {
   </Card>;
 }
 
-function EmptyPanel({ icon: Icon, title, detail }: { icon: typeof lu.LuCalendarDays; title: string; detail: string }) {
+function EmptyPanel({ icon: Icon, title, detail }: { icon: IconType; title: string; detail: string }) {
   return <div className="grid min-h-56 place-items-center rounded-2xl border border-dashed border-line p-6 text-center">
     <div><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-raised text-muted"><Icon className="size-6" /></span><h3 className="mt-4 font-semibold">{title}</h3><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted">{detail}</p></div>
   </div>;
