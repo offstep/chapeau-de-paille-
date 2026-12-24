@@ -80,7 +80,7 @@ test("persists a proposal as awaiting approval and does not execute it", async (
 });
 
 test("status and stop operations require the President", async () => {
-  const { service } = setup();
+  const { service, calls } = setup();
   await assert.rejects(service.status({ executionId: ids.executionId, actor: { role: "agent", status: "active", actorId: ids.agentId } }), error => error.statusCode === 403);
   await assert.rejects(service.stop({ executionId: ids.executionId, actor: { role: "agent", status: "active", actorId: ids.agentId } }), error => error.statusCode === 403);
   const status = await service.status({ executionId: ids.executionId, actor: president });
