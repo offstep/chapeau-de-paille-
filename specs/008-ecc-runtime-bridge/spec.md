@@ -14,7 +14,7 @@ The router does not read this registry. As a result, ECC specialists cannot curr
 ## Goals
 
 - Make the ECC reserve discoverable by the existing mission/pole staffing workflow.
-- Let the authorized pole director / État-major recommend the smallest suitable specialist set for an approved mission.
+- Let the pole director directly select and deploy the smallest suitable specialist set for a mission within the pole's delegated mandate and limits, without an additional Presidential or État-major confirmation.
 - Preserve the President's approval authority for new staffing/deployment.
 - Keep every unselected profile in standby and avoid creating always-on agent processes.
 - Preserve a traceable link from imported profile and source revision to any later deployed agent identity.
@@ -41,16 +41,14 @@ As an authorized pole director / État-major, I can request candidate specialist
 3. Given a profile whose file is missing, malformed, or outside the pinned ECC source revision, when the catalog is loaded, then that profile is excluded and a diagnostic is recorded; no permissive fallback is used.
 4. Given untrusted instructions, tool names, or permission declarations inside a profile, when the profile is parsed, then those declarations are treated as descriptive data only and never become runtime permissions.
 
-### P1 — Preserve the approval and standby lifecycle
+### P1 — Give pole directors direct staffing authority
 
-As the President, I can review the proposed staffing package and approve or reject it before any reserve specialist becomes a deployed agent identity.
+As a pole director, I can directly select and deploy suitable ECC specialists for missions within my delegated mandate, budget and permissions, without waiting for an additional confirmation. Presidential approval is not required for ordinary in-scope staffing.
 
 **Acceptance scenarios**
-1. Given a recommended ECC shortlist, when État-major submits a staffing package, then it enters the existing presidential approval workflow and records the profile IDs, source revision, mission, pole, requested scope, estimated cost and rationale.
-2. Given a pending staffing package, when a non-President attempts to approve or reject it, then the request is denied and an audit event records the denial.
-3. Given a rejected package, when routing is retried, then no ECC profile is activated and all candidates remain standby.
-4. Given an approved package, when deployment is explicitly performed by the authorized État-major role, then only the approved profiles may be provisioned and every provisioned identity is scoped to that mission and pole.
-5. Given mission completion, cancellation, failure or an authorized stop, when the lifecycle closes, then deployed specialists are returned to a non-executable standby state or retired according to an explicit reviewed decision; they must not remain silently active.
+1. Given a mission within the director's mandate, when the director selects eligible ECC specialists, then the deployment proceeds directly without a second approval step and records the selected profile IDs, source revision, mission, pole, scope, estimated cost and rationale.
+2. Given a mission outside the director's mandate, budget or permissions, when the director attempts deployment, then the request is denied with a clear reason and an audit event; the director cannot bypass the boundary.
+3. Given mission completion, cancellation, failure or an authorized stop, when the lifecycle closes, then deployed specialists are returned to non-executable standby; they must not remain silently active.
 
 ### P2 — Audit, explainability and safe failure
 
@@ -71,13 +69,18 @@ As the President and auditors, I can inspect why each profile was recommended, a
 - **FR-005**: Candidate ranking MUST use mission-required capabilities and MUST expose its matching rationale.
 - **FR-006**: Candidate selection MUST be bounded to the smallest suitable team; no arbitrary minimum headcount may be imposed.
 - **FR-007**: The router MUST NOT interpret Markdown instructions or profile tool declarations as authorization.
-- **FR-008**: Presidential approval MUST be required before any ECC profile is provisioned as an active agent identity, consistent with the existing governance doctrine.
-- **FR-009**: Deployment MUST be scoped to an approved mission and pole, with explicit capability, data, tool, budget and time limits.
+- **FR-008**: An authorized pole director MUST be able to provision eligible ECC profiles directly for an in-scope mission without an additional Presidential or État-major confirmation.
+- **FR-009**: Deployment MUST be scoped to the director's pole and mandate, with explicit capability, data, tool, budget and time limits; out-of-scope requests MUST be denied or escalated to the authority that owns the boundary.
 - **FR-010**: The system MUST use the existing server-derived agent identity and AI usage gateway; clients MUST NOT supply or override an agent role, permissions, provider credential or budget.
 - **FR-011**: Mission completion, cancellation, failure and emergency stop MUST have explicit lifecycle behavior and audit evidence.
 - **FR-012**: All provisioning, activation, suspension, return-to-standby and rejection transitions MUST be idempotent.
 - **FR-013**: Existing Chapeau agents and mission routing MUST remain backward compatible.
 - **FR-014**: The system MUST expose a read-only reserve inventory and explain blocked / no-match reasons to authorized viewers.
+- **FR-015**: Candidate discovery MUST use deterministic metadata filtering before any model call; the system MUST NOT send all 72 profiles to an LLM for routine selection.
+- **FR-016**: The system MUST load only the metadata needed for matching and retrieve a full profile only after a candidate is shortlisted or selected.
+- **FR-017**: The system SHOULD use deterministic scoring for capability fit, availability and workload; an LLM call is optional and only justified when mission requirements are ambiguous or a director explicitly requests deeper analysis.
+- **FR-018**: Any optional LLM context MUST be limited to the mission brief and the smallest relevant profile excerpts; it MUST NOT include the full reserve roster by default.
+- **FR-019**: The system MUST cache validated profile metadata by pinned source revision and MUST NOT re-parse unchanged profiles for every mission.
 
 ## Security, privacy and governance
 
@@ -85,7 +88,7 @@ As the President and auditors, I can inspect why each profile was recommended, a
 - The registry and Markdown files are untrusted reference material, not executable policy.
 - No provider key, secret, personal data or service credential may be stored in the profile catalogue.
 - Only server-verified actors may request, evaluate, approve or deploy according to their existing roles.
-- The President remains the sole approver of a new reserve deployment package.
+- Pole directors may directly deploy reserve specialists within their delegated mandate, budget and permissions. Presidential approval is reserved for changes to governance, mandate, global budgets or permissions beyond the director's delegation.
 - External actions remain disabled unless separately authorized by policy and explicitly approved for the mission.
 - All budget use must pass through the existing AI usage governor and per-agent quotas.
 - Audit failure must roll back the corresponding state transition.
@@ -116,6 +119,6 @@ As the President and auditors, I can inspect why each profile was recommended, a
 ## Open questions
 
 - [NEEDS CLARIFICATION] Should the first version provision ECC specialists as temporary `agents` rows in Neon, or should it create a separate `agent_profile_instances` / deployment table linked to service identities?
-- [NEEDS CLARIFICATION] Which role is the operational approver of the candidate shortlist before the package reaches the President: the pole director, the État-major, or both in sequence?
 - [NEEDS CLARIFICATION] What is the default maximum number of ECC specialists per mission? The system should otherwise select the smallest suitable team and not assume all three available slots are needed.
+- [NEEDS CLARIFICATION] Should directors be able to deploy specialists across more than one pole when a mission is cross-functional, or must the Prime Minister coordinate cross-pole staffing?
 - [NEEDS CLARIFICATION] Should the end-of-mission default be return-to-standby or retirement pending review?
