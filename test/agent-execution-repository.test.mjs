@@ -85,3 +85,13 @@ test("appends a numbered execution step and requests stop without claiming compl
   assert.equal(stopped.status, "running");
   assert.ok(stopped.stop_requested_at);
 });
+
+
+test("writes a minimal audit event tied to the execution", async () => {
+  const db = fakeDatabase(async () => [{ id: "audit-1", occurred_at: "2026-12-24T10:00:00Z" }]);
+  const repository = createAgentExecutionRepository(db);
+  const event = await repository.recordAudit({ actorId: "president-user", action: "ecc_execution.started", executionId: ids.executionId, metadata: { stepNo: 1, model: "gpt-test" } });
+  assert.equal(event.id, "audit-1");
+  assert.match(db.calls[0].query, /INSERT INTO audit_events/);
+  assert.equal(db.calls[0].values[0], "president-user");
+});
