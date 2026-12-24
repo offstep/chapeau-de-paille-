@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ACTION, authorize } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
+import { routeApprovedMission } from "./orchestration-service.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = {
@@ -28,7 +29,7 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 async function bodyFor(readBody) { return await readBody(); }
 
 export async function handleCommandCenterRequest({ method, pathname, actor, readBody }) {
-  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
+  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/route$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
   if (!handled) return null;
   if (method === "GET") { const readAccess = authorize({ role: actor.role, action: ACTION.VIEW_REPORTS }); if (!readAccess.allowed) fail(readAccess.reason, 403); }
   const sql = getDatabase();
@@ -47,7 +48,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     return { status: 200, payload: { projects } };
   }
   if (method === "GET" && pathname === "/api/poles") {
-    const poles = await sql.unsafe("SELECT id,name,unit_type,parent_id,status,metadata,created_at,updated_at FROM organizational_units WHERE unit_type='pole' ORDER BY name LIMIT 100");
+    const poles = await sql.unsafe("SELECT u.id,u.name,u.unit_type,u.parent_id,u.status,u.metadata,u.created_at,u.updated_at,pm.mandate,pm.objectives,pm.autonomy_enabled,pm.cadence_minutes,pm.cycle_budget_limit,pm.monthly_budget_limit,pm.director_agent_id FROM organizational_units u LEFT JOIN pole_mandates pm ON pm.unit_id=u.id WHERE u.unit_type='pole' ORDER BY u.name LIMIT 100");
     return { status: 200, payload: { poles } };
   }
   if (method === "POST" && pathname === "/api/projects") {
@@ -80,8 +81,12 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if (method === "POST" && pathname === "/api/poles") {
     permission(actor); const b = await bodyFor(readBody); const name = clean(b.name,2,120,"Nom de pôle invalide.");
     const id = randomUUID(); const pole = await sql.begin(async tx => {
-      const rows = await tx.unsafe("INSERT INTO organizational_units(id,name,unit_type,parent_id,status,metadata) VALUES($1,$2,'pole',$3,$4,$5::jsonb) RETURNING *",[id,name,b.parent_id || null,statuses.pole.includes(b.status)?b.status:"active",json(b.metadata)]);
-      await audit(tx,actor,"pole.created","organizational_unit",id,{name}); return rows[0];
+      const mandate = clean(b.mandate ?? "",0,4000,"Mandat trop long.");
+      const objectives = Array.isArray(b.objectives) ? b.objectives.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20) : [];
+      const parentId = b.parent_id || (await tx.unsafe("SELECT id FROM organizational_units WHERE unit_type='prime_minister' ORDER BY created_at LIMIT 1"))[0]?.id || null;
+      const rows = await tx.unsafe("INSERT INTO organizational_units(id,name,unit_type,parent_id,status,metadata) VALUES($1,$2,'pole',$3,$4,$5::jsonb) RETURNING *",[id,name,parentId,statuses.pole.includes(b.status)?b.status:"active",json(b.metadata)]);
+      await tx.unsafe("INSERT INTO pole_mandates(unit_id,mandate,objectives,autonomy_enabled,cadence_minutes,cycle_budget_limit,monthly_budget_limit) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7)",[id,mandate,JSON.stringify(objectives),b.autonomy_enabled===true,Math.max(60,Math.min(10080,Number(b.cadence_minutes)||360)),Math.max(0,Number(b.cycle_budget_limit)||0),Math.max(0,Number(b.monthly_budget_limit)||0)]);
+      await audit(tx,actor,"pole.created","organizational_unit",id,{name,mandate,objectives}); return {...rows[0],mandate,objectives,autonomy_enabled:b.autonomy_enabled===true};
     });
     return { status: 201, payload: { pole } };
   }
@@ -92,9 +97,24 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const pole = await sql.begin(async tx => {
       const rows = await tx.unsafe("UPDATE organizational_units SET name=$2,status=$3,updated_at=now() WHERE id=$1 AND unit_type='pole' RETURNING *",[poleMatch[1],name,b.status]);
       if (!rows[0]) fail("Pôle introuvable.",404);
-      await audit(tx,actor,"pole.updated","organizational_unit",poleMatch[1],{name,status:b.status}); return rows[0];
+      const mandate = clean(b.mandate ?? "",0,4000,"Mandat trop long.");
+      const objectives = Array.isArray(b.objectives) ? b.objectives.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,20) : [];
+      const directorAgentId = b.director_agent_id || null;
+      if (directorAgentId && !UUID.test(directorAgentId)) fail("Directeur de pôle invalide.");
+      if (directorAgentId) {
+        const eligibleDirector = await tx.unsafe("SELECT id FROM agents WHERE id=$1 AND unit_id=$2 AND status='active' LIMIT 1",[directorAgentId,poleMatch[1]]);
+        if (!eligibleDirector[0]) fail("Le directeur doit être un agent actif de ce pôle.",409);
+      }
+      const mandateRows = await tx.unsafe("INSERT INTO pole_mandates(unit_id,mandate,objectives,director_agent_id,autonomy_enabled,cadence_minutes,cycle_budget_limit,monthly_budget_limit) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7,$8) ON CONFLICT(unit_id) DO UPDATE SET mandate=EXCLUDED.mandate,objectives=EXCLUDED.objectives,director_agent_id=EXCLUDED.director_agent_id,autonomy_enabled=EXCLUDED.autonomy_enabled,cadence_minutes=EXCLUDED.cadence_minutes,cycle_budget_limit=EXCLUDED.cycle_budget_limit,monthly_budget_limit=EXCLUDED.monthly_budget_limit,updated_at=now() RETURNING *",[poleMatch[1],mandate,JSON.stringify(objectives),directorAgentId,b.autonomy_enabled===true,Math.max(60,Math.min(10080,Number(b.cadence_minutes)||360)),Math.max(0,Number(b.cycle_budget_limit)||0),Math.max(0,Number(b.monthly_budget_limit)||0)]);
+      await audit(tx,actor,"pole.updated","organizational_unit",poleMatch[1],{name,status:b.status,mandate,objectives,autonomy_enabled:b.autonomy_enabled===true}); return {...rows[0],...mandateRows[0]};
     });
     return { status: 200, payload: { pole } };
+  }
+  const routeMissionMatch = pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/route$/i);
+  if (method === "POST" && routeMissionMatch) {
+    permission(actor);
+    const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
+    return { status: result.routed ? 200 : 409, payload: result.routed ? result : { ...result, error: result.message } };
   }
   if (method === "POST" && pathname === "/api/missions") {
     permission(actor); const b = await bodyFor(readBody);
@@ -104,11 +124,10 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const priority = ["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal";
     const id = randomUUID();
     const mission = await sql.begin(async tx => {
-      const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,0) RETURNING *",
-        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.lead_agent_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null]);
-      const agentIds = Array.isArray(b.agent_ids)?[...new Set(b.agent_ids.filter(x=>typeof x==="string"&&UUID.test(x)))].slice(0,30):[];
-      for (const agentId of agentIds) await tx.unsafe("INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[id,agentId,agentId===b.lead_agent_id?"lead":"contributor"]);
-      await audit(tx,actor,"mission.created","mission",id,{title,status,priority,assignedAgents:agentIds.length}); return rows[0];
+      const requiredCapabilities = Array.isArray(b.required_capabilities) ? [...new Set(b.required_capabilities.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean))].slice(0,30) : [];
+      const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress,required_capabilities) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,$8,$9,$10,0,$11::jsonb) RETURNING *",
+        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null,JSON.stringify(requiredCapabilities)]);
+      await audit(tx,actor,"mission.created","mission",id,{title,status,priority,requiredCapabilities,assignedAgents:0}); return rows[0];
     });
     return { status: 201, payload: { mission } };
   }
@@ -118,22 +137,13 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const title=clean(b.title,2,180,"Titre de mission invalide."); const objective=clean(b.objective,3,3000,"Objectif obligatoire.");
     if (!statuses.mission.includes(b.status)) fail("Statut de mission invalide.");
     if (!Number.isInteger(b.progress) || b.progress<0 || b.progress>100) fail("Progression invalide (0 à 100).");
-    const agentIds = Array.isArray(b.agent_ids) ? [...new Set(b.agent_ids)] : null;
-    if (agentIds && agentIds.some(agentId => typeof agentId !== "string" || !UUID.test(agentId))) fail("Affectation d'agent invalide.");
-    if (agentIds && agentIds.length > 30) fail("Une mission ne peut pas dépasser 30 agents.");
-    if (b.lead_agent_id && !UUID.test(b.lead_agent_id)) fail("Agent responsable invalide.");
+    if (b.unit_id && !UUID.test(b.unit_id)) fail("Pôle invalide.");
     if (b.project_id && !UUID.test(b.project_id)) fail("Projet invalide.");
     const mission=await sql.begin(async tx=>{
-      const rows=await tx.unsafe("UPDATE missions SET title=$2,objective=$3,instructions=$4,status=$5,priority=$6,unit_id=$7,lead_agent_id=$8,project_id=$9,progress=$10,updated_at=now() WHERE id=$1 RETURNING *",
-        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),b.status,["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal",b.unit_id||null,b.lead_agent_id||null,b.project_id||null,b.progress]);
+      const rows=await tx.unsafe("UPDATE missions SET title=$2,objective=$3,instructions=$4,status=$5,priority=$6,unit_id=$7,project_id=$8,progress=$9,required_capabilities=$10::jsonb,updated_at=now() WHERE id=$1 RETURNING *",
+        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),b.status,["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal",b.unit_id||null,b.project_id||null,b.progress,JSON.stringify(Array.isArray(b.required_capabilities)?b.required_capabilities.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean).slice(0,30):[])]);
       if(!rows[0]) fail("Mission introuvable.",404);
-      if (agentIds) {
-        const assigned = new Set(agentIds);
-        if (b.lead_agent_id) assigned.add(b.lead_agent_id);
-        await tx.unsafe("DELETE FROM mission_agents WHERE mission_id=$1", [id]);
-        for (const agentId of assigned) await tx.unsafe("INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [id,agentId,agentId===b.lead_agent_id?"lead":"contributor"]);
-      }
-      await audit(tx,actor,"mission.updated","mission",id,{title,status:b.status,progress:b.progress,assignedAgents:agentIds?.length}); return rows[0];
+      await audit(tx,actor,"mission.updated","mission",id,{title,status:b.status,progress:b.progress,routingManagedByPrimeMinister:true}); return rows[0];
     });
     return {status:200,payload:{mission}};
   }

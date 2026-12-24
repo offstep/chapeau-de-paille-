@@ -23,6 +23,7 @@ type WorkspaceApi = {
   updatePole: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   createMission: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   updateMission: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
+  routeMission: (id: string) => Promise<WorkspaceRecord>;
   createAgent: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   updateAgent: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
 };
@@ -95,6 +96,7 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
       updatePole: (id: string, body: any) => call<{ pole: any }>("PUT", "/api/poles/" + e(id), body).then(d => d.pole),
       createMission: (body: any) => call<{ mission: any }>("POST", "/api/missions", body).then(d => d.mission),
       updateMission: (id: string, body: any) => call<{ mission: any }>("PUT", "/api/missions/" + e(id), body).then(d => d.mission),
+      routeMission: (id: string) => call<WorkspaceRecord>("POST", "/api/missions/" + e(id) + "/route"),
       createAgent: (body: any) => call<{ agent: any }>("POST", "/api/agents", body).then(d => d.agent),
       updateAgent: (id: string, body: any) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
     },
