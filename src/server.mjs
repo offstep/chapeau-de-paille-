@@ -69,7 +69,7 @@ function requirePermission(actor, action) {
   if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
 }
 
-function parseOpenAiPricing(env) {
+export function parseOpenAiPricing(env) {
   if (typeof env.OPENAI_MODEL_PRICING_JSON !== "string" || !env.OPENAI_MODEL_PRICING_JSON) {
     throw Object.assign(new Error("Tarification des modèles IA non configurée."), { statusCode: 503 });
   }
