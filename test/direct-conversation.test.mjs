@@ -41,7 +41,7 @@ test("direct request estimate reserves input and maximum output cost", () => {
     maxOutputTokens: 1024, pricing: config.pricing
   });
   assert.equal(estimate.estimatedInputTokens, 100);
-  assert.equal(estimate.estimatedCostMicroUsd, 15600);
+  assert.equal(estimate.estimatedCostMicroUsd, 15660);
   assert.throws(() => estimateDirectCostMicroUsd({
     providerId: "anthropic", model: "unknown", prompt: "hello",
     maxOutputTokens: 1024, pricing: config.pricing
