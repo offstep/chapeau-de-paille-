@@ -11,13 +11,13 @@
 2. **Provider/model catalog API**: return only connected, successfully tested providers and server-allowlisted models. Never expose credentials.
 3. **Mission launch API**: validate mission, pole, provider, model, budgets and authorization; create an idempotent durable execution record.
 4. **Provider-neutral inference gateway**: dispatch only through the selected connected provider's adapter and encrypted vault secret. Explicitly reject unsupported provider/model combinations; no hidden fallback.
-5. **Orchestration**: Prime Minister confirms/uses selected pole; pole director selects agents/specialists by capability, workload and permissions.
+5. **Orchestration**: Prime Minister confirms/uses selected pole; pole director selects agents/specialists by capability, workload and permissions. Under the President's existing delegation, the director can activate required standby ECC profiles without a separate approval for every profile; this never grants new tools or permissions.
 6. **Durable execution**: worker/queue semantics, persisted events/steps, leases/heartbeats, bounded retries, stop requests and terminal result.
 7. **Progress API**: status + event history + output + usage/cost, polled by the UI or streamed only where supported.
 8. **Governance**: preserve provider/tool grants, approval gates, idempotency, audit and budget limits.
 
 ## Delivery sequence
-- Phase A: inspect main, existing migrations, provider adapters, vault, usage accounting, mission/pole schemas and the open ECC runtime PR. Reconcile the draft engine with the approved orchestration spec before reusing it.
+- Phase A: inspect main, existing migrations, provider adapters, vault, usage accounting, mission/pole schemas and the open ECC runtime PR. Reconcile the draft engine with the approved orchestration spec before reusing it, including removing per-profile Presidential approval where the director's existing delegation already authorizes staffing.
 - Phase B: approve the detailed API/data contract and migration plan; add provider/model catalog and durable mission-run records.
 - Phase C: implement provider-neutral gateway and bounded execution with tests for Anthropic and OpenAI adapter selection; do not make real calls in CI.
 - Phase D: implement mission form, launch/stop actions, live status and results.
