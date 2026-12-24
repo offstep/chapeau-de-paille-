@@ -1,33 +1,35 @@
-# Implementation Plan — Mission launch workflow
+# Plan — Conversation directe avec un modèle IA
 
-## Current-state findings
-- The existing workspace API supports mission create/update and a separate Prime Minister route action.
-- The current dedicated Missions form persists status `proposed`; it does not start an execution.
-- The existing ECC reasoning-engine work is an unmerged draft PR and is OpenAI-only in its first implementation. It is not needed for the first direct-to-model mission.
-- The integration center stores provider connections and encrypted secrets, but a successful connection test and model catalog/allowlist must be verified server-side before launch.
+## Décision de périmètre
+Première livraison : Président → fournisseur/modèle, en direct. Le flux orchestré est reporté.
+
+## État technique vérifié
+- Les adaptateurs savent exécuter generate_text pour OpenAI, Anthropic, Google Gemini et Mistral.
+- L'adaptateur Anthropic appelle /v1/messages avec x-api-key et anthropic-version.
+- Le coffre-fort chiffre/déchiffre les clés côté serveur via INTEGRATION_VAULT_KEY.
+- La route de test d'intégration confirme une connexion et enregistre son statut connected.
+- La route d'exécution d'outil existante est conçue pour les agents et exige permissions/grants; elle ne sera pas réutilisée.
+- Il n'existe pas encore de route conversation directe, de catalogue de modèles vérifié ni de stockage dédié des conversations dans le périmètre audité.
+- Le moteur ECC de PR #34 n'est pas nécessaire à cette V1.
 
 ## Architecture
-1. **Mission UI**: one creation/edit modal with pole, provider and model selectors; live status/history view; launch and stop controls.
-2. **Provider/model catalog API**: return only connected, successfully tested providers and server-allowlisted models. Never expose credentials.
-3. **Mission launch API**: validate mission, pole, provider, model, budgets and authorization; create an idempotent durable execution record.
-4. **Provider-neutral inference gateway**: dispatch only through the selected connected provider's adapter and encrypted vault secret. Explicitly reject unsupported provider/model combinations; no hidden fallback.
-5. **Orchestration**: Prime Minister confirms/uses selected pole; pole director selects agents/specialists by capability, workload and permissions. Under the President's existing delegation, the director can activate required standby ECC profiles without a separate approval for every profile; this never grants new tools or permissions.
-6. **Durable execution**: worker/queue semantics, persisted events/steps, leases/heartbeats, bounded retries, stop requests and terminal result.
-7. **Progress API**: status + event history + output + usage/cost, polled by the UI or streamed only where supported.
-8. **Governance**: preserve provider/tool grants, approval gates, idempotency, audit and budget limits.
+1. Catalogue serveur des connexions connected et des modèles disponibles, sans secret.
+2. Page Missions dédiée aux conversations, création, historique et composer.
+3. Endpoint d'envoi réservé au Président actif : connection ID, modèle API exact, message et idempotency key.
+4. Contrôles serveur : connexion testée, secret en mémoire serveur, modèle allowlisté, plafonds, budget.
+5. Appel à l'adaptateur du fournisseur choisi, sans substitution automatique.
+6. Persistance des conversations/messages, statuts, modèle, usage, erreurs et horodatages.
+7. Coût enregistré uniquement si usage et tarification sont fiables; sinon affiché comme indisponible.
+8. Interface avec états réels, réponse, erreurs et réouverture de conversation.
 
-## Delivery sequence
-- Phase A: inspect main's provider adapters, integration vault, connection status, model discovery, usage accounting and API authorization. Confirm the exact Anthropic model identifier returned for the connected key.
-- Phase B: approve the detailed API/data contract and migration plan; add provider/model catalog and durable mission-run records.
-- Phase C: implement provider-neutral gateway and bounded execution with tests for Anthropic and OpenAI adapter selection; do not make real calls in CI.
-- Phase D: implement mission form, launch/stop actions, live status and results.
-- Phase E: CI, preview end-to-end tests with mocked providers and no production data mutation.
-- Phase F: ask separately before production migration, feature-flag activation or any real billable Claude/OpenAI call.
+## Séquence
+- Phase A : valider le contrat direct-only.
+- Phase B : définir migration et contrats API.
+- Phase C : découverte vérifiée des modèles et exécution directe sécurisée.
+- Phase D : tests backend avec fournisseurs simulés, idempotence, secrets, budget et erreurs.
+- Phase E : interface conversation et tests.
+- Phase F : CI complète et revue sécurité.
+- Phase G : demander une autorisation distincte avant migration, déploiement, activation ou premier appel réel facturable.
 
-## Security and correctness constraints
-- Never send provider keys to the browser.
-- Never accept provider/model values without server-side allowlist checks.
-- Never silently switch provider/model.
-- Never call a provider before launch authorization, budget reservation and idempotency checks.
-- A launch response is “accepted/queued”, not “completed”.
-- Do not deploy or run real billable missions during implementation.
+## Contraintes
+Ne pas réutiliser l'endpoint agent. Ne jamais transmettre de clé au navigateur. Ne jamais inventer l'identifiant d'un modèle Opus : interroger le catalogue Anthropic lié à la connexion. Aucun fallback silencieux. Aucun appel réel en CI. Pas de déploiement ni d'appel facturable sans consentement explicite.
