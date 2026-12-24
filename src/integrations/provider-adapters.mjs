@@ -2,8 +2,8 @@ import { registerIntegrationAdapter } from "./adapter-registry.mjs";
 
 const CHECKS = {
   openai: { url: "https://api.openai.com/v1/models", headers: key => ({ authorization: `Bearer ${key}` }) },
-  anthropic: { url: "https://api.anthropic.com/v1/models?limit=1", headers: key => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }) },
-  "google-gemini": { url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", headers: key => ({ "x-goog-api-key": key }) },
+  anthropic: { url: "https://api.anthropic.com/v1/models?limit=1000", headers: key => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }) },
+  "google-gemini": { url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", headers: key => ({ "x-goog-api-key": key }) },
   mistral: { url: "https://api.mistral.ai/v1/models", headers: key => ({ authorization: `Bearer ${key}` }) },
   tavily: {
     url: "https://api.tavily.com/search", method: "POST",
@@ -105,6 +105,33 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
     }
   };
 
+  const listModels = async ({ secret }) => {
+    const apiKey = secret?.apiKey;
+    if (typeof apiKey !== "string" || apiKey.trim().length < 8) {
+      throw Object.assign(new Error("Clé API absente du coffre-fort."), { statusCode: 409 });
+    }
+    const response = await fetchImpl(checkConfig.url, {
+      method: "GET",
+      headers: checkConfig.headers(apiKey),
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error"
+    });
+    if (!response.ok) throw Object.assign(new Error(failureMessage(response.status)), { statusCode: response.status });
+    const data = await readJsonResponse(response);
+    const entries = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [];
+    const models = entries.map(item => {
+      const rawId = typeof item.id === "string" ? item.id : typeof item.name === "string" ? item.name : "";
+      const id = providerId === "google-gemini" ? rawId.startsWith("models/") ? rawId.slice(7) : rawId : rawId;
+      if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(id)) return null;
+      const name = typeof (item.display_name ?? item.displayName) === "string" && (item.display_name ?? item.displayName).trim()
+        ? (item.display_name ?? item.displayName).trim()
+        : typeof item.name === "string" && providerId !== "google-gemini" ? item.name : id;
+      return { id, name: name.slice(0, 160) };
+    }).filter(Boolean);
+    return [...new Map(models.map(model => [model.id, model])).values()]
+      .sort((a, b) => a.name.localeCompare(b.name));
+  };
+
   const execute = async ({ toolKey, input, secret }) => {
     const apiKey = secret?.apiKey;
     if (typeof apiKey !== "string" || apiKey.trim().length < 8) return { ok: false, message: "Clé API absente du coffre-fort." };
@@ -174,7 +201,7 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
     }
   };
 
-  return Object.freeze({ test, refresh: test, execute });
+  return Object.freeze({ test, refresh: test, listModels, execute });
 }
 
 export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {

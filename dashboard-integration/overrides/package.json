@@ -7,7 +7,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/services/http.contract.ts"
+    "test": "tsx --test src/services/http.contract.ts src/pages/Missions.test.tsx"
   },
   "dependencies": {
     "@neon/auth": "^0.9.0",

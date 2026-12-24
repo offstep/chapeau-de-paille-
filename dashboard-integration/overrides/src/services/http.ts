@@ -27,13 +27,20 @@ type WorkspaceApi = {
   createAgent: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   updateAgent: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
 };
-type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi };
+type DirectAiApi = {
+  catalog: () => Promise<{ providers: Array<{ connectionId: string; providerId: string; providerName: string; displayName: string; models: Array<{ id: string; name: string; pricingConfigured?: boolean }>; modelError?: string }>; budgetConfigured: boolean; maxOutputTokens: number }>;
+  conversations: () => Promise<Array<{ id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string }>>;
+  messages: (id: string) => Promise<{ conversation: Record<string, unknown>; messages: Array<Record<string, unknown>> }>;
+  createConversation: (input: { connectionId: string; model: string; message: string }, idempotencyKey: string) => Promise<Record<string, unknown>>;
+  sendMessage: (id: string, message: string, idempotencyKey: string) => Promise<Record<string, unknown>>;
+};
+type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi; directAi: DirectAiApi };
 
 
 export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
 
 export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi {
-  async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<R> {
+  async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<R> {
     let token: string | null;
     try {
       token = await tokenProvider();
@@ -49,7 +56,8 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
         method,
         headers: {
           ...(body === undefined ? {} : { "content-type": "application/json" }),
-          ...(token ? { authorization: "Bearer " + token } : {})
+          ...(token ? { authorization: "Bearer " + token } : {}),
+          ...extraHeaders
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal
@@ -101,6 +109,13 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
       updateAgent: (id: string, body: any) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
     },
     skillUsage: { overview: () => get("/api/skill-usage/overview", "skillUsage") },
+    directAi: {
+      catalog: () => call<{ providers: Array<{ connectionId: string; providerId: string; providerName: string; displayName: string; models: Array<{ id: string; name: string }>; modelError?: string }>; budgetConfigured: boolean; maxOutputTokens: number }>("GET", "/api/direct-ai/catalog"),
+      conversations: () => get<Array<{ id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string }>>("/api/direct-conversations", "conversations"),
+      messages: (id: string) => call<{ conversation: Record<string, unknown>; messages: Array<Record<string, unknown>> }>("GET", "/api/direct-conversations/" + e(id) + "/messages"),
+      createConversation: (input, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations", input, { "Idempotency-Key": idempotencyKey }),
+      sendMessage: (id, message, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations/" + e(id) + "/messages", { message }, { "Idempotency-Key": idempotencyKey })
+    },
     system: {
       status: async () => {
         await call("GET", "/health");

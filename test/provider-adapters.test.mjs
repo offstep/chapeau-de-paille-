@@ -60,3 +60,26 @@ test("provider failures and oversized input do not expose secrets", async () => 
   assert.equal(JSON.stringify(denied).includes(key.apiKey),false);
   await assert.rejects(()=>adapter.execute({toolKey:"generate_text",input:{model:"model-x",prompt:"x".repeat(16001)},secret:key}),/16 000/);
 });
+
+
+test("model catalogues expose exact provider model identifiers without secrets", async () => {
+  const cases = [
+    ["openai", { data: [{ id: "gpt-test" }] }, "gpt-test"],
+    ["anthropic", { data: [{ id: "claude-opus-test", display_name: "Claude Opus Test" }] }, "claude-opus-test"],
+    ["google-gemini", { models: [{ name: "models/gemini-test", displayName: "Gemini Test" }] }, "gemini-test"],
+    ["mistral", { data: [{ id: "mistral-test" }] }, "mistral-test"]
+  ];
+  for (const [providerId, payload, expectedId] of cases) {
+    let request;
+    const adapter = createProviderAdapters({
+      fetchImpl: async (url, options) => {
+        request = { url, options };
+        return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
+      }
+    })[providerId];
+    const models = await adapter.listModels({ secret: key });
+    assert.equal(models.some(model => model.id === expectedId), true);
+    assert.equal(JSON.stringify(models).includes(key.apiKey), false);
+    assert.equal(request.options.redirect, "error");
+  }
+});
