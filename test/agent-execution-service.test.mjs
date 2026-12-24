@@ -83,4 +83,7 @@ test("status and stop operations require the President", async () => {
   const { service } = setup();
   await assert.rejects(service.status({ executionId: ids.executionId, actor: { role: "agent", status: "active", actorId: ids.agentId } }), error => error.statusCode === 403);
   await assert.rejects(service.stop({ executionId: ids.executionId, actor: { role: "agent", status: "active", actorId: ids.agentId } }), error => error.statusCode === 403);
+  const stopped = await service.stop({ executionId: ids.executionId, actor: president });
+  assert.equal(stopped.stopRequested, true);
+  assert.equal(stopped.execution.status, "running");
 });
