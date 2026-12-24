@@ -23,7 +23,7 @@ This directory contains **14 curated Codex subagents** selected from [VoltAgent/
 
 ## Why this is a curated installation
 
-The upstream project currently contains 179 agent definitions across 13 categories. Chapeau de Paille intentionally activates only these 14 roles to avoid duplicate responsibilities and preserve the project's principle of a lean agent structure. Additional agents can be proposed when a demonstrated need exists.
+The 14 entries here are the curated **Codex-native subagents**. They are separate from the 72 ECC Markdown profiles preserved as a standby reserve in [`agents/ecc/`](../../agents/ecc/) and indexed by [`agents/registry.json`](../../agents/registry.json). The ECC reserve is not auto-loaded as Codex subagents and is not executable by this import. The consolidated organization roster contains 83 distinct profiles after the documented role consolidations.
 
 ## How to use
 
@@ -51,3 +51,8 @@ Codex subagents do not automatically spawn merely because their files exist. Ref
 - Upstream agent paths are recorded in the feature specification: [spec.md](../../specs/003-install-codex-subagents/spec.md).
 
 Review upstream changes and re-run the project's governance checks before updating these vendored definitions. Do not bulk-sync the full upstream collection.
+
+
+## Relationship to the ECC reserve
+
+The 72 ECC source profiles live in `agents/ecc/`, not in this Codex discovery directory. They remain `standby` and `enabled: false`; there is no automatic spawning or scheduling. A future runtime integration must implement director-controlled activation, explicit tool grants, auditability, and return-to-standby. Do not copy the ECC Markdown files into `.codex/agents/` as if they were Codex TOML definitions.
