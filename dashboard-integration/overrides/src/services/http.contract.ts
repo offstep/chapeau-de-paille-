@@ -68,3 +68,14 @@ test("convertit une erreur du fournisseur de session en erreur d'authentificatio
   await assert.rejects(createHttpApi("https://api.example.com").decisions.list(),
     error => error instanceof ApiError && error.code === "unauthorized");
 });
+
+test("teste une connexion fournisseur sur la route dédiée et retourne le message backend", async () => {
+  let request: { url: string; method: string } | undefined;
+  globalThis.fetch = async (input, init) => {
+    request = { url: String(input), method: String(init?.method) };
+    return json({ message: "Anthropic répond correctement." });
+  };
+  const result = await createHttpApi("https://api.example.com").integrations.test("connection-123");
+  assert.deepEqual(request, { url: "https://api.example.com/api/connections/connection-123/test", method: "POST" });
+  assert.equal(result, "Anthropic répond correctement.");
+});

@@ -9,7 +9,8 @@ import { Overview } from "./pages/Overview";
 import { CommandCenterPage } from "./pages/CommandCenter";
 import { SkillUsagePage } from "./pages/SkillUsage";
 import { Settings } from "./pages/Settings";
-import { OrganisationPage, AgentsPage, MissionsPage, SkillsPage, IntegrationsPage, ActivityPage, CompaniesPage, ReportsPage } from "./pages/ConnectedSections";
+import { OrganisationPage, AgentsPage, MissionsPage, SkillsPage, ActivityPage, CompaniesPage, ReportsPage } from "./pages/ConnectedSections";
+import { IntegrationsPage } from "./pages/Integrations";
 import { api } from "./services";
 
 declare const __APP_ENV__: string;

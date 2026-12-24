@@ -68,6 +68,9 @@ jobs:
           bash deploy-dashboard.sh
           test -s dashboard-public/index.html
           test -s dashboard-public/app.js
+          grep -Fq 'Diagnostic fournisseur' dashboard-public/app.js
+          grep -Eq 'app\.js\?v=[a-f0-9]{12}' dashboard-public/index.html
+          grep -Eq 'styles\.css\?v=[a-f0-9]{12}' dashboard-public/index.html
           if grep -R -n -E 'DATABASE_URL|NEON_AUTH_JWKS_URL|AUTH_TOKENS_JSON|NEON_AUTH_BASE_URL' dashboard-public; then
             echo "Server-only environment key found in dashboard assets"
             exit 1
@@ -124,4 +127,8 @@ jobs:
           set -euo pipefail
           curl --fail --location --silent --show-error --retry 10 --retry-all-errors --retry-delay 6 "$DASHBOARD_URL" -o /tmp/dashboard.html
           grep -F '<base href="/chapeau-de-paille-/dashboard/">' /tmp/dashboard.html
+          ASSET_QUERY="$(grep -oE 'app\.js\?v=[a-f0-9]{12}' /tmp/dashboard.html | head -n 1)"
+          test -n "$ASSET_QUERY"
+          curl --fail --location --silent --show-error "$DASHBOARD_URL$ASSET_QUERY" -o /tmp/dashboard.js
+          grep -Fq 'Diagnostic fournisseur' /tmp/dashboard.js
           echo "GitHub Pages serves the dashboard at /dashboard/ without replacing the city homepage."

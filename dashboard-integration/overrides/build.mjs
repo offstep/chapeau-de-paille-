@@ -2,6 +2,7 @@ import * as esbuild from "esbuild";
 import { compile } from "tailwindcss";
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 
 const require = createRequire(import.meta.url);
@@ -52,4 +53,14 @@ if (serve) {
   console.log(`http://localhost:${port}`);
 } else {
   await esbuild.build(options);
+  const appHash = createHash("sha256").update(await readFile("dist/app.js")).digest("hex").slice(0, 12);
+  const cssHash = createHash("sha256").update(await readFile("dist/styles.css")).digest("hex").slice(0, 12);
+  const html = await readFile("dist/index.html", "utf8");
+  if (!html.includes("app.js") || !html.includes("styles.css")) {
+    throw new Error("Impossible de versionner les assets : index.html doit référencer app.js et styles.css.");
+  }
+  const versioned = html
+    .replace(/((?:src|href)=["'][^"']*app\.js)(?:\?[^"']*)?(["'])/g, `$1?v=${appHash}$2`)
+    .replace(/((?:src|href)=["'][^"']*styles\.css)(?:\?[^"']*)?(["'])/g, `$1?v=${cssHash}$2`);
+  await writeFile("dist/index.html", versioned);
 }
