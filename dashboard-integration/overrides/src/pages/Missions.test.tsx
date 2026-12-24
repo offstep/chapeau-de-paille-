@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000" });
+Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
 const { DirectMissionsPage } = await import("./Missions");
 
 test("direct mission page exposes accessible provider, model and message controls", () => {
