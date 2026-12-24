@@ -108,3 +108,13 @@ Exemple de consommation IA :
 ```
 
 Les coûts IA doivent être transmis par l'orchestrateur à partir des données de facturation/usage du fournisseur. Aucun coût n'est inventé. Les références sont uniques afin d'éviter le double comptage. Les revenus ne sont intégrés au total encaissé qu'après confirmation présidentielle avec une référence de paiement. Le bénéfice net est présenté par devise : revenus confirmés moins dépenses opérationnelles comptabilisées et coûts IA enregistrés. Les transactions explicitement catégorisées `ai_usage` sont exclues des dépenses opérationnelles pour éviter le double comptage.
+
+
+## Suivi des skills et tokens
+
+| Méthode | Route | Autorisation | Résultat |
+|---|---|---|---|
+| POST | `/api/skill-usage` | Président, Premier ministre, État-major | Enregistre recherche, chargement ou usage d'un skill |
+| GET | `/api/skill-usage/overview` | Président, Premier ministre, État-major | Totaux mensuels par agent, skill et phase |
+
+Les appels `generate_text` peuvent joindre un objet `skillContext` au corps de `/api/agents/:agentId/tools/:toolId/execute` (`phase`, `skillId`, `skillVersion`, `missionId`). Les tokens retournés par le fournisseur sont alors automatiquement associés à l'agent du chemin. Les opérations locales de recherche et de lecture ne doivent pas déclarer de tokens : elles utilisent `tokenCountSource: "not_applicable"` et des compteurs nuls. Voir [docs/skill-usage.md](./skill-usage.md) pour les formats détaillés.
