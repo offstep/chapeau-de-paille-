@@ -55,7 +55,8 @@ test("ECC tool proposals are persisted pending and only execute after President 
     getExecution: async () => ({
       id: ids.executionId, status: executionStatus, mission_id: ids.missionId, agent_id: ids.agentId,
       metrics_json: { steps: 1, elapsedMs: 100, inputTokens: 10, outputTokens: 5, costMicroUsd: 1 },
-      limits_json: limits
+      limits_json: limits,
+      result_json: { proposal: { decisionId: ids.decisionId, tool: "web_search", input: { query: "official docs" }, reason: "Need a source" } }
     })
   };
   const service = createAgentExecutionService({
