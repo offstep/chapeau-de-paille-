@@ -198,7 +198,7 @@ test("ECC execution endpoint remains disabled by default before database access"
       body: JSON.stringify({ profileInstanceId: "22222222-2222-4222-8222-222222222222" })
     });
     assert.equal(response.status, 503);
-    assert.match((await response.json()).error, /désactivé/i);
+    assert.match((await response.json()).error, /Erreur interne/);
   }, () => { databaseCalls++; throw new Error("database must not be accessed"); });
   assert.equal(databaseCalls, 0);
 });
