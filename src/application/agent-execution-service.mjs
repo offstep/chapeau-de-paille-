@@ -1,0 +1,175 @@
+import { createHash } from "node:crypto";
+import { validateIdempotencyKey } from "../ai/idempotency.mjs";
+import { runAgentReasoning } from "../ai/agent-reasoning-engine.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function fail(message, statusCode = 400) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+function requirePresident(actor) {
+  if (actor?.role !== "president" || actor.status !== "active" || !actor.actorId) {
+    throw fail("Une session Président active est requise pour exécuter un renfort ECC.", 403);
+  }
+}
+
+function validateLimits(limits) {
+  const keys = ["maxSteps", "maxDurationMs", "maxInputTokens", "maxOutputTokens", "maxCostMicroUsd"];
+  if (!limits || keys.some(key => !Number.isSafeInteger(limits[key]) || limits[key] < 1)) {
+    throw fail("Les plafonds serveur du moteur ECC ne sont pas configurés.", 503);
+  }
+}
+
+function requestHash(value) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function safeErrorCode(error) {
+  const code = typeof error?.providerCode === "string" ? error.providerCode :
+    typeof error?.code === "string" ? error.code : "execution_failed";
+  return code.replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 100);
+}
+
+/**
+ * Mission execution service. Only previously approved and activated profile
+ * instances can run. This service does not provision new instances or grant tools.
+ */
+export function createAgentExecutionService({
+  database, repository, profileRepository, inferenceGateway, limits, model,
+  enabled = false, now = Date.now
+} = {}) {
+  if (!database || typeof database.unsafe !== "function") throw new TypeError("Database is required.");
+  if (!repository) throw new TypeError("Execution repository is required.");
+  if (!profileRepository) throw new TypeError("ECC profile repository is required.");
+  if (!inferenceGateway) throw new TypeError("Inference gateway is required.");
+  const controllers = new Map();
+
+  async function loadApprovedInstance(missionId, profileInstanceId) {
+    const rows = await database.unsafe(`
+      SELECT i.id,i.profile_id,i.profile_blob_sha,i.source_ref,i.source_repository,
+             i.mission_id,i.pole_id,i.agent_id,i.status AS instance_status,
+             i.approval_reference,i.approved_by,i.approved_at,
+             m.title,m.objective,m.instructions,m.status AS mission_status,m.priority,
+             a.status AS agent_status,a.unit_id AS agent_pole_id
+      FROM agent_profile_instances i
+      JOIN missions m ON m.id=i.mission_id
+      JOIN agents a ON a.id=i.agent_id
+      WHERE i.id=$1 AND i.mission_id=$2
+      LIMIT 1
+    `, [profileInstanceId,missionId]);
+    const instance = rows[0];
+    if (!instance) throw fail("Instance ECC introuvable pour cette mission.", 404);
+    if (instance.instance_status !== "active" || !instance.approval_reference || !instance.approved_by || !instance.approved_at) {
+      throw fail("Le renfort ECC doit être approuvé et activé par la Présidence avant son exécution.", 403);
+    }
+    if (!["approved","in_progress"].includes(instance.mission_status)) throw fail("La mission n'est pas autorisée à recevoir une exécution ECC.", 409);
+    if (instance.agent_status !== "active" || instance.agent_pole_id !== instance.pole_id) {
+      throw fail("L'identité opérationnelle du spécialiste n'est pas active dans le pôle autorisé.", 403);
+    }
+    return instance;
+  }
+
+  async function start({ missionId, profileInstanceId, idempotencyKey, actor }) {
+    if (enabled !== true) throw fail("Le moteur ECC est désactivé par configuration.", 503);
+    requirePresident(actor);
+    if (!UUID.test(String(missionId)) || !UUID.test(String(profileInstanceId))) throw fail("Mission ou instance ECC invalide.");
+    const key = validateIdempotencyKey(idempotencyKey);
+    validateLimits(limits);
+    if (typeof model !== "string" || !model.trim()) throw fail("Modèle IA serveur non configuré.", 503);
+
+    const instance = await loadApprovedInstance(missionId,profileInstanceId);
+    const context = {
+      title: instance.title,
+      objective: instance.objective,
+      instructions: instance.instructions ?? "",
+      priority: instance.priority
+    };
+    const runHash = requestHash({ missionId, profileInstanceId, profileId: instance.profile_id,
+      profileBlobSha: instance.profile_blob_sha, model, context, limits });
+    const created = await repository.createExecution({
+      profileInstanceId, missionId, agentId: instance.agent_id, idempotencyKey: key,
+      requestHash: runHash, limits, createdBy: actor.actorId
+    });
+    if (created.duplicate) return Object.freeze({ duplicate: true, execution: created.execution });
+
+    const executionId = created.execution.id;
+    await repository.transition({ executionId, from: "queued", to: "running", metrics: {
+      steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0
+    } });
+    const controller = new AbortController();
+    controllers.set(executionId, controller);
+    try {
+      const checkedProfileRepository = {
+        loadProfile: async profileId => {
+          const profile = await profileRepository.loadProfile(profileId);
+          if (profile.blobSha !== instance.profile_blob_sha || profile.sourceRef !== instance.source_ref) {
+            throw fail("Le profil ECC chargé ne correspond pas à la version approuvée.", 409);
+          }
+          return profile;
+        }
+      };
+      const result = await runAgentReasoning({
+        profileId: instance.profile_id,
+        agentId: instance.agent_id,
+        missionId,
+        missionContext: context,
+        model,
+        idempotencyKey: key,
+        limits,
+        profileRepository: checkedProfileRepository,
+        inferenceGateway,
+        now,
+        signal: controller.signal,
+        onStep: step => repository.appendStep({
+          executionId,
+          stepNo: step.stepNo,
+          stepType: step.stepType,
+          status: step.status,
+          inputSummary: { model, stepNo: step.stepNo },
+          outputSummary: step.outputSummary,
+          usage: step.usage,
+          providerRequestId: step.providerRequestId
+        })
+      });
+      const terminal = result.status === "completed" ? "completed" :
+        result.status === "awaiting_approval" ? "awaiting_approval" :
+        result.status === "limit_reached" ? "limit_reached" :
+        result.status === "stopped" ? "stopped" : "failed";
+      const saved = await repository.transition({
+        executionId, from: "running", to: terminal,
+        metrics: result.metrics,
+        ...(result.status === "completed" ? { result: { result: result.result } } :
+          result.status === "awaiting_approval" ? { result: { proposal: result.proposal } } :
+          { result: { reason: result.reason ?? terminal } })
+      });
+      return Object.freeze({ duplicate: false, execution: saved, outcome: result });
+    } catch (error) {
+      await repository.transition({
+        executionId, from: "running", to: "failed",
+        metrics: { steps: 0, elapsedMs: Math.max(0, now()), inputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
+        errorCode: safeErrorCode(error),
+        errorSummary: "L'exécution du spécialiste a échoué. Vérifiez le journal et le rapprochement IA."
+      }).catch(() => {});
+      throw error;
+    } finally {
+      controllers.delete(executionId);
+    }
+  }
+
+  async function status({ executionId, actor }) {
+    requirePresident(actor);
+    const execution = await repository.getExecution(executionId);
+    if (!execution) throw fail("Exécution introuvable.", 404);
+    return execution;
+  }
+
+  async function stop({ executionId, actor }) {
+    requirePresident(actor);
+    const execution = await repository.requestStop(executionId);
+    controllers.get(executionId)?.abort();
+    return execution;
+  }
+
+  return Object.freeze({ start, status, stop });
+}
