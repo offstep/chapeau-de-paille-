@@ -1,5 +1,5 @@
 const MAX_PROMPT_CHARS = 16000;
-const MAX_OUTPUT_TOKENS = 1024;
+const MAX_OUTPUT_TOKENS = 2048;
 
 export function validateDirectMessage(input) {
   const message = typeof input?.message === "string" ? input.message.trim() : "";
