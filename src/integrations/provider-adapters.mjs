@@ -121,7 +121,7 @@ function createAdapter(providerId, { fetchImpl, timeoutMs }) {
     const entries = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [];
     const models = entries.map(item => {
       const rawId = typeof item.id === "string" ? item.id : typeof item.name === "string" ? item.name : "";
-      const id = providerId === "google-gemini" ? rawId.replace(/^models\\//, "") : rawId;
+      const id = providerId === "google-gemini" ? rawId.startsWith("models/") ? rawId.slice(7) : rawId : rawId;
       if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(id)) return null;
       const name = typeof item.display_name === "string" && item.display_name.trim()
         ? item.display_name.trim()
