@@ -60,6 +60,7 @@ export function normalizeDirectUsage(providerId, usage) {
 
 export function calculateDirectActualCost(usage, rates) {
   if (!usage) return null;
-  return Math.ceil((usage.inputTokens * rates.inputRateMicroUsdPerMillion +
+  const actual = Math.ceil((usage.inputTokens * rates.inputRateMicroUsdPerMillion +
     usage.outputTokens * rates.outputRateMicroUsdPerMillion) / 1_000_000);
+  return Number.isSafeInteger(actual) ? actual : null;
 }
