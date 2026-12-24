@@ -1,4 +1,5 @@
 import { getDatabase } from "../infrastructure/database.mjs";
+import { AGENT_PROFILE_IDS, getAgentProfile } from "../domain/agent-registry.mjs";
 import { rankAgents } from "../domain/orchestration.mjs";
 import { normalizeLeaseSeconds, validateWorkItemWorkerInput, validateWorkItemDispatcherInput, normalizeDirectorDelegations } from "../domain/work-items.mjs";
 
@@ -25,8 +26,8 @@ export async function claimNextAssignedWorkItem({ workerId, leaseSeconds = 120 }
       "UPDATE orchestration_runs r SET status='failed',completed_at=now(),updated_at=now() WHERE r.status IN ('queued','running') AND EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r.id AND wi.status IN ('failed','blocked')) AND NOT EXISTS (SELECT 1 FROM orchestration_work_items wi WHERE wi.run_id=r.id AND wi.status IN ('queued','assigned','running','review'))"
     );
     const rows = await tx.unsafe(
-      "WITH candidate AS (SELECT wi0.id FROM orchestration_work_items wi0 JOIN agents a ON a.id=wi0.assigned_agent_id JOIN orchestration_runs r ON r.id=wi0.run_id JOIN organizational_units u ON u.id=wi0.pole_id WHERE a.status='active' AND a.unit_id=wi0.pole_id AND u.status='active' AND r.status IN ('queued','running') AND NOT EXISTS (SELECT 1 FROM orchestration_work_items active_item WHERE active_item.assigned_agent_id=wi0.assigned_agent_id AND active_item.status='running' AND active_item.lease_expires_at > now()) AND (wi0.status='assigned' OR (wi0.status='running' AND wi0.lease_expires_at < now() AND wi0.attempt_count < wi0.max_attempts)) ORDER BY CASE wi0.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,wi0.created_at,wi0.id LIMIT 1 FOR UPDATE OF wi0,a SKIP LOCKED) UPDATE orchestration_work_items wi SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(wi.started_at,now()),attempt_count=wi.attempt_count+1,updated_at=now() FROM candidate WHERE wi.id=candidate.id RETURNING wi.id,wi.run_id,wi.parent_work_item_id,wi.mission_id,wi.pole_id,wi.assigned_agent_id,wi.title,wi.objective,wi.priority,wi.required_capabilities,wi.assignment_rationale,wi.attempt_count,wi.max_attempts,wi.lease_expires_at",
-      [input.workerId,lease]
+      "WITH candidate AS (SELECT wi0.id FROM orchestration_work_items wi0 JOIN agents a ON a.id=wi0.assigned_agent_id JOIN orchestration_runs r ON r.id=wi0.run_id JOIN organizational_units u ON u.id=wi0.pole_id WHERE a.status='active' AND a.profile_id=ANY($3::text[]) AND a.unit_id=wi0.pole_id AND u.status='active' AND r.status IN ('queued','running') AND NOT EXISTS (SELECT 1 FROM orchestration_work_items active_item WHERE active_item.assigned_agent_id=wi0.assigned_agent_id AND active_item.status='running' AND active_item.lease_expires_at > now()) AND (wi0.status='assigned' OR (wi0.status='running' AND wi0.lease_expires_at < now() AND wi0.attempt_count < wi0.max_attempts)) ORDER BY CASE wi0.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,wi0.created_at,wi0.id LIMIT 1 FOR UPDATE OF wi0,a SKIP LOCKED) UPDATE orchestration_work_items wi SET status='running',lease_owner=$1,lease_expires_at=now()+($2 * interval '1 second'),heartbeat_at=now(),started_at=COALESCE(wi.started_at,now()),attempt_count=wi.attempt_count+1,updated_at=now() FROM candidate WHERE wi.id=candidate.id RETURNING wi.id,wi.run_id,wi.parent_work_item_id,wi.mission_id,wi.pole_id,wi.assigned_agent_id,wi.title,wi.objective,wi.priority,wi.required_capabilities,wi.assignment_rationale,wi.attempt_count,wi.max_attempts,wi.lease_expires_at",
+      [input.workerId,lease,AGENT_PROFILE_IDS]
     );
     if (!rows[0]) return {claimed:false,reason:"queue_empty"};
     await tx.unsafe(
@@ -34,7 +35,7 @@ export async function claimNextAssignedWorkItem({ workerId, leaseSeconds = 120 }
       [rows[0].run_id]
     );
     const agentRows = await tx.unsafe(
-      "SELECT id,name,role,capabilities,permissions FROM agents WHERE id=$1 AND status='active' LIMIT 1",
+      "SELECT id,name,role,capabilities,permissions,profile_id FROM agents WHERE id=$1 AND status='active' LIMIT 1",
       [rows[0].assigned_agent_id]
     );
     if (!agentRows[0]) return {claimed:false,reason:"assigned_agent_unavailable"};
@@ -42,7 +43,7 @@ export async function claimNextAssignedWorkItem({ workerId, leaseSeconds = 120 }
       "SELECT id,assigned_agent_id,title,objective,status,result,error_code,error_summary,completed_at FROM orchestration_work_items WHERE parent_work_item_id=$1 ORDER BY created_at,id",
       [rows[0].id]
     );
-    return {claimed:true,agent:agentRows[0],workItem:rows[0],childResults};
+    return {claimed:true,agent:{...agentRows[0],profile:getAgentProfile(agentRows[0].profile_id)},workItem:rows[0],childResults};
   });
 }
 
