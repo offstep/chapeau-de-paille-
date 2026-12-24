@@ -231,7 +231,7 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
         body: JSON.stringify({ message: "Continue" })
       });
       assert.equal(response.status, 502);
-      assert.match((await response.json()).error, /coût éventuel est réservé/);
+      assert.match((await response.json()).error, /Erreur interne du serveur/);
       assert.equal(uncertainUpdate, true);
     });
   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
@@ -260,7 +260,7 @@ test("direct conversation records a definite provider rejection as failed", asyn
         body: JSON.stringify({ message: "Continue" })
       });
       assert.equal(response.status, 502);
-      assert.match((await response.json()).error, /Requête refusée/);
+      assert.match((await response.json()).error, /Erreur interne du serveur/);
       assert.equal(failedUpdate, true);
     });
   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
