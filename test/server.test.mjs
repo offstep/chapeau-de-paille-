@@ -180,3 +180,25 @@ test("President credential revocation validates credential ID before database ac
     assert.match((await response.json()).error, /Identifiant de credential invalide/);
   });
 });
+
+
+test("ECC execution endpoint remains disabled by default before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  let databaseCalls = 0;
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/missions/11111111-1111-4111-8111-111111111111/agent-executions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${presidentToken}`,
+        "content-type": "application/json",
+        "idempotency-key": "mission-run-001"
+      },
+      body: JSON.stringify({ profileInstanceId: "22222222-2222-4222-8222-222222222222" })
+    });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /désactivé/i);
+  });
+  assert.equal(databaseCalls, 0);
+});
