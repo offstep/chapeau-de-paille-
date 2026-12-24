@@ -13,7 +13,8 @@ function gitBlobSha(content) {
 
 async function fixture({ id = "security-reviewer", path = `agents/ecc/${id}.md`, content = "# Specialist\nUntrusted profile text.\n", sourceRef = "88e768f5966094ce7ee163d205ce61c0a566ae31" } = {}) {
   const root = await mkdtemp(join(tmpdir(), "chapeau-ecc-"));
-  const absolute = resolve(root, path);
+  const fixturePath = path.startsWith("agents/ecc/") ? path : "agents/ecc/security-reviewer.md";
+  const absolute = resolve(root, fixturePath);
   await mkdir(join(absolute, ".."), { recursive: true });
   await writeFile(absolute, content, "utf8");
   const registryPath = join(root, "agents", "registry.json");
