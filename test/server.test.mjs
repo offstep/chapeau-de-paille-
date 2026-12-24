@@ -92,6 +92,41 @@ test("invalid wallet request payload returns 400 instead of an internal error", 
 });
 
 
+test("CORS autorise exactement le domaine de production du dashboard", async () => {
+  await withServer({}, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/me`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://chapeau-de-paille-dashboard.vercel.app",
+        "access-control-request-method": "GET",
+        "access-control-request-headers": "authorization"
+      }
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://chapeau-de-paille-dashboard.vercel.app");
+    assert.match(response.headers.get("access-control-allow-headers") ?? "", /Authorization/i);
+  });
+});
+
+test("CORS conserve les origines City existantes et refuse les origines inconnues", async () => {
+  await withServer({}, async baseUrl => {
+    const city = await fetch(`${baseUrl}/api/me`, {
+      method: "OPTIONS",
+      headers: { origin: "https://chapeau-de-paille-city.vercel.app" }
+    });
+    assert.equal(city.status, 204);
+    assert.equal(city.headers.get("access-control-allow-origin"), "https://chapeau-de-paille-city.vercel.app");
+
+    const unknown = await fetch(`${baseUrl}/api/me`, {
+      method: "OPTIONS",
+      headers: { origin: "https://not-allowed.example" }
+    });
+    assert.equal(unknown.status, 204);
+    assert.equal(unknown.headers.get("access-control-allow-origin"), null);
+  });
+});
+
+
 test("agent cannot list, issue or revoke internal service credentials", async () => {
   const env = { AUTH_TOKENS_JSON: JSON.stringify([
     { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
