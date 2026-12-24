@@ -3,7 +3,7 @@
 **Branch**: `spec/009-ecc-reasoning-engine`  
 **Spec**: [spec.md](./spec.md)  
 **Plan**: [plan.md](./plan.md)  
-**Status**: Draft task breakdown — implementation not authorized
+**Status**: Reviewed task breakdown — awaiting formal spec/plan approval; implementation not authorized
 
 ## Decisions confirmed for this task breakdown
 
@@ -21,21 +21,21 @@
 
 ## Phase 0 — Resolve specification and establish baseline
 
-- [ ] T001 Update `specs/009-ecc-reasoning-engine/spec.md`: resolve provider choice to OpenAI-only for initial live inference, with a provider-neutral gateway contract.
+- [x] T001 Update `specs/009-ecc-reasoning-engine/spec.md`: resolve provider choice to OpenAI-only for initial live inference, with a provider-neutral gateway contract.
   - Depends on: user confirmation of V1 decisions (received).
   - Verify: spec no longer lists provider selection as an unresolved question; all acceptance criteria remain provider-neutral where appropriate.
-- [ ] T002 Update `specs/009-ecc-reasoning-engine/spec.md`: resolve V1 tool interaction to structured proposal → server policy/approval → execution; explicitly prohibit direct model tool execution.
+- [x] T002 Update `specs/009-ecc-reasoning-engine/spec.md`: resolve V1 tool interaction to structured proposal → server policy/approval → execution; explicitly prohibit direct model tool execution.
   - Depends on: T001.
   - Verify: FR-010/FR-011 and acceptance scenarios describe the same proposal/authorization contract.
-- [ ] T003 Update `specs/009-ecc-reasoning-engine/spec.md`: resolve ceilings as server-configurable hard limits for steps, wall-clock duration, input/output tokens and cost; state that numeric production values/configuration source require separate approval.
+- [x] T003 Update `specs/009-ecc-reasoning-engine/spec.md`: resolve ceilings as server-configurable hard limits for steps, wall-clock duration, input/output tokens and cost; state that numeric production values/configuration source require separate approval.
   - Depends on: T001.
   - Verify: no invented production numeric limits; no live execution without configured ceilings.
-- [ ] T004 Update `specs/009-ecc-reasoning-engine/plan.md` and this task file to keep the governance gate explicit: profile-instance provisioning/deployment must follow the existing Presidential validation process.
+- [x] T004 Update `specs/009-ecc-reasoning-engine/plan.md` and this task file to keep the governance gate explicit: profile-instance provisioning/deployment must follow the existing Presidential validation process.
   - Depends on: T001–T003.
   - Verify: no task or API contract grants pole directors new deployment authority; constitution remains unchanged.
 - [ ] T005 Inspect current source, migrations, tests and package scripts on the implementation branch before coding; confirm actual module boundaries, migration numbering, identity relationships, route conventions and usage-ledger contracts.
-  - Depends on: T001–T004.
-  - Verify: record confirmed paths/contracts in the implementation PR; do not assume proposed paths or schema names already exist.
+  - Depends on: formal approval of spec and plan.
+  - Verify: create a dedicated implementation branch from the then-current `main`; record confirmed paths/contracts in the implementation PR; do not assume proposed paths or schema names already exist.
 - [ ] T006 Capture a clean baseline using the repository's existing checks and tests before implementation.
   - Depends on: T005.
   - Verify: record exact commands, results and any pre-existing failures; do not classify baseline failures as regressions.
@@ -75,8 +75,8 @@
   - Verify: `node --test test/agent-reasoning-engine.test.mjs`; assert the other 71 profiles are never loaded.
 - [ ] T014 Implement bounded reasoning loop with lazy profile loading, compact context, structured response parsing and no direct tool execution.
   - Path: `src/ai/agent-reasoning-engine.mjs`
-  - Depends on: T013.
-  - Verify: T013 passes; each inference dispatch requires a valid reservation and active execution state.
+  - Depends on: T013, T022.
+  - Verify: T013 and T022 pass; each inference dispatch requires a valid reservation and active execution state.
 
 ## P1 — Persistence, mission authorization and lifecycle service
 
@@ -113,7 +113,7 @@
 
 - [ ] T022 Add security tests proving profile/model/tool/attachment content cannot grant permissions, select providers, expose secrets, change budgets, alter actor identity or bypass approvals.
   - Path: `test/agent-reasoning-security.test.mjs`
-  - Depends on: T008, T010, T014.
+  - Depends on: T008, T010, T013.
   - Verify: `node --test test/agent-reasoning-security.test.mjs`.
 - [ ] T023 Add tests for tool proposal allowlisting, schema validation, mission scope, risk classification, approval-required actions, timeout, output truncation and untrusted tool results.
   - Path: `test/agent-tool-proposals.test.mjs`
@@ -174,6 +174,8 @@
   - Depends on: test-database migration rehearsal, rollback/disable runbook, security review and pilot evidence.
   - Evidence: recorded production change approval.
 
-## Completion definition
+## Review result and completion definition
 
-The feature is ready for a controlled test pilot only when all engineering tasks pass, the feature remains disabled by default, fake-provider tests demonstrate bounded and auditable execution, and required governance approvals are recorded. Production activation, live credentials, production migration and deployment remain separate authorized actions.
+The task breakdown is internally reviewed against the current spec, plan and constitution. T001–T004 are complete as documentation reconciliation. The remaining tasks are a proposed implementation sequence, not evidence of implementation or test completion.
+
+The feature is ready for a controlled test pilot only when all engineering tasks pass, the feature remains disabled by default, fake-provider tests demonstrate bounded and auditable execution, and required governance approvals are recorded. Production activation, live credentials, production migration and deployment remain separate authorized actions. Formal approval of the spec and plan is a prerequisite to starting T005 and implementation work.
