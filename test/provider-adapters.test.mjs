@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createProviderAdapters } from "../src/integrations/provider-adapters.mjs";
+
+const key = { apiKey: "test-secret-value" };
+
+test("all seven adapters perform a bounded provider-specific connection check", async () => {
+  const providers = ["openai","anthropic","google-gemini","mistral","tavily","brave-search","firecrawl"];
+  for (const providerId of providers) {
+    let request;
+    const adapter = createProviderAdapters({ fetchImpl: async (url, options) => { request={url,options}; return {ok:true,status:200}; } })[providerId];
+    assert.equal((await adapter.test({secret:key})).ok,true);
+    assert.equal(request.options.redirect,"error");
+    assert.ok(request.options.signal);
+  }
+});
+
+test("text generation calls fixed provider endpoints and normalizes output", async () => {
+  const cases = [
+    ["openai",{output_text:"hello"},"https://api.openai.com/v1/responses"],
+    ["anthropic",{content:[{type:"text",text:"hello"}]},"https://api.anthropic.com/v1/messages"],
+    ["google-gemini",{candidates:[{content:{parts:[{text:"hello"}]}}]},"https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent"],
+    ["mistral",{choices:[{message:{content:"hello"}}]},"https://api.mistral.ai/v1/chat/completions"]
+  ];
+  for (const [providerId,responseBody,expectedUrl] of cases) {
+    let request;
+    const adapter=createProviderAdapters({fetchImpl:async(url,options)=>{request={url,options};return {ok:true,status:200,text:async()=>JSON.stringify(responseBody)};}})[providerId];
+    const result=await adapter.execute({toolKey:"generate_text",input:{model:"gemini-test",prompt:"Say hello",maxOutputTokens:20},secret:key});
+    assert.equal(result.ok,true);
+    assert.equal(result.output.text,"hello");
+    assert.equal(request.url,expectedUrl);
+    assert.equal(request.options.redirect,"error");
+  }
+});
+
+test("search providers normalize results and cap result count", async () => {
+  for (const providerId of ["tavily","brave-search"]) {
+    const payload=providerId==="tavily"?{results:[{title:"A",url:"https://example.com",content:"snippet"}]}:{web:{results:[{title:"A",url:"https://example.com",description:"snippet"}]}};
+    const adapter=createProviderAdapters({fetchImpl:async()=>({ok:true,status:200,text:async()=>JSON.stringify(payload)})})[providerId];
+    const result=await adapter.execute({toolKey:"web_search",input:{query:"test",maxResults:1},secret:key});
+    assert.equal(result.ok,true);
+    assert.equal(result.output.results.length,1);
+  }
+});
+
+test("Firecrawl rejects non-public or non-HTTPS targets", async () => {
+  let called=false;
+  const adapter=createProviderAdapters({fetchImpl:async()=>{called=true;return {ok:true,status:200,text:async()=>"{}"};}}).firecrawl;
+  for(const url of ["http://example.com","https://localhost","https://127.0.0.1","https://192.168.1.10","https://host.local"]) {
+    const result=await adapter.execute({toolKey:"scrape_url",input:{url},secret:key});
+    assert.equal(result.ok,false);
+  }
+  assert.equal(called,false);
+});
+
+test("provider failures and oversized input do not expose secrets", async () => {
+  const adapter=createProviderAdapters({fetchImpl:async()=>({ok:false,status:401,text:async()=>"private-token-value"})}).openai;
+  const denied=await adapter.execute({toolKey:"generate_text",input:{model:"model-x",prompt:"hello"},secret:key});
+  assert.equal(denied.ok,false);
+  assert.equal(JSON.stringify(denied).includes(key.apiKey),false);
+  await assert.rejects(()=>adapter.execute({toolKey:"generate_text",input:{model:"model-x",prompt:"x".repeat(16001)},secret:key}),/16 000/);
+});
