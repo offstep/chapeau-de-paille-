@@ -19,21 +19,21 @@ const instance = {
   mission_status: "approved", priority: "normal", agent_status: "active",
   agent_pole_id: "55555555-5555-4555-8555-555555555555"
 };
-function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}' } = {}) {
+function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}', auditFails = false } = {}) {
   const calls = [];
   const database = { unsafe: async (query, values) => { calls.push({ query, values }); return [instanceRow]; } };
   const repository = {
     createExecution: async input => { calls.push({ createExecution: input }); return { duplicate: false, execution: { id: ids.executionId, status: "queued" } }; },
     transition: async input => { calls.push({ transition: input }); return { id: ids.executionId, status: input.to }; },
     appendStep: async input => { calls.push({ step: input }); return input; },
-    recordAudit: async input => { calls.push({ audit: input }); return { id: "audit-1" }; },
+    recordAudit: async input => { calls.push({ audit: input }); if (auditFails) throw new Error("audit unavailable"); return { id: "audit-1" }; },
     getExecution: async () => ({ id: ids.executionId, status: "completed" }),
     requestStop: async () => ({ id: ids.executionId, status: "running", stop_requested_at: "now" })
   };
   const profileRepository = { loadProfile: async () => ({ id: "security-reviewer", blobSha: "a".repeat(40), sourceRef: "b".repeat(40), content: "review" }) };
   const inferenceGateway = {
     estimateCost: () => 1,
-    run: async () => ({ text: resultText, id: "response-1", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 } })
+    run: async () => { calls.push({ providerCall: true }); return { text: resultText, id: "response-1", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 } }; }
   };
   return {
     calls,
@@ -86,4 +86,12 @@ test("status and stop operations require the President", async () => {
   const stopped = await service.stop({ executionId: ids.executionId, actor: president });
   assert.equal(stopped.stopRequested, true);
   assert.equal(stopped.execution.status, "running");
+});
+
+
+test("fails closed before provider dispatch when the audit ledger is unavailable", async () => {
+  const { service, calls } = setup({ auditFails: true });
+  await assert.rejects(service.start({ ...ids, idempotencyKey: "mission-run-003", actor: president }), /audit unavailable/);
+  assert.equal(calls.some(call => call.providerCall), false);
+  assert.ok(calls.some(call => call.transition?.to === "failed"));
 });
