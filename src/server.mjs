@@ -928,6 +928,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               "INSERT INTO direct_ai_messages(conversation_id,actor_id,role,content,status,reply_to_message_id,usage) VALUES($1,$2,'assistant',$3,'completed',$4,$5::jsonb) RETURNING id,created_at",
               [conversation.id,actor.actorId,assistantText,reservation.messageId,JSON.stringify(usage ?? {})]
             );
+            await tx.unsafe(
+              "INSERT INTO ai_usage_events(provider,model,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata) VALUES($1,$2,$3,$4,$5,'USD',$6,$7::jsonb)",
+              [conversation.provider_id,conversation.model,usage?.inputTokens ?? 0,usage?.outputTokens ?? 0,accountedCost / 1_000_000,"direct-chat-" + reservation.messageId,JSON.stringify({ source: "direct_conversation", conversationId: conversation.id, costIsEstimate: actualCost === null })]
+            );
             await tx.unsafe("UPDATE direct_ai_conversations SET updated_at=now() WHERE id=$1", [conversation.id]);
             return assistant[0];
           });
