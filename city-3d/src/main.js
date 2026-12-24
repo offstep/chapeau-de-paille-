@@ -1,6 +1,7 @@
 import './style.css';
 import './diagnostic.js';
 import { neonAuth, API_BASE } from './auth.js';
+import { renderAiAdminDashboard } from './ai-admin.js';
 
 import * as THREE from 'three';
 
@@ -323,18 +324,80 @@ const dashboardTitle = document.querySelector('#dashboard-title');
 const dashboardSubtitle = document.querySelector('#dashboard-subtitle');
 const dashboardKpis = document.querySelector('#dashboard-kpis');
 const dashboardContent = document.querySelector('#dashboard-content');
+const dashboardNote = document.querySelector('#dashboard-note');
 const dashboardCopy = {
  budget:{title:'Budget central',subtitle:'Trésorerie, enveloppes et dépenses autorisées.',kpis:[['Budget total','—','En attente des données'],['Disponible','—','Solde consolidé'],['Engagé','—','Dépenses approuvées'],['Dépensé','—','Transactions exécutées']],heading:'Répartition budgétaire',body:'Les budgets seront ventilés par institution, mission et devise. Chaque sortie sera reliée à une demande, une validation et une transaction traçable.',items:[['Trésorerie centrale','Soldes EUR · USD · XOF'],['Demandes de financement','Soumises, approuvées ou rejetées'],['Dépenses des équipes','Montants et justificatifs']]},
  ai:{title:'Coût de l’intelligence artificielle',subtitle:'Mesure de la consommation IA par agent, modèle et mission.',kpis:[['Coût aujourd’hui','—','Consommation du jour'],['Coût ce mois','—','Cumul mensuel'],['Tokens utilisés','—','Entrées + sorties'],['Coût par mission','—','Moyenne calculée']],heading:'Contrôle de la consommation',body:'Chaque appel IA devra enregistrer le modèle, les tokens entrants et sortants, le coût estimé, l’agent et la mission. Des plafonds et alertes pourront ensuite limiter les dépenses.',items:[['Par agent','Identifier les agents les plus coûteux'],['Par modèle','Comparer les modèles utilisés'],['Par mission','Mesurer le coût réel de chaque opération']]},
  profits:{title:'Revenus & profits générés',subtitle:'Vision des revenus encaissés et de la rentabilité réelle.',kpis:[['Revenus générés','—','Sommes effectivement encaissées'],['Dépenses','—','Coûts opérationnels + IA'],['Bénéfice net','—','Revenus moins dépenses'],['Marge nette','—','Calculée sur les revenus']],heading:'Performance économique',body:'Les revenus seront comptabilisés uniquement lorsqu’ils sont confirmés. Le bénéfice net déduira les coûts opérationnels, les coûts IA et les autres charges enregistrées.',items:[['Sources de revenus','Clients, produits et missions'],['Coûts opérationnels','Personnel, outils et services'],['Rentabilité par mission','Revenu, coût total et marge']]}
 };
-function renderDashboard(tab='budget'){
+// Indicative reference from PWIC: ECB USD/EUR rate converted at BCEAO's fixed EUR/XOF parity.
+const USD_XOF_REFERENCE_RATE=612.6431;
+const USD_XOF_RATE_DATE='21/12/2026';
+function financeMoney(value,currency='USD'){
+ const amount=Number(value||0);
+ return new Intl.NumberFormat('fr-FR',{style:'currency',currency,maximumFractionDigits:currency==='XOF'?0:2}).format(Number.isFinite(amount)?amount:0);
+}
+function financeRow(container,label,value,detail='',xofAmount=null){
+ const row=document.createElement('div');row.className='dashboard-row';
+ const copy=document.createElement('div');const strong=document.createElement('strong');strong.textContent=label;const small=document.createElement('small');small.textContent=detail;
+ if(xofAmount!==null)small.textContent+=(small.textContent?' · ':'')+'≈ '+financeMoney(xofAmount,'XOF')+' estimés';copy.append(strong,small);const amount=document.createElement('strong');amount.textContent=value;row.append(copy,amount);container.append(row);
+}
+async function renderDashboard(tab='budget'){
+ if(tab==='ai-admin'){
+  if(currentIdentity?.role!=='president'){dashboardContent.replaceChildren();dashboardContent.textContent='Accès réservé au Président.';return;}
+  dashboardTitle.textContent='Gouvernance des dépenses IA';
+  dashboardSubtitle.textContent='Contrôle présidentiel des plafonds, des modèles et des identités d’agents.';
+  dashboardKpis.replaceChildren();
+  if(dashboardNote) dashboardNote.textContent='CONFIGURATION EN DIRECT · Les modifications sont journalisées et appliquées par le serveur.';
+  renderAiAdminDashboard({apiRequest,identity:currentIdentity,container:dashboardContent,kpis:dashboardKpis});
+  document.querySelectorAll('.dashboard-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.top-action').forEach(b=>b.classList.toggle('active',b.dataset.panel===tab));
+  return;
+ }
  const d=dashboardCopy[tab]; if(!d)return;
  dashboardTitle.textContent=d.title; dashboardSubtitle.textContent=d.subtitle;
- dashboardKpis.innerHTML=d.kpis.map(([label,value,detail])=>'<article class="kpi-card"><span>'+label+'</span><strong>'+value+'</strong><small>'+detail+'</small></article>').join('');
- dashboardContent.innerHTML='<section class="dashboard-panel"><div class="eyebrow">ANALYSE</div><h3>'+d.heading+'</h3><p>'+d.body+'</p><div class="dashboard-list">'+d.items.map(([name,detail],i)=>'<div class="dashboard-row"><span class="dashboard-index">0'+(i+1)+'</span><div><strong>'+name+'</strong><small>'+detail+'</small></div><span class="pending-tag">À CONNECTER</span></div>').join('')+'</div></section><section class="dashboard-panel dashboard-chart"><div class="eyebrow">ÉVOLUTION</div><h3>Historique des données</h3><div class="empty-chart"><div class="chart-grid"></div><span>Les premières données apparaîtront ici</span></div></section>';
+ dashboardKpis.replaceChildren();dashboardContent.replaceChildren();
+ if(dashboardNote) dashboardNote.textContent='CHARGEMENT DES DONNÉES FINANCIÈRES…';
  document.querySelectorAll('.dashboard-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  document.querySelectorAll('.top-action').forEach(b=>b.classList.toggle('active',b.dataset.panel===tab));
+ try{
+  const response=await apiRequest('/api/finance/overview');
+  const finance=response.finance||{};
+  const usd=(rows)=>Array.isArray(rows)?rows.find(row=>row.currency==='USD')||null:null;
+  const walletUsd=usd(finance.wallet),aiUsd=usd(finance.ai?.totals),revenueUsd=usd(finance.revenue?.totals),expensesUsd=usd(finance.operatingExpenses),profitUsd=usd(finance.netProfit);
+  const aiCost=Number(aiUsd?.month_cost||0);
+  const operatingCost=Number(expensesUsd?.expenses||0);
+  const revenue=Number(revenueUsd?.received||0);
+  const net=Number(profitUsd?.net_profit||0);
+  let kpis=[];
+  if(tab==='budget') kpis=[['Solde disponible USD',financeMoney(walletUsd?.balance||0),'Trésorerie comptabilisée · ≈ '+financeMoney(Number(walletUsd?.balance||0)*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Coûts IA du mois',financeMoney(aiCost),'Consommation enregistrée · ≈ '+financeMoney(aiCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Devises suivies',String((finance.wallet||[]).length),'Soldes affichés séparément'],['Statut','EN DIRECT','Données du serveur']];
+  if(tab==='ai') kpis=[['Coût IA aujourd’hui',financeMoney(aiUsd?.today_cost||0),'USD · ≈ '+financeMoney(Number(aiUsd?.today_cost||0)*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Coût IA ce mois',financeMoney(aiCost),'USD · ≈ '+financeMoney(aiCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés'],['Tokens utilisés',new Intl.NumberFormat('fr-FR').format(Number(aiUsd?.input_tokens||0)+Number(aiUsd?.output_tokens||0)),'Entrées + sorties · USD'],['Coût total enregistré',financeMoney(aiUsd?.total_cost||0),'USD · ≈ '+financeMoney(Number(aiUsd?.total_cost||0)*USD_XOF_REFERENCE_RATE,'XOF')+' estimés']];
+  if(tab==='profits') kpis=[['Revenus encaissés',financeMoney(revenue),'USD · ≈ '+financeMoney(revenue*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · confirmés uniquement'],['Dépenses opérationnelles',financeMoney(operatingCost),'USD · ≈ '+financeMoney(operatingCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · hors coûts IA'],['Coûts IA',financeMoney(aiCost),'USD · ≈ '+financeMoney(aiCost*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · enregistrés'],['Résultat net',financeMoney(net),'USD · ≈ '+financeMoney(net*USD_XOF_REFERENCE_RATE,'XOF')+' estimés · calculé par le serveur']];
+  for(const [label,value,detail] of kpis){const card=document.createElement('article');card.className='kpi-card';const l=document.createElement('span');l.textContent=label;const v=document.createElement('strong');v.textContent=value;const small=document.createElement('small');small.textContent=detail;card.append(l,v,small);dashboardKpis.append(card);}
+  const panel=document.createElement('section');panel.className='dashboard-panel';
+  const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent='DONNÉES COMPTABLES';panel.append(eyebrow);
+  const heading=document.createElement('h3');heading.textContent=tab==='budget'?'Trésorerie par devise':tab==='ai'?'Consommation IA enregistrée':'Résultat par devise';panel.append(heading);
+  const list=document.createElement('div');list.className='dashboard-list';
+  if(tab==='budget'){
+   for(const row of finance.wallet||[])financeRow(list,'Solde '+row.currency,financeMoney(row.balance,row.currency),row.label||'Compte de trésorerie',row.currency==='USD'?Number(row.balance||0)*USD_XOF_REFERENCE_RATE:null);
+  }else if(tab==='ai'){
+   for(const row of finance.ai?.totals||[])financeRow(list,'Coût IA · '+row.currency,financeMoney(row.total_cost,row.currency),new Intl.NumberFormat('fr-FR').format(Number(row.input_tokens||0)+Number(row.output_tokens||0))+' tokens',row.currency==='USD'?Number(row.total_cost||0)*USD_XOF_REFERENCE_RATE:null);
+   for(const row of finance.ai?.byModel||[])financeRow(list,(row.provider||'Fournisseur')+' · '+row.model,financeMoney(row.cost,row.currency),row.currency+' · '+new Intl.NumberFormat('fr-FR').format(Number(row.tokens||0))+' tokens');
+  }else{
+   const currencies=new Set([...(finance.netProfit||[]).map(x=>x.currency),...(finance.revenue?.totals||[]).map(x=>x.currency)]);
+   for(const currency of currencies){const p=(finance.netProfit||[]).find(x=>x.currency===currency);const r=(finance.revenue?.totals||[]).find(x=>x.currency===currency);financeRow(list,'Résultat net · '+currency,financeMoney(p?.net_profit||0,currency),'Revenus encaissés : '+financeMoney(r?.received||0,currency),currency==='USD'?Number(p?.net_profit||0)*USD_XOF_REFERENCE_RATE:null);}
+  }
+  if(!list.children.length){const empty=document.createElement('p');empty.textContent='Aucune donnée financière enregistrée pour le moment.';list.append(empty);}
+  panel.append(list);dashboardContent.append(panel);
+  const note=document.createElement('p');note.className='dashboard-note';note.textContent='Les montants comptables restent séparés par devise. L’équivalent FCFA est une estimation indicative au taux USD/XOF de 612,6431 du '+USD_XOF_RATE_DATE+' (source : PWIC, référence BCE/ECB convertie via la parité fixe BCEAO) ; il ne modifie jamais les soldes comptables.';dashboardContent.append(note);
+  if(dashboardNote)dashboardNote.textContent='DONNÉES RÉELLES · Dernière lecture : '+new Date().toLocaleString('fr-FR');
+ }catch(error){
+  const panel=document.createElement('section');panel.className='dashboard-panel';
+  const title=document.createElement('h3');title.textContent='Données indisponibles';const message=document.createElement('p');message.textContent=error.message||'Impossible de charger les données financières.';
+  const retry=document.createElement('button');retry.className='primary-button';retry.textContent='RÉESSAYER';retry.addEventListener('click',()=>renderDashboard(tab));
+  panel.append(title,message,retry);dashboardContent.append(panel);
+  if(dashboardNote)dashboardNote.textContent='CONNEXION API REQUISE · Aucun chiffre fictif n’est affiché.';
+ }
 }
 function openDashboard(tab){city.visible=false;interiorGroup.visible=false;dashboard.classList.add('visible');dashboard.setAttribute('aria-hidden','false');document.body.classList.add('dashboard-mode');renderDashboard(tab);}
 function closeDashboard(){dashboard.classList.remove('visible');dashboard.setAttribute('aria-hidden','true');document.body.classList.remove('dashboard-mode');city.visible=true;interiorGroup.visible=false;}
@@ -356,6 +419,8 @@ const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
 let authMode = 'signin';
 const accountButton = document.querySelector('#account-button');
+const aiAdminButton = document.querySelector('.ai-admin-nav');
+const aiAdminTab = document.querySelector('.ai-admin-tab');
 const accountOverlay = document.querySelector('#account-overlay');
 const accountList = document.querySelector('#account-list');
 let accessToken = null;
@@ -400,6 +465,10 @@ async function completeLogin() {
   authGate.hidden = true;
   accountButton.hidden = false;
   accountButton.textContent = (currentIdentity.role === 'admin' ? 'ADMIN' : 'PRÉSIDENCE')+' · '+(currentIdentity.email || 'COMPTE');
+  aiAdminButton.hidden = currentIdentity.role !== 'president';
+  aiAdminTab.hidden = currentIdentity.role !== 'president';
+  aiAdminButton.hidden = currentIdentity.role !== 'president';
+  aiAdminTab.hidden = currentIdentity.role !== 'president';
   showToast('Connexion sécurisée établie.');
   return true;
 }
@@ -407,8 +476,7 @@ async function completeLogin() {
 function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const registering = authMode === 'signup';
-  // Toggle the whole field and the control together; do not rely on a second
-  // module to synchronize the wrapper after this click handler runs.
+  // Keep the wrapper, input visibility and required state synchronized in one place.
   authNameField.hidden = !registering;
   authName.hidden = !registering;
   authNameLabel.hidden = !registering;
@@ -550,7 +618,7 @@ accountButton.addEventListener('click',async()=>{
 });
 document.querySelector('#account-close').addEventListener('click',()=>{accountOverlay.classList.remove('visible');accountOverlay.setAttribute('aria-hidden','true');});
 document.querySelector('#sign-out').addEventListener('click',async()=>{
-  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
+  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;aiAdminButton.hidden=true;aiAdminTab.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
 });
 (async()=>{
   try { await getSessionToken(); if(accessToken) await completeLogin(); }

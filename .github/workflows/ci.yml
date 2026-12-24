@@ -2,9 +2,10 @@ name: Chapeau de Paille CI
 
 on:
   push:
-    branches: [main, feature/phase-1-central-wallet, feat/dashboard-backend-speckit]
+    branches: [main, feature/phase-1-central-wallet, feat/dashboard-backend-speckit, 'feat/**', 'feature/**']
   pull_request:
-    branches: [main, feat/dashboard-backend-speckit]
+    branches: [main, feat/dashboard-backend-speckit, 'feat/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,11 +24,21 @@ jobs:
         run: |
           set -o pipefail
           npm install 2>&1 | tee install.log
+      - name: Install city dashboard dependencies
+        run: |
+          set -o pipefail
+          npm install --prefix city-3d 2>&1 | tee city-install.log
+      - name: Build city dashboard
+        run: |
+          set -o pipefail
+          npm run build --prefix city-3d 2>&1 | tee city-build.log
       - name: Check syntax
         run: |
           set -o pipefail
           npm run check 2>&1 | tee check.log
       - name: Run tests
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
         run: |
           set -o pipefail
           npm test 2>&1 | tee test.log
@@ -40,5 +51,7 @@ jobs:
             install.log
             check.log
             test.log
+            city-install.log
+            city-build.log
           if-no-files-found: warn
           retention-days: 7

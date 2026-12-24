@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
@@ -93,4 +94,47 @@ test("Neon Auth vérifie le JWT et dérive le rôle depuis la base, jamais depui
       getDatabase: () => ({ unsafe: async () => { throw new Error("must not query database"); } })
     }), null);
   });
+});
+
+
+test("authentifie un credential de service sans transmettre le secret brut à la base", async () => {
+  const token = "cpa_" + "a".repeat(43);
+  let querySeen = "";
+  let paramsSeen = [];
+  const database = {
+    async unsafe(query, params) {
+      querySeen = query;
+      paramsSeen = params;
+      return [{ agent_id: "11111111-1111-4111-8111-111111111111" }];
+    }
+  };
+  const actor = await authenticateBearer(`Bearer ${token}`, {}, { database });
+  assert.deepEqual(actor, {
+    role: ROLE.AGENT,
+    actorId: "11111111-1111-4111-8111-111111111111",
+    status: "active",
+    identityType: "service"
+  });
+  assert.deepEqual(paramsSeen, [createHash("sha256").update(token).digest("hex")]);
+  assert.ok(!paramsSeen.includes(token));
+  assert.match(querySeen, /revoked_at IS NULL/);
+  assert.match(querySeen, /c2\.expires_at > now\(\)/);
+  assert.match(querySeen, /a\.status='active'/);
+  assert.match(querySeen, /last_used_at=now\(\)/);
+});
+
+test("refuse un credential de service inconnu ou révoqué", async () => {
+  const database = { async unsafe() { return []; } };
+  assert.equal(
+    await authenticateBearer(`Bearer cpa_${"b".repeat(43)}`, {}, { database }),
+    null
+  );
+});
+
+test("ne masque pas une panne de base de données pendant l'authentification service", async () => {
+  const database = { async unsafe() { throw new Error("database unavailable"); } };
+  await assert.rejects(
+    authenticateBearer(`Bearer cpa_${"c".repeat(43)}`, {}, { database }),
+    /database unavailable/
+  );
 });

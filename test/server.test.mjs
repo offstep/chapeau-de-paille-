@@ -105,6 +105,7 @@ test("CORS autorise exactement le domaine de production du dashboard", async () 
     assert.equal(response.status, 204);
     assert.equal(response.headers.get("access-control-allow-origin"), "https://chapeau-de-paille-dashboard.vercel.app");
     assert.match(response.headers.get("access-control-allow-headers") ?? "", /Authorization/i);
+    assert.match(response.headers.get("access-control-allow-headers") ?? "", /Idempotency-Key/i);
   });
 });
 
@@ -123,5 +124,59 @@ test("CORS conserve les origines City existantes et refuse les origines inconnue
     });
     assert.equal(unknown.status, 204);
     assert.equal(unknown.headers.get("access-control-allow-origin"), null);
+  });
+});
+
+
+test("agent cannot list, issue or revoke internal service credentials", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const list = await fetch(`${baseUrl}/api/ai/credentials`, { headers: { authorization: `Bearer ${agentToken}` } });
+    assert.equal(list.status, 403);
+    const issue = await fetch(`${baseUrl}/api/ai/credentials`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "11111111-1111-4111-8111-111111111111" })
+    });
+    assert.equal(issue.status, 403);
+
+    const revoke = await fetch(`${baseUrl}/api/ai/credentials/revoke`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ credentialId: "11111111-1111-4111-8111-111111111111" })
+    });
+    assert.equal(revoke.status, 403);
+  });
+});
+
+test("President credential issuance validates payload before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/ai/credentials`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${presidentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "not-a-uuid", expiresInDays: 90 })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Identifiant d'agent invalide/);
+  });
+});
+
+test("President credential revocation validates credential ID before database access", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/ai/credentials/revoke`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${presidentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ credentialId: "not-a-uuid" })
+    });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Identifiant de credential invalide/);
   });
 });

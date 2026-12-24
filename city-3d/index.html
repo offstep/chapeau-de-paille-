@@ -15,7 +15,7 @@
           <span class="brand-mark">C</span>
           <span><strong>CHAPEAU DE PAILLE</strong><small>SIÈGE GÉNÉRAL · CITÉ CENTRALE</small></span>
         </a>
-        <nav class="top-actions"><button class="top-action active" data-panel="city">CITÉ 3D</button><button class="top-action" data-panel="budget">BUDGET</button><button class="top-action" data-panel="ai">COÛTS IA</button><button class="top-action" data-panel="profits">PROFITS</button></nav>
+        <nav class="top-actions"><button class="top-action active" data-panel="city">CITÉ 3D</button><button class="top-action" data-panel="budget">BUDGET</button><button class="top-action" data-panel="ai">COÛTS IA</button><button class="top-action" data-panel="profits">PROFITS</button><button class="top-action ai-admin-nav" data-panel="ai-admin" hidden>GOUVERNANCE IA</button></nav>
         <div class="top-status"><i></i> SYSTÈME OPÉRATIONNEL <span>·</span> VILLE 3D / ALPHA</div>
         <button id="account-button" class="account-button" hidden>CONNEXION</button>
         <button id="help-button" class="icon-button" aria-label="Aide">?</button>
@@ -23,10 +23,10 @@
       <button id="exit-interior" class="exit-interior">← RETOUR À LA CITÉ</button>
       <section id="command-dashboard" class="command-dashboard" aria-hidden="true">
         <div class="dashboard-head"><div><div class="eyebrow">CENTRE DE PILOTAGE · FINANCES & PERFORMANCE</div><h2 id="dashboard-title">Vue financière</h2><p id="dashboard-subtitle">Suivi consolidé des ressources de Chapeau de paille.</p></div><button id="dashboard-close" class="close-button" aria-label="Fermer">×</button></div>
-        <div class="dashboard-tabs"><button class="dashboard-tab active" data-tab="budget">Budget</button><button class="dashboard-tab" data-tab="ai">Coût de l’IA</button><button class="dashboard-tab" data-tab="profits">Profits générés</button></div>
+        <div class="dashboard-tabs"><button class="dashboard-tab active" data-tab="budget">Budget</button><button class="dashboard-tab" data-tab="ai">Coût de l’IA</button><button class="dashboard-tab" data-tab="profits">Profits générés</button><button class="dashboard-tab ai-admin-tab" data-tab="ai-admin" hidden>Gouvernance IA</button></div>
         <div class="dashboard-kpis" id="dashboard-kpis"></div>
         <div class="dashboard-content" id="dashboard-content"></div>
-        <div class="dashboard-note"><span class="live-dot"></span> MODE APERÇU — les chiffres resteront vides tant que les données réelles ne seront pas connectées.</div>
+        <div class="dashboard-note" id="dashboard-note"><span class="live-dot"></span> MODE APERÇU — les chiffres resteront vides tant que les données réelles ne seront pas connectées.</div>
       </section>
       <aside class="left-rail">
         <div class="rail-label">NAVIGATION</div>
