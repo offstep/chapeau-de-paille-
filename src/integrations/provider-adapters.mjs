@@ -204,10 +204,10 @@ function createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs }
   return Object.freeze({ test, refresh: test, listModels, execute });
 }
 
-export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs = 15000, generationTimeoutMs = 45000 } = {}) {
+export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs = 15000, generationTimeoutMs = 120000 } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("Une fonction fetch est obligatoire.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) throw new RangeError("Le délai doit être compris entre 100 et 30 000 ms.");
-  if (!Number.isSafeInteger(generationTimeoutMs) || generationTimeoutMs < 100 || generationTimeoutMs > 45000) throw new RangeError("Le délai de génération doit être compris entre 100 et 45 000 ms.");
+  if (!Number.isSafeInteger(generationTimeoutMs) || generationTimeoutMs < 100 || generationTimeoutMs > 120000) throw new RangeError("Le délai de génération doit être compris entre 100 et 45 000 ms.");
   return Object.fromEntries(Object.keys(CHECKS).map(providerId => [providerId, createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs })]));
 }
 
