@@ -4,6 +4,10 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
+import { createInferenceGateway } from "./ai/inference-gateway.mjs";
+import { createEccProfileRepository } from "./agents/ecc-profile-repository.mjs";
+import { createAgentExecutionRepository } from "./repositories/agent-execution-repository.mjs";
+import { createAgentExecutionService } from "./application/agent-execution-service.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { validateReconciliationId, validateReconciliationList, validateReconciliationRelease, validateReconciliationSettlement } from "./ai/reconciliation.mjs";
 import { recoverStaleInferenceRequests, validateIdempotencyRecoveryList } from "./ai/idempotency-recovery.mjs";
@@ -112,6 +116,48 @@ function validateRevenue(body) {
 }
 
 registerBuiltInIntegrationAdapters();
+
+
+export function parseEccExecutionLimits(env) {
+  if (typeof env.ECC_REASONING_LIMITS_JSON !== "string" || !env.ECC_REASONING_LIMITS_JSON) {
+    throw Object.assign(new Error("Plafonds du moteur ECC non configurés."), { statusCode: 503 });
+  }
+  let limits;
+  try { limits = JSON.parse(env.ECC_REASONING_LIMITS_JSON); }
+  catch { throw Object.assign(new Error("Configuration des plafonds ECC invalide."), { statusCode: 503 }); }
+  const required = ["maxSteps","maxDurationMs","maxInputTokens","maxOutputTokens","maxCostMicroUsd"];
+  if (!limits || typeof limits !== "object" || Array.isArray(limits) ||
+      required.some(key => !Number.isSafeInteger(limits[key]) || limits[key] < 1) ||
+      (limits.maxOutputTokensPerStep !== undefined &&
+       (!Number.isSafeInteger(limits.maxOutputTokensPerStep) || limits.maxOutputTokensPerStep < 1))) {
+    throw Object.assign(new Error("Chaque plafond ECC doit être un entier positif configuré côté serveur."), { statusCode: 503 });
+  }
+  return Object.freeze(limits);
+}
+
+function buildAgentExecutionService(env, databaseFactory) {
+  const enabled = env.ECC_REASONING_ENABLED === "true";
+  const database = databaseFactory(env);
+  const pricingByModel = enabled ? parseOpenAiPricing(env) : {};
+  const model = env.ECC_REASONING_MODEL ?? "";
+  if (enabled && (!model || !Object.hasOwn(pricingByModel, model))) {
+    throw Object.assign(new Error("Le modèle ECC doit être explicitement configuré et tarifé."), { statusCode: 503 });
+  }
+  const gateway = createInferenceGateway({
+    enabled,
+    allowedModels: Object.keys(pricingByModel).length ? Object.keys(pricingByModel) : ["__disabled__"],
+    runtimeOptions: { env, database, pricingByModel }
+  });
+  return createAgentExecutionService({
+    database,
+    repository: createAgentExecutionRepository(database),
+    profileRepository: createEccProfileRepository({ rootDir: process.cwd() }),
+    inferenceGateway: gateway,
+    limits: enabled ? parseEccExecutionLimits(env) : null,
+    model,
+    enabled
+  });
+}
 
 export function createAppServer({ env = process.env, logger = console, databaseFactory = getDatabase } = {}) {
   return createServer(async (request, response) => {
@@ -408,6 +454,34 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           return rows[0];
         });
         return sendJson(response, 200, { identity: savedIdentity });
+      }
+
+
+      const missionExecutionMatch = url.pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/agent-executions$/i);
+      if (request.method === "POST" && missionExecutionMatch) {
+        const body = await readJsonBody(request);
+        const service = buildAgentExecutionService(env,databaseFactory);
+        const result = await service.start({
+          missionId: missionExecutionMatch[1],
+          profileInstanceId: body.profileInstanceId,
+          idempotencyKey: request.headers["idempotency-key"],
+          actor
+        });
+        return sendJson(response, result.duplicate ? 200 : 201, result);
+      }
+
+      const executionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})$/i);
+      if (request.method === "GET" && executionMatch) {
+        const service = buildAgentExecutionService(env,databaseFactory);
+        const execution = await service.status({ executionId: executionMatch[1], actor });
+        return sendJson(response, 200, { execution });
+      }
+
+      const stopExecutionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})\/stop$/i);
+      if (request.method === "POST" && stopExecutionMatch) {
+        const service = buildAgentExecutionService(env,databaseFactory);
+        const execution = await service.stop({ executionId: stopExecutionMatch[1], actor });
+        return sendJson(response, 202, { execution, stopRequested: true });
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
