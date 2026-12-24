@@ -26,6 +26,7 @@ function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"
     createExecution: async input => { calls.push({ createExecution: input }); return { duplicate: false, execution: { id: ids.executionId, status: "queued" } }; },
     transition: async input => { calls.push({ transition: input }); return { id: ids.executionId, status: input.to }; },
     appendStep: async input => { calls.push({ step: input }); return input; },
+    recordAudit: async input => { calls.push({ audit: input }); return { id: "audit-1" }; },
     getExecution: async () => ({ id: ids.executionId, status: "completed" }),
     requestStop: async () => ({ id: ids.executionId, status: "running", stop_requested_at: "now" })
   };
