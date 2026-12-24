@@ -248,9 +248,15 @@ export function createAgentExecutionService({
       throw fail("L'exécution liée à cette proposition est introuvable.", 404);
     }
     const persistedProposal = execution.result_json?.proposal;
-    if (!persistedProposal || persistedProposal.decisionId !== decisionId ||
-        persistedProposal.tool !== proposal.tool ||
-        JSON.stringify(persistedProposal.input) !== JSON.stringify(proposal.input)) {
+    if (!persistedProposal || persistedProposal.decisionId !== decisionId) {
+      throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
+    }
+    const storedProposal = validateAgentToolProposal({
+      tool: persistedProposal.tool, input: persistedProposal.input, reason: persistedProposal.reason
+    }, { missionId: payload.missionId, agentId: payload.agentId });
+    if (storedProposal.tool !== proposal.tool ||
+        JSON.stringify(storedProposal.input) !== JSON.stringify(proposal.input) ||
+        storedProposal.reason !== proposal.reason) {
       throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
     }
     if (execution.stop_requested_at) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
