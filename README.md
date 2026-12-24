@@ -25,6 +25,7 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 - [Registre des décisions techniques](docs/decision-log.md)
 - [Architecture de la base Neon](docs/database.md)
 - [Moteur du Premier ministre](docs/prime-minister-engine.md)
+- [Moteur de raisonnement ECC](docs/agent-reasoning-engine.md)
 
 ## Noyau logiciel
 
@@ -106,9 +107,9 @@ Le dépôt contient les **72 profils ECC originaux** dans `agents/ecc/`, indexé
 
 - Tous les profils commencent en `standby`, avec `enabled: false`.
 - L'exécution et la planification automatique sont désactivées.
-- Un directeur de pôle pourra sélectionner et réveiller les spécialistes nécessaires à une mission autorisée.
+- Un directeur de pôle peut demander le renfort d'un spécialiste ; toute nouvelle instance opérationnelle doit suivre le processus de l'État-major et obtenir la validation présidentielle prévue par la Constitution.
 - Après restitution du rapport, les spécialistes reviennent en standby.
 - Les instructions et déclarations d'outils upstream sont du contenu source non fiable : elles ne confèrent aucun droit, outil, budget, identifiant ou accès.
 - Le roster consolidé vise **83 profils distincts** après les trois consolidations documentées dans [`docs/agents/CONSOLIDATED-ROSTER.md`](docs/agents/CONSOLIDATED-ROSTER.md).
 
-Provenance, licence et politique de réserve : [`agents/README.md`](agents/README.md). Cette importation ne crée pas encore 72 agents exécutables dans le runtime et ne modifie pas la base de données.
+Provenance, licence et politique de réserve : [`agents/README.md`](agents/README.md). Cette importation ne crée pas 72 processus actifs. Le moteur de raisonnement ECC est en cours d'intégration, désactivé par défaut et soumis aux validations de déploiement et de budget.
