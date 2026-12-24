@@ -985,6 +985,15 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               usage: prior.usage, costMicroUsd: prior.actual_cost_micro_usd
             });
           }
+          const currentSpend = await sql.unsafe(
+            "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND status IN ('pending','completed','uncertain')",
+            [actor.actorId]
+          );
+          if (Number(currentSpend[0]?.spent ?? 0) + estimateDirectCostMicroUsd({
+            providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 2048, pricing: directBudget.pricing
+          }).estimatedCostMicroUsd > directBudget.monthlyLimitMicroUsd) {
+            throw Object.assign(new Error("Plafond mensuel direct IA atteint. Aucun appel fournisseur n'a été lancé."), { statusCode: 429 });
+          }
           const title = message.replace(/\s+/g," ").slice(0,100);
           const created = await sql.unsafe(
             "INSERT INTO direct_ai_conversations(actor_id,connection_id,provider_id,model,title) VALUES($1,$2,$3,$4,$5) RETURNING id,title,provider_id,model,created_at,updated_at",
