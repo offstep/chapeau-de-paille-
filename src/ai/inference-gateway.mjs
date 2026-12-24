@@ -1,4 +1,5 @@
 import { runOpenAiForAgent } from "./openai-runtime.mjs";
+import { calculateAiUsageCost } from "./usage-governor.mjs";
 
 function unavailable(message, statusCode = 503) {
   return Object.assign(new Error(message), { statusCode });
@@ -21,8 +22,18 @@ export function createInferenceGateway({
   }
   if (typeof runOpenAi !== "function") throw new TypeError("An OpenAI inference implementation is required.");
   const models = new Set(allowedModels);
+  const pricingByModel = runtimeOptions.pricingByModel ?? {};
 
   return Object.freeze({
+    estimateCost({ model, input, maxOutputTokens }) {
+      if (!models.has(model)) throw unavailable("Model is not allowed by server configuration.", 403);
+      const pricing = pricingByModel[model];
+      if (!pricing) throw unavailable("Model pricing is not configured.");
+      let serialized;
+      try { serialized = JSON.stringify(input); } catch { throw unavailable("Invalid inference input.", 400); }
+      const inputTokens = Math.max(1, Buffer.byteLength(serialized, "utf8"));
+      return calculateAiUsageCost({ inputTokens, outputTokens: maxOutputTokens, pricing });
+    },
     async run({ provider = "openai", ...request }) {
       if (enabled !== true) throw unavailable("Le moteur de raisonnement est désactivé.");
       if (provider !== "openai") throw unavailable("Seul OpenAI est autorisé pour la première version.", 403);
