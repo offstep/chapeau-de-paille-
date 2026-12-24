@@ -33,7 +33,7 @@ function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"
   const profileRepository = { loadProfile: async () => ({ id: "security-reviewer", blobSha: "a".repeat(40), sourceRef: "b".repeat(40), content: "review" }) };
   const inferenceGateway = {
     estimateCost: () => 1,
-    run: async () => { calls.push({ providerCall: true }); return { text: resultText, id: "response-1", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 } }; }
+    run: async input => { calls.push({ providerCall: true, provider: input.provider, model: input.model, maxOutputTokens: input.maxOutputTokens }); return { text: resultText, id: "response-1", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 } }; }
   };
   return {
     calls,
@@ -126,5 +126,7 @@ test("ignores client-supplied model, provider, budgets and tool grants", async (
   });
   const created = calls.find(call => call.createExecution)?.createExecution;
   assert.deepEqual(created.limits, limits);
-  assert.equal(calls.some(call => call.providerCall), true);
+  const dispatch = calls.find(call => call.providerCall);
+  assert.equal(dispatch.provider, "openai");
+  assert.equal(dispatch.model, "gpt-test");
 });
