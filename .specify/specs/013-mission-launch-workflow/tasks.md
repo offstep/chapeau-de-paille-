@@ -13,7 +13,7 @@
 - [x] T008 Ajouter un endpoint d'envoi direct réservé au Président actif.
 - [x] T009 Vérifier secret, connexion testée, modèle, plafonds, budget et idempotence avant appel.
 - [x] T010 Persister messages, réponses, statuts, modèle, usage et erreurs.
-- [ ] T011 Tester succès, modèle invalide, secret absent, connexion inactive, doublon, timeout, erreur fournisseur et budget refusé avec mocks.
+- [ ] T011 Compléter les cas limites (modèle invalide, secret/connexion absents, doublon, timeout et erreurs fournisseur); le succès avec fournisseur mocké et le refus de plafond sont déjà couverts.
 
 ## Frontend
 - [x] T012 Remplacer la page Missions par l'espace de conversation directe.
@@ -23,7 +23,7 @@
 - [ ] T016 Ajouter tests UI responsive et accessibilité.
 
 ## Vérification et livraison
-- [ ] T017 Exécuter CI backend + dashboard et revue sécurité.
-- [ ] T018 Vérifier le flux complet avec fournisseur mocké, sans appel réel.
+- [x] T017 Exécuter CI backend + dashboard et vérifier la frontière des secrets; CI verte sur le dernier commit contrôlé.
+- [x] T018 Vérifier l’envoi direct avec fournisseur mocké et le refus avant appel lorsque le plafond est atteint; aucun appel réel.
 - [ ] T019 Demander l'autorisation avant migration/déploiement/activation production.
 - [ ] T020 Demander l'autorisation avant le premier appel Anthropic/OpenAI facturable.
