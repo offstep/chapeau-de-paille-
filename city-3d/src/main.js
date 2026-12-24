@@ -2,6 +2,7 @@ import './style.css';
 import './diagnostic.js';
 import { neonAuth, API_BASE } from './auth.js';
 import { renderAiAdminDashboard } from './ai-admin.js';
+import { renderAiAdminDashboard } from './ai-admin.js';
 
 import * as THREE from 'three';
 
@@ -325,6 +326,7 @@ const dashboardSubtitle = document.querySelector('#dashboard-subtitle');
 const dashboardKpis = document.querySelector('#dashboard-kpis');
 const dashboardContent = document.querySelector('#dashboard-content');
 const dashboardNote = document.querySelector('#dashboard-note');
+const dashboardNote = document.querySelector('#dashboard-note');
 const dashboardCopy = {
  budget:{title:'Budget central',subtitle:'Trésorerie, enveloppes et dépenses autorisées.',kpis:[['Budget total','—','En attente des données'],['Disponible','—','Solde consolidé'],['Engagé','—','Dépenses approuvées'],['Dépensé','—','Transactions exécutées']],heading:'Répartition budgétaire',body:'Les budgets seront ventilés par institution, mission et devise. Chaque sortie sera reliée à une demande, une validation et une transaction traçable.',items:[['Trésorerie centrale','Soldes EUR · USD · XOF'],['Demandes de financement','Soumises, approuvées ou rejetées'],['Dépenses des équipes','Montants et justificatifs']]},
  ai:{title:'Coût de l’intelligence artificielle',subtitle:'Mesure de la consommation IA par agent, modèle et mission.',kpis:[['Coût aujourd’hui','—','Consommation du jour'],['Coût ce mois','—','Cumul mensuel'],['Tokens utilisés','—','Entrées + sorties'],['Coût par mission','—','Moyenne calculée']],heading:'Contrôle de la consommation',body:'Chaque appel IA devra enregistrer le modèle, les tokens entrants et sortants, le coût estimé, l’agent et la mission. Des plafonds et alertes pourront ensuite limiter les dépenses.',items:[['Par agent','Identifier les agents les plus coûteux'],['Par modèle','Comparer les modèles utilisés'],['Par mission','Mesurer le coût réel de chaque opération']]},
@@ -413,11 +415,14 @@ const authMessage = document.querySelector('#auth-message');
 const authEmail = document.querySelector('#auth-email');
 const authPassword = document.querySelector('#auth-password');
 const authName = document.querySelector('#auth-name');
+const authNameField = document.querySelector('#auth-name-field');
 const authNameLabel = document.querySelector('#auth-name-label');
 const authModeToggle = document.querySelector('#auth-mode-toggle');
 const forgotPasswordButton = document.querySelector('#forgot-password');
 let authMode = 'signin';
 const accountButton = document.querySelector('#account-button');
+const aiAdminButton = document.querySelector('.ai-admin-nav');
+const aiAdminTab = document.querySelector('.ai-admin-tab');
 const aiAdminButton = document.querySelector('.ai-admin-nav');
 const aiAdminTab = document.querySelector('.ai-admin-tab');
 const accountOverlay = document.querySelector('#account-overlay');
@@ -466,6 +471,8 @@ async function completeLogin() {
   accountButton.textContent = (currentIdentity.role === 'admin' ? 'ADMIN' : 'PRÉSIDENCE')+' · '+(currentIdentity.email || 'COMPTE');
   aiAdminButton.hidden = currentIdentity.role !== 'president';
   aiAdminTab.hidden = currentIdentity.role !== 'president';
+  aiAdminButton.hidden = currentIdentity.role !== 'president';
+  aiAdminTab.hidden = currentIdentity.role !== 'president';
   showToast('Connexion sécurisée établie.');
   return true;
 }
@@ -473,6 +480,8 @@ async function completeLogin() {
 function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const registering = authMode === 'signup';
+  // Keep the wrapper, input visibility and required state synchronized in one place.
+  authNameField.hidden = !registering;
   authName.hidden = !registering;
   authNameLabel.hidden = !registering;
   authName.required = registering;
@@ -488,12 +497,18 @@ function setAuthMode(mode) {
   forgotPasswordButton.hidden = registering || Boolean(resetToken);
   showAuthMessage('');
 }
+for (const [field, label] of [[authName, 'Nom complet'], [authEmail, 'Adresse e-mail'], [authPassword, 'Mot de passe']]) {
+  field.addEventListener('invalid', () => {
+    showAuthMessage(`${label} : vérifiez le champ avant de continuer.`, true);
+  });
+}
 authForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (resetToken) return;
   const submit = authForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   showAuthMessage(authMode === 'signup' ? 'Création sécurisée du compte…' : 'Vérification sécurisée en cours…');
+  let accountCreated = false;
   try {
     if (authMode === 'signup') {
       const name = authName.value.trim();
@@ -503,6 +518,8 @@ authForm.addEventListener('submit', async event => {
       if (password.length < 8 || password.length > 128) throw new Error('Le mot de passe doit contenir entre 8 et 128 caractères.');
       const signupResult = await neonAuth.signUp.email({ name, email, password });
       if (signupResult?.error) throw new Error(signupResult.error.message || 'Création du compte impossible.');
+      accountCreated = true;
+      showAuthMessage('Compte créé. Finalisation de la connexion sécurisée…');
       const token = await getSessionToken();
       if (!token) {
         showAuthMessage('Compte créé. Connectez-vous avec vos identifiants pour terminer la vérification.');
@@ -518,7 +535,10 @@ authForm.addEventListener('submit', async event => {
       await completeLogin();
     }
   } catch (error) {
-    showAuthMessage(error.message || (authMode === 'signup' ? 'Création impossible.' : 'Connexion impossible.'), true);
+    const detail = error?.message || String(error || 'Erreur inconnue');
+    showAuthMessage(accountCreated
+      ? 'Compte créé, mais la connexion automatique a échoué : ' + detail + ' Vous pouvez vous connecter avec vos identifiants.'
+      : detail || (authMode === 'signup' ? 'Création impossible.' : 'Connexion impossible.'), true);
   } finally { submit.disabled = false; }
 });
 authModeToggle.addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'signin' : 'signup'));
