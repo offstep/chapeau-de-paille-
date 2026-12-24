@@ -25,6 +25,21 @@ function requestHash(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
+function redactValue(value, depth = 0) {
+  if (depth > 8) return "[TRUNCATED]";
+  if (typeof value === "string") return value
+    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+    .replace(/\\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,})\\b/g, "[REDACTED]")
+    .slice(0, 8_000);
+  if (Array.isArray(value)) return value.slice(0, 100).map(item => redactValue(item, depth + 1));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).slice(0, 100).map(([key,item]) => [
+      key, /secret|password|api[_-]?key|authorization|credential|access[_-]?token/i.test(key) ? "[REDACTED]" : redactValue(item, depth + 1)
+    ]));
+  }
+  return value;
+}
+
 function safeExecution(execution) {
   if (!execution) return null;
   const allowed = [
@@ -147,7 +162,7 @@ export function createAgentExecutionService({
           stepType: step.stepType,
           status: step.status,
           inputSummary: { model, stepNo: step.stepNo },
-          outputSummary: step.outputSummary,
+          outputSummary: redactValue(step.outputSummary),
           usage: step.usage,
           providerRequestId: step.providerRequestId
           });
@@ -159,14 +174,19 @@ export function createAgentExecutionService({
         result.status === "limit_reached" ? "limit_reached" :
         result.status === "stopped" ? "stopped" : "failed";
       await repository.recordAudit({ actorId: actor.actorId, action: `ecc_execution.${terminal}`, executionId, metadata: { metrics: result.metrics } });
+      const safeOutcome = Object.freeze({
+        ...result,
+        ...(result.status === "completed" ? { result: redactValue(result.result) } : {}),
+        ...(result.status === "awaiting_approval" ? { proposal: redactValue(result.proposal) } : {})
+      });
       const saved = await repository.transition({
         executionId, from: "running", to: terminal,
         metrics: result.metrics,
-        ...(result.status === "completed" ? { result: { result: result.result } } :
-          result.status === "awaiting_approval" ? { result: { proposal: result.proposal } } :
+        ...(result.status === "completed" ? { result: { result: safeOutcome.result } } :
+          result.status === "awaiting_approval" ? { result: { proposal: safeOutcome.proposal } } :
           { result: { reason: result.reason ?? terminal } })
       });
-      return Object.freeze({ duplicate: false, execution: safeExecution(saved), outcome: result });
+      return Object.freeze({ duplicate: false, execution: safeExecution(saved), outcome: safeOutcome });
     } catch (error) {
       await repository.transition({
         executionId, from: "running", to: "failed",
