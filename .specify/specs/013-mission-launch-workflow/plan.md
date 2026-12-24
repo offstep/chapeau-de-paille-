@@ -3,7 +3,7 @@
 ## Current-state findings
 - The existing workspace API supports mission create/update and a separate Prime Minister route action.
 - The current dedicated Missions form persists status `proposed`; it does not start an execution.
-- The existing ECC reasoning-engine work is an unmerged draft PR and is OpenAI-only in its first implementation. It cannot be assumed to be deployed or available on `main`.
+- The existing ECC reasoning-engine work is an unmerged draft PR and is OpenAI-only in its first implementation. It is not needed for the first direct-to-model mission.
 - The integration center stores provider connections and encrypted secrets, but a successful connection test and model catalog/allowlist must be verified server-side before launch.
 
 ## Architecture
@@ -17,7 +17,7 @@
 8. **Governance**: preserve provider/tool grants, approval gates, idempotency, audit and budget limits.
 
 ## Delivery sequence
-- Phase A: inspect main, existing migrations, provider adapters, vault, usage accounting, mission/pole schemas and the open ECC runtime PR. Reconcile the draft engine with the approved orchestration spec before reusing it, including removing per-profile Presidential approval where the director's existing delegation already authorizes staffing.
+- Phase A: inspect main's provider adapters, integration vault, connection status, model discovery, usage accounting and API authorization. Confirm the exact Anthropic model identifier returned for the connected key.
 - Phase B: approve the detailed API/data contract and migration plan; add provider/model catalog and durable mission-run records.
 - Phase C: implement provider-neutral gateway and bounded execution with tests for Anthropic and OpenAI adapter selection; do not make real calls in CI.
 - Phase D: implement mission form, launch/stop actions, live status and results.
