@@ -28,17 +28,19 @@ test("requires explicit Presidential approval evidence before creating a profile
   await assert.rejects(repository.createProfileInstance({
     ...ids, profileId: "security-reviewer", profileBlobSha: "a".repeat(40), sourceRef: "b".repeat(40),
     sourceRepository: "https://github.com/affaan-m/ECC", createdBy: "president"
-  }), error => error.statusCode === 403);
+  }), error => error.statusCode === 400);
   assert.equal(db.calls.length, 0);
 });
 
 test("creates an instance only with recorded approval evidence", async () => {
-  const db = fakeDatabase(async () => [{ id: ids.profileInstanceId, status: "approved" }]);
+  const db = fakeDatabase(async query => query.includes("SELECT id,status,decided_by,decided_at FROM decisions")
+    ? [{ id: "66666666-6666-4666-8666-666666666666", status: "approved", decided_by: "president-user", decided_at: "2026-12-24T10:00:00Z" }]
+    : [{ id: ids.profileInstanceId, status: "approved" }]);
   const repository = createAgentExecutionRepository(db);
   const row = await repository.createProfileInstance({
     ...ids, profileId: "security-reviewer", profileBlobSha: "a".repeat(40), sourceRef: "b".repeat(40),
-    sourceRepository: "https://github.com/affaan-m/ECC", approvalReference: "decision-123",
-    approvedBy: "president-user", approvedAt: "2026-12-24T10:00:00.000Z", createdBy: "president-user"
+    sourceRepository: "https://github.com/affaan-m/ECC", approvalDecisionId: "66666666-6666-4666-8666-666666666666",
+    createdBy: "president-user"
   });
   assert.equal(row.status, "approved");
   assert.match(db.calls[0].query, /INSERT INTO agent_profile_instances/);
