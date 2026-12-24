@@ -827,7 +827,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           let budgetConfigured = false;
           try { getDirectAiBudgetConfig(env); budgetConfigured = true; } catch {}
-          return sendJson(response, 200, { providers, budgetConfigured, maxOutputTokens: 1024 });
+          return sendJson(response, 200, { providers, budgetConfigured, maxOutputTokens: 2048 });
         }
 
         if (isDirectConversationCollection && request.method === "GET") {
@@ -842,7 +842,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           const config = getDirectAiBudgetConfig(env);
           const pricing = estimateDirectCostMicroUsd({
             providerId: conversation.provider_id, model: conversation.model, prompt: message,
-            maxOutputTokens: 1024, pricing: config.pricing
+            maxOutputTokens: 2048, pricing: config.pricing
           });
           const connectionRows = await sql.unsafe(
             "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
@@ -899,7 +899,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           try {
             outcome = await adapter.execute({
               toolKey: "generate_text",
-              input: { prompt: message, model: conversation.model, maxOutputTokens: 1024 },
+              input: { prompt: message, model: conversation.model, maxOutputTokens: 2048 },
               secret,
               connection: { id: connection.id, providerId: connection.provider_id }
             });
@@ -966,7 +966,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
           // Validate budget and model pricing before creating any persistent conversation.
           const directBudget = getDirectAiBudgetConfig(env);
-          estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 1024, pricing: directBudget.pricing });
+          estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 2048, pricing: directBudget.pricing });
           const existingRequest = await sql.unsafe(
             "SELECT u.id,u.content,u.status,u.conversation_id,c.connection_id,c.provider_id,c.model,a.id AS assistant_id,a.content AS assistant_content,u.usage,u.actual_cost_micro_usd FROM direct_ai_messages u JOIN direct_ai_conversations c ON c.id=u.conversation_id LEFT JOIN direct_ai_messages a ON a.reply_to_message_id=u.id WHERE u.actor_id=$1 AND u.idempotency_key=$2 AND u.role='user' LIMIT 1",
             [actor.actorId,idempotencyKey]
