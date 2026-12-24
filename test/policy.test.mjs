@@ -28,3 +28,20 @@ test("technical admin cannot exercise presidential decision powers", () => {
 test("unassigned role cannot manage users", () => {
   assert.equal(authorize({ role: null, action: ACTION.MANAGE_USERS }).allowed, false);
 });
+
+test("catalog management is restricted to President and technical admin", () => {
+  assert.equal(authorize({ role: ROLE.PRESIDENT, action: ACTION.MANAGE_CATALOG }).allowed, true);
+  assert.equal(authorize({ role: ROLE.ADMIN, action: ACTION.MANAGE_CATALOG }).allowed, true);
+  for (const role of [ROLE.STATE_MAJOR, ROLE.PRIME_MINISTER, ROLE.MINISTER, ROLE.GOVERNOR, ROLE.MAYOR, ROLE.NEIGHBORHOOD_CHIEF, ROLE.AGENT]) {
+    assert.equal(authorize({ role, action: ACTION.MANAGE_CATALOG }).allowed, false, `${role} must not manage catalog`);
+  }
+});
+
+
+test("integration administration is restricted to President and technical admin", () => {
+  assert.equal(authorize({ role: ROLE.PRESIDENT, action: ACTION.MANAGE_INTEGRATIONS }).allowed, true);
+  assert.equal(authorize({ role: ROLE.ADMIN, action: ACTION.MANAGE_INTEGRATIONS }).allowed, true);
+  for (const role of [ROLE.STATE_MAJOR, ROLE.PRIME_MINISTER, ROLE.MINISTER, ROLE.GOVERNOR, ROLE.MAYOR, ROLE.NEIGHBORHOOD_CHIEF, ROLE.AGENT]) {
+    assert.equal(authorize({ role, action: ACTION.MANAGE_INTEGRATIONS }).allowed, false, `${role} must not manage integrations`);
+  }
+});
