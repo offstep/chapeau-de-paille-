@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAppServer } from "../src/server.mjs";
 import { ROLE } from "../src/domain/policy.mjs";
-import { registerIntegrationAdapter, registerBuiltInIntegrationAdapters } from "../src/integrations/adapter-registry.mjs";
+import { registerIntegrationAdapter } from "../src/integrations/adapter-registry.mjs";
+import { registerBuiltInIntegrationAdapters } from "../src/integrations/provider-adapters.mjs";
 import { encryptSecret } from "../src/integrations/secret-vault.mjs";
 
 const token = "president-direct-chat-test-token-123456789";
