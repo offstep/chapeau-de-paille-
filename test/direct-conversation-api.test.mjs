@@ -124,3 +124,144 @@ test("direct conversation refuses an exhausted monthly ceiling before provider e
     registerBuiltInIntegrationAdapters();
   }
 });
+
+test("direct conversation rejects a model absent from the live provider catalogue", async () => {
+  const { env, database } = createDatabase();
+  let calls = 0;
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }), listModels: async () => [],
+    execute: async () => { calls += 1; return { ok: true, output: { text: "no" } }; }
+  });
+  try {
+    await withServer(env, database, async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/direct-conversations`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "invalid-model-1234" },
+        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
+      });
+      assert.equal(response.status, 400);
+      assert.match((await response.json()).error, /catalogue actuel/);
+      assert.equal(calls, 0);
+    });
+  } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+});
+
+test("direct conversation refuses a connection whose secret is missing", async () => {
+  const { env, database } = createDatabase();
+  const originalUnsafe = database.unsafe.bind(database);
+  database.unsafe = async query => query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault") ? [] : originalUnsafe(query);
+  let calls = 0;
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    execute: async () => { calls += 1; return { ok: true, output: { text: "no" } }; }
+  });
+  try {
+    await withServer(env, database, async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/direct-conversations`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "missing-secret-1234" },
+        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
+      });
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).error, /connexion fournisseur active et testée/);
+      assert.equal(calls, 0);
+    });
+  } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+});
+
+test("direct conversation replays a completed idempotent request without a second provider call", async () => {
+  const { env, database } = createDatabase();
+  const originalUnsafe = database.unsafe.bind(database);
+  database.unsafe = async (query, params) => {
+    if (query.includes("SELECT u.id,u.content,u.status,u.conversation_id,c.connection_id")) {
+      return [{
+        id: userMessageId, content: "Bonjour", status: "completed", conversation_id: conversationId,
+        connection_id: connectionId, provider_id: "anthropic", model: "claude-test",
+        assistant_id: assistantMessageId, assistant_content: "Réponse déjà enregistrée.",
+        usage: { inputTokens: 1, outputTokens: 2 }, actual_cost_micro_usd: 33
+      }];
+    }
+    if (query.startsWith("SELECT id,title,provider_id,model,created_at,updated_at FROM direct_ai_conversations")) {
+      return [{ id: conversationId, title: "Bonjour", provider_id: "anthropic", model: "claude-test",
+        created_at: "2026-12-24T00:00:00.000Z", updated_at: "2026-12-24T00:00:00.000Z" }];
+    }
+    return originalUnsafe(query, params);
+  };
+  let calls = 0;
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    execute: async () => { calls += 1; return { ok: true, output: { text: "should not run" } }; }
+  });
+  try {
+    await withServer(env, database, async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/direct-conversations`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "replay-request-1234" },
+        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
+      });
+      assert.equal(response.status, 200);
+      const payload = await response.json();
+      assert.equal(payload.duplicate, true);
+      assert.equal(payload.assistantMessage.content, "Réponse déjà enregistrée.");
+      assert.equal(calls, 0);
+    });
+  } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+});
+
+test("direct conversation marks a thrown provider timeout uncertain and reserves its estimate", async () => {
+  const { env, database } = createDatabase();
+  const originalUnsafe = database.unsafe.bind(database);
+  let uncertainUpdate = false;
+  database.unsafe = async (query, params) => {
+    if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
+      return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
+    }
+    if (query.startsWith("UPDATE direct_ai_messages SET status='uncertain'")) uncertainUpdate = true;
+    return originalUnsafe(query, params);
+  };
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    execute: async () => { throw new Error("timeout"); }
+  });
+  try {
+    await withServer(env, database, async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/direct-conversations/${conversationId}/messages`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "timeout-request-1234" },
+        body: JSON.stringify({ message: "Continue" })
+      });
+      assert.equal(response.status, 502);
+      assert.match((await response.json()).error, /coût éventuel est réservé/);
+      assert.equal(uncertainUpdate, true);
+    });
+  } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+});
+
+test("direct conversation records a definite provider rejection as failed", async () => {
+  const { env, database } = createDatabase();
+  const originalUnsafe = database.unsafe.bind(database);
+  let failedUpdate = false;
+  database.unsafe = async (query, params) => {
+    if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
+      return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
+    }
+    if (query.startsWith("UPDATE direct_ai_messages SET status=$2")) failedUpdate = params[1] === "failed";
+    return originalUnsafe(query, params);
+  };
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    execute: async () => ({ ok: false, statusCode: 400, message: "Requête refusée." })
+  });
+  try {
+    await withServer(env, database, async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/direct-conversations/${conversationId}/messages`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "provider-error-1234" },
+        body: JSON.stringify({ message: "Continue" })
+      });
+      assert.equal(response.status, 502);
+      assert.match((await response.json()).error, /Requête refusée/);
+      assert.equal(failedUpdate, true);
+    });
+  } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+});
