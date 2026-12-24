@@ -1,5 +1,6 @@
 import { choosePole, createRunIdempotencyKey, createDirectorHandoff } from "../domain/orchestration.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
+import { AGENT_PROFILE_IDS } from "../domain/agent-registry.mjs";
 
 const fail = (message, statusCode=400) => { throw Object.assign(new Error(message), {statusCode}); };
 
@@ -20,7 +21,8 @@ export async function routeApprovedMission({ missionId, actor }) {
 
     // A pole is eligible only when its designated director is active and belongs to it.
     const poleRows = await tx.unsafe(
-      "SELECT u.id,u.name,u.status,pm.mandate,pm.objectives,pm.director_agent_id,pm.cycle_budget_limit,pm.paused_at,pm.autonomy_enabled,d.id AS active_director_id,d.name AS director_name,d.role AS director_role,d.status AS director_status,(SELECT COUNT(*)::int FROM agents a WHERE a.unit_id=u.id AND a.status='active') AS active_agents FROM organizational_units u JOIN pole_mandates pm ON pm.unit_id=u.id JOIN agents d ON d.id=pm.director_agent_id AND d.unit_id=u.id AND d.status='active' WHERE u.unit_type='pole' AND u.status='active' AND pm.paused_at IS NULL ORDER BY u.name"
+      "SELECT u.id,u.name,u.status,pm.mandate,pm.objectives,pm.director_agent_id,pm.cycle_budget_limit,pm.paused_at,pm.autonomy_enabled,d.id AS active_director_id,d.name AS director_name,d.role AS director_role,d.status AS director_status,d.profile_id AS director_profile_id,(SELECT COUNT(*)::int FROM agents a WHERE a.unit_id=u.id AND a.status='active' AND a.profile_id=ANY($1::text[])) AS active_agents FROM organizational_units u JOIN pole_mandates pm ON pm.unit_id=u.id JOIN agents d ON d.id=pm.director_agent_id AND d.unit_id=u.id AND d.status='active' AND d.profile_id=ANY($1::text[]) WHERE u.unit_type='pole' AND u.status='active' AND pm.paused_at IS NULL ORDER BY u.name",
+      [AGENT_PROFILE_IDS]
     );
     const poles = poleRows.map(p => ({...p, mandate_status:"active", capacity_score:Math.min(1,Number(p.active_agents)/3)}));
     const requestedPole = mission.unit_id ? poles.find(p=>p.id===mission.unit_id) : null;
@@ -30,7 +32,7 @@ export async function routeApprovedMission({ missionId, actor }) {
     const pole = requestedPole ?? choosePole({mission,poles});
     if (!pole) return {routed:false,reason:"no_eligible_pole",message:"Aucun pôle actif avec mandat et directeur actif n'est configuré."};
 
-    const director = {id:pole.active_director_id,name:pole.director_name,role:pole.director_role,status:pole.director_status,unit_id:pole.id};
+    const director = {id:pole.active_director_id,name:pole.director_name,role:pole.director_role,status:pole.director_status,unit_id:pole.id,profile_id:pole.director_profile_id};
     const handoff = createDirectorHandoff({mission,pole,director});
     if (!handoff) return {routed:false,reason:"director_unavailable",message:"Le directeur du pôle n'est plus disponible. La mission reste en attente."};
 
