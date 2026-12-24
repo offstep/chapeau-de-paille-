@@ -213,7 +213,12 @@ export function createAgentExecutionService({
     const active = ["queued","running","awaiting_approval"].includes(execution.status);
     const stopRequested = active && Boolean(execution.stop_requested_at);
     if (stopRequested) controllers.get(executionId)?.abort();
-    return Object.freeze({ execution: safeExecution(execution), stopRequested });
+    let auditRecorded = true;
+    if (stopRequested) {
+      try { await repository.recordAudit({ actorId: actor.actorId, action: "ecc_execution.stop_requested", executionId, metadata: { status: execution.status } }); }
+      catch { auditRecorded = false; }
+    }
+    return Object.freeze({ execution: safeExecution(execution), stopRequested, auditRecorded });
   }
 
   return Object.freeze({ start, status, stop });
