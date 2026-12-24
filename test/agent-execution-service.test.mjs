@@ -100,3 +100,15 @@ test("fails closed before provider dispatch when the audit ledger is unavailable
   assert.equal(calls.some(call => call.providerCall), false);
   assert.ok(calls.some(call => call.transition?.to === "failed"));
 });
+
+
+test("redacts credential-like fields and bearer strings from specialist output", async () => {
+  const resultText = JSON.stringify({
+    type: "final",
+    result: { apiKey: "sk-12345678901234567890", note: "Bearer abcdefghijklmnop" }
+  });
+  const { service } = setup({ resultText });
+  const result = await service.start({ ...ids, idempotencyKey: "mission-run-004", actor: president });
+  assert.equal(result.outcome.result.apiKey, "[REDACTED]");
+  assert.equal(result.outcome.result.note, "Bearer [REDACTED]");
+});
