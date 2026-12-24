@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS public.agent_profile_instances (
     CHECK (status IN ('approved','active','paused','retired')),
   authorized_scope jsonb NOT NULL DEFAULT '{}'::jsonb
     CHECK (jsonb_typeof(authorized_scope) = 'object'),
+  approval_decision_id uuid NOT NULL REFERENCES public.decisions(id) ON DELETE RESTRICT,
   approval_reference text NOT NULL CHECK (length(trim(approval_reference)) BETWEEN 1 AND 200),
   approved_by text NOT NULL CHECK (length(trim(approved_by)) BETWEEN 1 AND 200),
   approved_at timestamptz NOT NULL,
