@@ -161,6 +161,7 @@ export function IntegrationsPage() {
   const [selectedProvider,setSelectedProvider] = useState("");
   const [credentialName,setCredentialName] = useState("");
   const [apiKey,setApiKey] = useState("");
+  const [testDialog,setTestDialog] = useState<{name:string; phase:"waiting"|"success"|"error"; message:string}>();
 
   async function refresh() {
     setLoading(true); setError("");
@@ -177,6 +178,22 @@ export function IntegrationsPage() {
     try { const result = await fn(); setNotice(typeof result === "string" ? result : "Modification enregistrée."); await refresh(); }
     catch(cause) { setError(cause instanceof Error ? cause.message : "Action impossible."); }
     finally { setBusy(""); }
+  }
+
+  async function testConnection(id: string, name: string) {
+    setBusy(id + ":test");
+    setError("");
+    setNotice("");
+    setTestDialog({ name, phase: "waiting", message: "Requête envoyée. Attente de la réponse du fournisseur…" });
+    try {
+      const message = await integrationApi.test(id);
+      setTestDialog({ name, phase: "success", message: message || "Le fournisseur a répondu : connexion vérifiée." });
+      await refresh();
+    } catch(cause) {
+      setTestDialog({ name, phase: "error", message: cause instanceof Error ? cause.message : "Le test de connexion a échoué." });
+    } finally {
+      setBusy("");
+    }
   }
 
   useEffect(() => { void refresh(); }, []);
@@ -264,7 +281,7 @@ export function IntegrationsPage() {
         <IntegrationRows title="Connexions" rows={data.connections} action={row => {
           const id=String(row.id ?? "");
           return <div className="flex flex-wrap gap-2">
-            <button disabled={!!busy} onClick={()=>void act(id+":test",()=>integrationApi.test(id))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">Tester</button>
+            <button disabled={!!busy} onClick={()=>void testConnection(id, displayValue(row.display_name ?? row.provider_name ?? "Fournisseur"))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">{busy === id + ":test" ? "Test en cours…" : "Tester"}</button>
             <button disabled={!!busy} onClick={()=>void act(id+":refresh",()=>integrationApi.refresh(id))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">Actualiser</button>
             <button disabled={!!busy} onClick={()=>void act(id+":disconnect",()=>integrationApi.disconnect(id))} className="rounded-lg border border-line px-2 py-1 text-xs disabled:opacity-50">Déconnecter</button>
             <button disabled={!!busy} onClick={()=>void act(id+":revoke",()=>integrationApi.revoke(id))} className="rounded-lg border border-bad/30 px-2 py-1 text-xs disabled:opacity-50">Révoquer</button>
@@ -284,6 +301,31 @@ export function IntegrationsPage() {
         }} />
       </>}
     </Card>
+      {testDialog && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="connection-test-title" className="w-full max-w-md rounded-2xl border border-line bg-panel p-5 shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Vérification du fournisseur</p>
+              <h2 id="connection-test-title" className="mt-1 text-lg font-semibold">{testDialog.name}</h2>
+            </div>
+            <button type="button" onClick={() => setTestDialog(undefined)} disabled={testDialog.phase === "waiting"} aria-label="Fermer" className="rounded-lg border border-line px-2 py-1 text-sm disabled:opacity-40">✕</button>
+          </div>
+          {testDialog.phase === "waiting" ? <>
+            <div className="my-5 flex items-center gap-3">
+              <span className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-accent/25 border-t-accent" aria-hidden="true" />
+              <div><p className="text-sm font-medium">Test en cours</p><p className="mt-1 text-sm text-muted">{testDialog.message}</p></div>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full w-1/3 animate-pulse rounded-full bg-accent" /></div>
+            <p className="mt-3 text-xs text-muted">La durée dépend du temps de réponse de l’API. Aucun pourcentage artificiel n’est affiché.</p>
+          </> : <>
+            <div className="my-5 flex items-start gap-3">
+              <span className={testDialog.phase === "success" ? "text-emerald-600" : "text-bad"} aria-hidden="true">{testDialog.phase === "success" ? "✓" : "!"}</span>
+              <div><p className="text-sm font-semibold">{testDialog.phase === "success" ? "Connexion vérifiée" : "Échec du test"}</p><p role={testDialog.phase === "success" ? "status" : "alert"} className="mt-1 break-words text-sm text-muted">{testDialog.message}</p></div>
+            </div>
+            <button type="button" onClick={() => setTestDialog(undefined)} className="w-full rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white">Fermer</button>
+          </>}
+        </section>
+      </div>}
   </>;
 }
 export function ActivityPage() { return <ConnectedList title="Journal d'activité" lead="Événements et traces d'audit du système." load={loadEvents} />; }
