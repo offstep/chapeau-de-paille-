@@ -1,29 +1,29 @@
-# Tasks — Mission launch workflow
+# Tâches — Première conversation directe
 
-## Discovery and contract
-- [ ] T001 Audit main-branch mission, pole, integration connection, encrypted vault, model pricing/allowlist and usage-budget contracts.
-- [ ] T002 Review open ECC reasoning-engine PR and reconcile it with approved Spec 003; identify conflicts and required rebase.
-- [ ] T003 Define provider/model catalog response and exact mission launch/status/stop API contracts.
-- [ ] T004 Define durable run states, idempotency, event schema, retry/lease and cancellation semantics.
+## Contrat et découverte
+- [x] T001 Auditer adaptateurs, coffre-fort et routes d'intégration.
+- [x] T002 Confirmer le support generate_text de l'adaptateur Anthropic.
+- [ ] T003 Définir le catalogue des connexions éligibles et modèles disponibles.
+- [ ] T004 Définir conversation, message, envoi, historique et idempotence.
+- [ ] T005 Vérifier budget et tarification applicables aux appels directs.
 
 ## Backend
-- [ ] T005 Add migration for durable mission execution/run records and event history, if no equivalent schema exists.
-- [ ] T006 Implement connected-provider/model discovery with server-side eligibility checks.
-- [ ] T007 Implement provider-neutral inference gateway using encrypted vault secrets; add Anthropic adapter support and explicit no-fallback behavior.
-- [ ] T008 Implement launch validation, budget reservation, idempotency and durable queue/worker dispatch.
-- [ ] T009 Connect Prime Minister/pole director routing and automatic agent/ECC specialist selection.
-- [ ] T010 Implement status, event history, result, usage/cost and stop APIs.
-- [ ] T011 Add backend tests for selected provider/model, invalid provider, missing secret, budget rejection, duplicate launch, stop, timeout and provider errors.
+- [ ] T006 Ajouter le stockage persistant des conversations et messages.
+- [ ] T007 Ajouter un endpoint de catalogue des fournisseurs connectés et modèles vérifiés.
+- [ ] T008 Ajouter un endpoint d'envoi direct réservé au Président actif.
+- [ ] T009 Vérifier secret, connexion testée, modèle, plafonds, budget et idempotence avant appel.
+- [ ] T010 Persister messages, réponses, statuts, modèle, usage et erreurs.
+- [ ] T011 Tester succès, modèle invalide, secret absent, connexion inactive, doublon, timeout, erreur fournisseur et budget refusé avec mocks.
 
 ## Frontend
-- [ ] T012 Replace proposed-only creation flow with mission form including active pole, connected provider and allowed model.
-- [ ] T013 Add explicit “Lancer la mission” action and truthful queued/running/error states.
-- [ ] T014 Add real progress/event timeline, output, blockers, usage/cost and stop action.
-- [ ] T015 Add mission run history and reopenable results.
-- [ ] T016 Add responsive UI tests for creation, launch, polling, stop and failure states.
+- [ ] T012 Remplacer la page Missions par l'espace de conversation directe.
+- [ ] T013 Ajouter création, sélection fournisseur/modèle et composer.
+- [ ] T014 Afficher historique, réponses et états réels.
+- [ ] T015 Ajouter reprise/erreur sans double envoi et réouverture.
+- [ ] T016 Ajouter tests UI responsive et accessibilité.
 
-## Verification and release
-- [ ] T017 Run dashboard and backend CI, review diff and security boundaries.
-- [ ] T018 Verify mocked end-to-end flow in preview without real provider calls.
-- [ ] T019 Request explicit approval before production migration or feature-flag activation.
-- [ ] T020 After approval, verify provider connection and perform one explicitly authorized, bounded real mission; record actual result and usage.
+## Vérification et livraison
+- [ ] T017 Exécuter CI backend + dashboard et revue sécurité.
+- [ ] T018 Vérifier le flux complet avec fournisseur mocké, sans appel réel.
+- [ ] T019 Demander l'autorisation avant migration/déploiement/activation production.
+- [ ] T020 Demander l'autorisation avant le premier appel Anthropic/OpenAI facturable.
