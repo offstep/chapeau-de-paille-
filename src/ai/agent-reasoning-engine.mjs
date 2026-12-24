@@ -80,6 +80,7 @@ export async function runAgentReasoning({
   if (Buffer.byteLength(missionJson, "utf8") > 24 * 1024) throw fail("Contexte de mission trop volumineux.", 413);
 
   const startedAt = now();
+  if (signal?.aborted) return Object.freeze({ status: "stopped", reason: "stop_requested", metrics: Object.freeze({ steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 }) });
   const profile = await profileRepository.loadProfile(profileId);
   const history = [];
   const metrics = { steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
