@@ -67,7 +67,7 @@ function usageOf(response) {
  */
 export async function runAgentReasoning({
   profileId, agentId, missionId, missionContext, model, idempotencyKey, limits,
-  profileRepository, inferenceGateway, now = Date.now
+  profileRepository, inferenceGateway, now = Date.now, signal = null, onStep = async () => {}
 }) {
   validateLimits(limits);
   if (!profileRepository || typeof profileRepository.loadProfile !== "function") throw new TypeError("ECC profile repository is required.");
@@ -85,6 +85,7 @@ export async function runAgentReasoning({
   const metrics = { steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
 
   while (true) {
+    if (signal?.aborted) return Object.freeze({ status: "stopped", reason: "stop_requested", metrics: Object.freeze({ ...metrics }) });
     metrics.elapsedMs = Math.max(0, now() - startedAt);
     const before = evaluateExecutionLimits(metrics, limits);
     if (!before.allowed) return Object.freeze({ status: "limit_reached", reason: before.reason, metrics: Object.freeze({ ...metrics }) });
@@ -118,6 +119,7 @@ export async function runAgentReasoning({
 
     const response = await inferenceGateway.run({
       provider: "openai",
+      signal,
       agentId, missionId, model, input, maxOutputTokens,
       idempotencyKey: `${key}:step-${metrics.steps + 1}`,
       providerTimeoutMs: Math.min(120_000, remainingMs)
@@ -134,6 +136,15 @@ export async function runAgentReasoning({
       return Object.freeze({ status: "limit_reached", reason: withinLimits.reason, metrics: Object.freeze({ ...metrics }) });
     }
     const parsed = parseStructuredResponse(response.text);
+    await onStep(Object.freeze({
+      stepNo: metrics.steps,
+      stepType: parsed.type === "action_proposal" ? "action_proposal" : parsed.type === "final" ? "result" : "inference",
+      status: parsed.type === "action_proposal" ? "pending" : "completed",
+      outputSummary: parsed.type === "action_proposal" ? { tool: parsed.action.tool, reason: parsed.action.reason } : parsed.type === "final" ? { resultType: typeof parsed.result } : { type: "continue" },
+      usage: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costMicroUsd: usage.costMicroUsd },
+      providerRequestId: response.id ?? null
+    }));
+    if (signal?.aborted) return Object.freeze({ status: "stopped", reason: "stop_requested", metrics: Object.freeze({ ...metrics }) });
     if (parsed.type === "final") {
       return Object.freeze({ status: "completed", result: parsed.result, metrics: Object.freeze({ ...metrics }) });
     }
