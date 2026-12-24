@@ -849,7 +849,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             [conversation.connection_id]
           );
           const connection = connectionRows[0];
-          if (!connection || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
+          if (!connection || connection.provider_id !== conversation.provider_id || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
             throw Object.assign(new Error("La connexion fournisseur n'est plus vérifiée. Retournez dans Intégrations et relancez le test."), { statusCode: 409 });
           }
           const adapter = getIntegrationAdapter(connection.provider_id);
