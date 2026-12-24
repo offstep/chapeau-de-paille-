@@ -28,7 +28,7 @@ function requestHash(value) {
 function redactValue(value, depth = 0) {
   if (depth > 8) return "[TRUNCATED]";
   if (typeof value === "string") return value
-    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
     .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,})\b/g, "[REDACTED]")
     .slice(0, 8_000);
   if (Array.isArray(value)) return value.slice(0, 100).map(item => redactValue(item, depth + 1));
