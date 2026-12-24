@@ -42,3 +42,14 @@
 
 ## Completion notes
 Production-hardening, durable per-agent idempotency, and President-only crash recovery are implemented on the PR branch. Migration 010 was applied and schema-verified on isolated Neon child branch `ai-idempotency-concurrency-validation`; the reservation foreign key is RESTRICT and the recovery queue has a partial index on `(status, updated_at, id)`. Competing PostgreSQL sessions verified one winner for duplicate `(agent,key)` claims, a waiting contender succeeding after the first claimant transaction rolled back, and two SKIP LOCKED recovery workers claiming distinct stale rows. Synthetic rows were removed after verification. The recovery API suite passed **84/84 tests** with syntax checks and dashboard build on commit `402aec4`; a subsequent migration-index-only commit is undergoing final CI. Production migration, provider credentials, pricing activation, live provider calls and deployment remain unperformed.
+
+
+## Phase 7 — Spec Kit convergence with current main (PR #9)
+- [ ] T027 Rebase/merge the current mainline changes into this feature without removing Command Center, orchestration, integration-runtime, or signup fixes.
+- [ ] T028 Reconcile the shared HTTP server and auth implementation; preserve Neon Auth role resolution while adding service-credential auth and OpenAI inference.
+- [ ] T029 Resolve migration namespace collisions: main already owns migrations 006–011; renumber this feature's four migrations after 011, update references, and validate dependency order against the current schema.
+- [ ] T030 Merge CI requirements so backend tests, dashboard build, syntax checks, and database-backed tests remain covered on PR branches.
+- [ ] T031 Merge city dashboard changes without regressing the current mainline finance, auth, diagnostics, and dashboard behavior.
+- [ ] T032 Reconcile package scripts and all test suites; run the complete test suite and dashboard build on the reconciled commit.
+- [ ] T033 Run Spec Kit analyze and converge against the current mainline plus feature artifacts; record remaining operational work without marking production setup complete.
+- [ ] T034 Keep production secret/pricing configuration, live provider smoke test, production migrations, deployment, and PR merge blocked pending explicit President approval.
