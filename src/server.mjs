@@ -960,7 +960,28 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           const secret = decryptSecret(connection, env);
           const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId: connection.provider_id } });
           if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
-          const title = message.replace(/\\s+/g," ").slice(0,100);
+          // Validate budget and model pricing before creating any persistent conversation.
+          const directBudget = getDirectAiBudgetConfig(env);
+          estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 1024, pricing: directBudget.pricing });
+          const existingRequest = await sql.unsafe(
+            "SELECT u.id,u.content,u.status,u.conversation_id,c.connection_id,c.provider_id,c.model,a.id AS assistant_id,a.content AS assistant_content,u.usage,u.actual_cost_micro_usd FROM direct_ai_messages u JOIN direct_ai_conversations c ON c.id=u.conversation_id LEFT JOIN direct_ai_messages a ON a.reply_to_message_id=u.id WHERE u.actor_id=$1 AND u.idempotency_key=$2 AND u.role='user' LIMIT 1",
+            [actor.actorId,idempotencyKey]
+          );
+          if (existingRequest[0]) {
+            const prior = existingRequest[0];
+            if (prior.content !== message || prior.connection_id !== connectionId || prior.model !== model) {
+              throw Object.assign(new Error("Cette clé d'idempotence est déjà liée à une autre requête."), { statusCode: 409 });
+            }
+            if (!prior.assistant_id) throw Object.assign(new Error("Cette requête est déjà en cours ou a échoué. Réessayez avec une nouvelle clé d'idempotence."), { statusCode: 409 });
+            const priorConversation = await sql.unsafe("SELECT id,title,provider_id,model,created_at,updated_at FROM direct_ai_conversations WHERE id=$1", [prior.conversation_id]);
+            return sendJson(response, 200, {
+              conversation: priorConversation[0], duplicate: true,
+              userMessage: { id: prior.id, role: "user", content: prior.content },
+              assistantMessage: { id: prior.assistant_id, role: "assistant", content: prior.assistant_content },
+              usage: prior.usage, costMicroUsd: prior.actual_cost_micro_usd
+            });
+          }
+          const title = message.replace(/\s+/g," ").slice(0,100);
           const created = await sql.unsafe(
             "INSERT INTO direct_ai_conversations(actor_id,connection_id,provider_id,model,title) VALUES($1,$2,$3,$4,$5) RETURNING id,title,provider_id,model,created_at,updated_at",
             [actor.actorId,connectionId,connection.provider_id,model,title]
