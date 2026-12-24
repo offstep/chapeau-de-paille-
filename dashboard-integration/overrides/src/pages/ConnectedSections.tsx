@@ -62,7 +62,6 @@ function ConnectedList({ title, lead, load }: SectionProps) {
 
 const loadOrganisation = () => api.organisation.roles();
 const loadAgents = () => api.agents.list();
-const loadMissions = () => api.missions.list();
 const loadSkills = () => api.skills.list();
 const loadEvents = () => api.events.list();
 const loadCompanies = () => api.companies.list();
