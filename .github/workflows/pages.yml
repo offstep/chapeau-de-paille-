@@ -1,10 +1,21 @@
-name: Deploy city frontend to GitHub Pages
+name: Deploy city and command-center frontends to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main, feat/command-center-ui-integration, feat/dashboard-backend-speckit]
+    paths:
+      - "city-3d/**"
+      - "dashboard-integration/**"
+      - "chapeau-command-center.zip"
+      - "deploy-dashboard.sh"
+      - ".github/workflows/pages.yml"
   push:
     branches: [main]
     paths:
       - "city-3d/**"
+      - "dashboard-integration/**"
+      - "chapeau-command-center.zip"
+      - "deploy-dashboard.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -20,28 +31,70 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: city-3d
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Node
+      - name: Setup Node for city frontend
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install dependencies
+      - name: Install city dependencies
+        working-directory: city-3d
         run: npm install
-      - name: Build static frontend
+      - name: Run city diagnostic tests
+        working-directory: city-3d
+        run: npm test
+      - name: Check city diagnostic module syntax
+        working-directory: city-3d
+        run: npm run check
+      - name: Build city frontend
+        working-directory: city-3d
         run: npm run build
+      - name: Verify city homepage
+        working-directory: city-3d
+        run: |
+          test -s dist/index.html
+          grep -F '<title>Chapeau de paille — Cité centrale</title>' dist/index.html
+
+      - name: Setup Node for dashboard
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build command-center dashboard
+        env:
+          CDP_API_URL: https://chapeau-de-paille.vercel.app
+          CDP_NEON_AUTH_URL: https://ep-lucky-cloud-bjhk6ir0.neonauth.c-3.eu-west-2.aws.neon.tech/chapeau_de_paille/auth
+        run: |
+          bash deploy-dashboard.sh
+          test -s dashboard-public/index.html
+          test -s dashboard-public/app.js
+          if grep -R -n -E 'DATABASE_URL|NEON_AUTH_JWKS_URL|AUTH_TOKENS_JSON|NEON_AUTH_BASE_URL' dashboard-public; then
+            echo "Server-only environment key found in dashboard assets"
+            exit 1
+          fi
+          mkdir -p city-3d/dist/dashboard
+          cp -a dashboard-public/. city-3d/dist/dashboard/
+          rm -f city-3d/dist/dashboard/vercel.json
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from "node:fs/promises";
+          const path = "city-3d/dist/dashboard/index.html";
+          let html = await readFile(path, "utf8");
+          if (!/<head(?:\\s[^>]*)?>/i.test(html)) throw new Error("Dashboard index.html has no head element");
+          html = html.replace(/<head([^>]*)>/i, '<head$1><base href="/chapeau-de-paille-/dashboard/">');
+          await writeFile(path, html);
+          NODE
+          touch city-3d/dist/.nojekyll
+          test -s city-3d/dist/dashboard/index.html
+          test -s city-3d/dist/dashboard/app.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
+      - name: Upload combined Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: city-3d/dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -51,3 +104,24 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Verify city homepage
+        env:
+          PAGES_URL: https://offstep.github.io/chapeau-de-paille-/
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 10 --retry-all-errors --retry-delay 6 "$PAGES_URL" -o /tmp/city.html
+          grep -F '<title>Chapeau de paille — Cité centrale</title>' /tmp/city.html
+      - name: Verify dashboard homepage
+        env:
+          DASHBOARD_URL: https://offstep.github.io/chapeau-de-paille-/dashboard/
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 10 --retry-all-errors --retry-delay 6 "$DASHBOARD_URL" -o /tmp/dashboard.html
+          grep -F '<base href="/chapeau-de-paille-/dashboard/">' /tmp/dashboard.html
+          echo "GitHub Pages serves the dashboard at /dashboard/ without replacing the city homepage."
