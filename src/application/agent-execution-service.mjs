@@ -179,8 +179,10 @@ export function createAgentExecutionService({
   async function stop({ executionId, actor }) {
     requirePresident(actor);
     const execution = await repository.requestStop(executionId);
-    controllers.get(executionId)?.abort();
-    return execution;
+    const active = ["queued","running","awaiting_approval"].includes(execution.status);
+    const stopRequested = active && Boolean(execution.stop_requested_at);
+    if (stopRequested) controllers.get(executionId)?.abort();
+    return Object.freeze({ execution, stopRequested });
   }
 
   return Object.freeze({ start, status, stop });
