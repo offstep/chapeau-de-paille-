@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ACTION, authorize } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 import { routeApprovedMission } from "./orchestration-service.mjs";
-import { isKnownAgentProfile } from "../domain/agent-registry.mjs";
+import { isKnownAgentProfile, listAgentProfiles } from "../domain/agent-registry.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = {
@@ -30,10 +30,14 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 async function bodyFor(readBody) { return await readBody(); }
 
 export async function handleCommandCenterRequest({ method, pathname, actor, readBody }) {
-  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/route$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
+  const handled = pathname === "/api/agent-profiles" || pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/route$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
   if (!handled) return null;
   if (method === "GET") { const readAccess = authorize({ role: actor.role, action: ACTION.VIEW_REPORTS }); if (!readAccess.allowed) fail(readAccess.reason, 403); }
   const sql = getDatabase();
+  if (method === "GET" && pathname === "/api/agent-profiles") {
+    const profiles = listAgentProfiles();
+    return { status: 200, payload: { schemaVersion: "1.0.0", count: profiles.length, profiles } };
+  }
   if (method === "GET" && pathname === "/api/command-center/overview") {
     const [agents, missions, projects, poles, events] = await Promise.all([
       sql.unsafe("SELECT a.id,a.name,a.status,a.role,a.profile_id,a.unit_id,a.project_id,a.updated_at,work.title AS current_mission_title,work.status AS current_mission_status,work.progress AS current_mission_progress FROM agents a LEFT JOIN LATERAL (SELECT m.title,m.status,m.progress FROM mission_agents ma JOIN missions m ON m.id=ma.mission_id WHERE ma.agent_id=a.id AND m.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN ma.assignment_role='lead' THEN 0 ELSE 1 END,m.updated_at DESC LIMIT 1) work ON true ORDER BY a.updated_at DESC LIMIT 100"),
@@ -167,14 +171,15 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if(method==="PUT"&&agentMatch){
     permission(actor); const b=await bodyFor(readBody); const name=clean(b.name,2,120,"Nom d'agent invalide."); const role=clean(b.role,2,120,"Rôle d'agent invalide.");
     if(!statuses.agent.includes(b.status)) fail("Statut d'agent invalide.");
-    const profileId=b.profile_id==null||b.profile_id===""?null:clean(b.profile_id,2,120,"Identifiant de profil invalide.");
-    if(profileId&&!isKnownAgentProfile(profileId)) fail("Profil spécialiste inconnu dans le registre canonique.");
-    if(b.status==="active"&&!profileId) fail("Un agent actif doit être lié à un profil spécialiste du registre.");
+    const profileProvided=Object.prototype.hasOwnProperty.call(b,"profile_id");
+    const profileId=profileProvided?(b.profile_id==null||b.profile_id===""?null:clean(b.profile_id,2,120,"Identifiant de profil invalide.")):null;
+    if(profileProvided&&profileId&&!isKnownAgentProfile(profileId)) fail("Profil spécialiste inconnu dans le registre canonique.");
+    if(profileProvided&&b.status==="active"&&!profileId) fail("Un agent actif doit être lié à un profil spécialiste du registre.");
     const agent=await sql.begin(async tx=>{
-      const rows=await tx.unsafe("UPDATE agents SET name=$2,role=$3,unit_id=$4,project_id=$5,status=$6,capabilities=$7::jsonb,permissions=$8::jsonb,profile_id=$9,updated_at=now() WHERE id=$1 RETURNING *",
-        [agentMatch[1],name,role,b.unit_id||null,b.project_id||null,b.status,json(b.capabilities),json(b.permissions),profileId]);
+      const rows=await tx.unsafe("UPDATE agents SET name=$2,role=$3,unit_id=$4,project_id=$5,status=$6,capabilities=$7::jsonb,permissions=$8::jsonb,profile_id=CASE WHEN $9::boolean THEN $10::text ELSE profile_id END,updated_at=now() WHERE id=$1 RETURNING *",
+        [agentMatch[1],name,role,b.unit_id||null,b.project_id||null,b.status,json(b.capabilities),json(b.permissions),profileProvided,profileId]);
       if(!rows[0]) fail("Agent introuvable.",404);
-      await audit(tx,actor,"agent.profile_updated","agent",agentMatch[1],{name,role,status:b.status,profile_id:profileId}); return rows[0];
+      await audit(tx,actor,"agent.profile_updated","agent",agentMatch[1],{name,role,status:b.status,profile_id:rows[0].profile_id}); return rows[0];
     });
     return {status:200,payload:{agent,launched:false}};
   }
