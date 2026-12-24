@@ -180,3 +180,20 @@ test("President credential revocation validates credential ID before database ac
     assert.match((await response.json()).error, /Identifiant de credential invalide/);
   });
 });
+
+
+test("agents and technical admins cannot access direct President-to-model conversations", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" },
+    { token: adminToken, role: ROLE.ADMIN, actorId: "admin-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    for (const token of [agentToken, adminToken]) {
+      const response = await fetch(`${baseUrl}/api/direct-ai/catalog`, {
+        headers: { authorization: `Bearer ${token}` }
+      });
+      assert.equal(response.status, 403);
+      assert.match((await response.json()).error, /Président actif/);
+    }
+  });
+});
