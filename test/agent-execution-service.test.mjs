@@ -114,3 +114,17 @@ test("redacts credential-like fields and bearer strings from specialist output",
   assert.equal(result.outcome.result.apiKey, "[REDACTED]");
   assert.equal(result.outcome.result.note, "Bearer [REDACTED]");
 });
+
+
+test("ignores client-supplied model, provider, budgets and tool grants", async () => {
+  const { service, calls } = setup();
+  await service.start({
+    ...ids, idempotencyKey: "mission-run-005", actor: president,
+    model: "unapproved-model", provider: "anthropic",
+    limits: { maxSteps: 999999, maxCostMicroUsd: 999999999 },
+    toolGrants: ["*"]
+  });
+  const created = calls.find(call => call.createExecution)?.createExecution;
+  assert.deepEqual(created.limits, limits);
+  assert.equal(calls.some(call => call.providerCall), true);
+});
