@@ -36,5 +36,5 @@ test("allows only OpenAI and server-allowlisted models", async () => {
 
 test("requires a configured model allowlist and inference implementation", () => {
   assert.throws(() => createInferenceGateway({ enabled: true, allowedModels: [] }), /allowlist/i);
-  assert.throws(() => createInferenceGateway({ enabled: true, allowedModels: ["gpt-test"] }), /implementation/i);
+  assert.throws(() => createInferenceGateway({ enabled: true, allowedModels: ["gpt-test"], runOpenAi: null }), /implementation/i);
 });
