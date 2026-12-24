@@ -3,7 +3,7 @@
 **Branch**: `spec/009-ecc-reasoning-engine`  
 **Spec**: [spec.md](./spec.md)  
 **Plan**: [plan.md](./plan.md)  
-**Status**: Reviewed task breakdown — awaiting formal spec/plan approval; implementation not authorized
+**Status**: Implementation in progress — spec and plan approved; production activation not authorized
 
 ## Decisions confirmed for this task breakdown
 
@@ -178,6 +178,10 @@
 
 - Baseline `main` commit `b894de9c43924fdd31c31ffb73b3e87093d4e5b7`: GitHub Actions CI completed successfully.
 - Initial engine implementation commit `7acc16cb71fe0836bec67c6afac098ffc8404d55`: syntax check and test step completed successfully in GitHub Actions run [51605543734](https://github.com/offstep/chapeau-de-paille-/actions/runs/51605543734).
+- Persistence repository and governed service tests passed in GitHub Actions run [51606728040](https://github.com/offstep/chapeau-de-paille-/actions/runs/51606728040); tasks T015, T017, T018 and T019 are complete.
+- Migration 016 applied successfully and its tables/append-only trigger were verified in isolated test DB by [run 51607415818](https://github.com/offstep/chapeau-de-paille-/actions/runs/51607415818); T016 is complete.
+- API routes, hostile-profile/attachment tests, server-side provider/budget enforcement, and credential redaction passed in [run 51608502932](https://github.com/offstep/chapeau-de-paille-/actions/runs/51608502932) and [run 51608509951](https://github.com/offstep/chapeau-de-paille-/actions/runs/51608509951).
+- T020–T022, T027, T030 and T031 are complete. Tool execution/approval integration and full operational runbooks remain open.
 - T005–T014 are marked complete based on source inspection, code committed to the implementation branch, and CI evidence above. No live provider call or database migration has been performed.
 
 ## Review result and completion definition
