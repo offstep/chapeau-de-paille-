@@ -4,7 +4,7 @@ import { Card, Empty, PageHeader } from "../components/ui";
 
 type ProviderConnection = {
   connectionId: string; providerId: string; providerName: string; displayName: string;
-  models: Array<{ id: string; name: string }>; modelError?: string;
+  models: Array<{ id: string; name: string; pricingConfigured?: boolean }>; modelError?: string;
 };
 type Conversation = { id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string };
 type ChatMessage = { id: string; role: "user" | "assistant"; content: string; status?: string; error_message?: string; created_at?: string };
@@ -33,6 +33,10 @@ export function DirectMissionsPage() {
 
   const selectedProvider = providers.find(provider => provider.connectionId === selectedConnection) ?? null;
   const availableModels = selectedProvider?.models ?? [];
+  const selectedModelInfo = availableModels.find(model => model.id === selectedModel);
+  const activeModelReady = activeConversation
+    ? providers.some(provider => provider.providerId === activeConversation.provider_id && provider.models.some(model => model.id === activeConversation.model && model.pricingConfigured))
+    : selectedModelInfo?.pricingConfigured === true;
 
   async function refresh() {
     setLoading(true);
@@ -42,10 +46,10 @@ export function DirectMissionsPage() {
       setProviders(catalog.providers);
       setConversations(history);
       setBudgetConfigured(catalog.budgetConfigured);
-      const eligible = catalog.providers.find(provider => provider.models.length > 0);
+      const eligible = catalog.providers.find(provider => provider.models.some(model => model.pricingConfigured));
       if (eligible) {
         setSelectedConnection(current => current || eligible.connectionId);
-        setSelectedModel(current => current || eligible.models[0].id);
+        setSelectedModel(current => current || eligible.models.find(model => model.pricingConfigured)!.id);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Impossible de charger les conversations.");
@@ -137,7 +141,7 @@ export function DirectMissionsPage() {
               setSelectedConnection(connectionId);
               setPendingRequest(null);
               const next = providers.find(provider => provider.connectionId === connectionId);
-              setSelectedModel(next?.models[0]?.id ?? "");
+              setSelectedModel(next?.models.find(model => model.pricingConfigured)?.id ?? "");
             }} className="h-11 rounded-xl border border-line bg-transparent px-3 text-sm">
               <option value="">Sélectionner une connexion</option>
               {providers.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName} — {provider.providerName}</option>)}
@@ -146,11 +150,12 @@ export function DirectMissionsPage() {
           <label className="grid gap-1.5 text-sm font-medium">Modèle
             <select value={selectedModel} onChange={event => { setSelectedModel(event.target.value); setPendingRequest(null); }} disabled={!availableModels.length}
               className="h-11 rounded-xl border border-line bg-transparent px-3 text-sm disabled:opacity-50">
-              {availableModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.id}</option>)}
+              {availableModels.map(model => <option key={model.id} value={model.id} disabled={!model.pricingConfigured}>{model.name} · {model.id}{model.pricingConfigured ? "" : " — tarif non configuré"}</option>)}
             </select>
           </label>
           {providers.length === 0 && <p className="text-xs text-muted sm:col-span-2">Aucune connexion fournisseur vérifiée. Connecte puis teste Anthropic dans Intégrations.</p>}
           {selectedProvider?.modelError && <p role="alert" className="text-xs text-bad sm:col-span-2">{selectedProvider.modelError}</p>}
+          {selectedProvider && availableModels.length > 0 && !availableModels.some(model => model.pricingConfigured) && <p className="text-xs text-muted sm:col-span-2">Aucun tarif serveur vérifié n'est configuré pour les modèles de cette connexion. Aucun envoi ne sera autorisé.</p>}
         </div>}
 
         {!budgetConfigured && <div role="alert" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
@@ -181,7 +186,7 @@ export function DirectMissionsPage() {
             className="w-full resize-y rounded-2xl border border-line bg-transparent p-4 text-sm outline-none focus:border-accent" />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-muted">{draft.length.toLocaleString()} / 16 000 caractères · Sortie plafonnée à 2 048 tokens</span>
-            <button type="submit" disabled={busy || !budgetConfigured || !draft.trim() || (!activeConversation && (!selectedConnection || !selectedModel))}
+            <button type="submit" disabled={busy || !budgetConfigured || !activeModelReady || !draft.trim() || (!activeConversation && (!selectedConnection || !selectedModel))}
               className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
               {busy ? "Envoi…" : "Envoyer au modèle"}
             </button>
