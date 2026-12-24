@@ -217,3 +217,40 @@ test("ECC execution limits require explicit positive server configuration", () =
     maxOutputTokens: 2_000, maxCostMicroUsd: 500_000, maxOutputTokensPerStep: 500
   });
 });
+
+
+test("ECC execution status and stop routes enforce President access and accurate stop state", async () => {
+  const executionId = "33333333-3333-4333-8333-333333333333";
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" },
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" }
+  ]) };
+  const database = {
+    unsafe: async query => {
+      if (query.includes("UPDATE agent_executions")) return [{ id: executionId, status: "running", stop_requested_at: "2026-12-24T10:00:00Z" }];
+      if (query.includes("SELECT e.*, i.profile_id")) return [{ id: executionId, status: "completed" }];
+      if (query.includes("SELECT * FROM agent_executions")) return [{ id: executionId, status: "completed" }];
+      return [];
+    },
+    begin: async callback => callback({ unsafe: async () => [] })
+  };
+  await withServer(env, async baseUrl => {
+    const denied = await fetch(`${baseUrl}/api/agent-executions/${executionId}`, {
+      headers: { authorization: `Bearer ${agentToken}` }
+    });
+    assert.equal(denied.status, 403);
+
+    const status = await fetch(`${baseUrl}/api/agent-executions/${executionId}`, {
+      headers: { authorization: `Bearer ${presidentToken}` }
+    });
+    assert.equal(status.status, 200);
+    assert.equal((await status.json()).execution.id, executionId);
+
+    const stop = await fetch(`${baseUrl}/api/agent-executions/${executionId}/stop`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${presidentToken}` }
+    });
+    assert.equal(stop.status, 202);
+    assert.equal((await stop.json()).stopRequested, true);
+  }, () => database);
+});
