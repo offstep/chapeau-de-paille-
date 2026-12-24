@@ -902,7 +902,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               [reservation.existing.id]
             );
             if (prior[0]?.assistant_message_id) return { duplicate: true, conversationId: conversation.id, userMessage: { id: prior[0].user_message_id, role: "user", content: prior[0].user_content }, assistantMessage: { id: prior[0].assistant_message_id, role: "assistant", content: prior[0].assistant_content }, usage: prior[0].usage, costMicroUsd: prior[0].actual_cost_micro_usd };
-            throw Object.assign(new Error("Cette requête est déjà en cours ou a échoué. Réessayez avec une nouvelle clé d'idempotence."), { statusCode: 409 });
+            if (reservation.existing?.status === "uncertain") {
+              throw Object.assign(new Error("Le résultat de cette demande est incertain : le fournisseur a peut-être terminé le traitement. Elle n'a pas été relancée pour éviter une double facturation. Vérifiez l'historique avant toute nouvelle tentative."), { statusCode: 409 });
+            }
+            throw Object.assign(new Error("Cette requête est déjà en cours ou a échoué. Consultez son état avant de créer une nouvelle tentative."), { statusCode: 409 });
           }
 
           let outcome;
