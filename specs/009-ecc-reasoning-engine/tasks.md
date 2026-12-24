@@ -174,6 +174,12 @@
   - Depends on: test-database migration rehearsal, rollback/disable runbook, security review and pilot evidence.
   - Evidence: recorded production change approval.
 
+## Verification evidence recorded
+
+- Baseline `main` commit `b894de9c43924fdd31c31ffb73b3e87093d4e5b7`: GitHub Actions CI completed successfully.
+- Initial engine implementation commit `7acc16cb71fe0836bec67c6afac098ffc8404d55`: syntax check and test step completed successfully in GitHub Actions run [51605543734](https://github.com/offstep/chapeau-de-paille-/actions/runs/51605543734).
+- T005–T014 are marked complete based on source inspection, code committed to the implementation branch, and CI evidence above. No live provider call or database migration has been performed.
+
 ## Review result and completion definition
 
 The task breakdown is internally reviewed against the current spec, plan and constitution. T001–T004 are complete as documentation reconciliation. The remaining tasks are a proposed implementation sequence, not evidence of implementation or test completion.
