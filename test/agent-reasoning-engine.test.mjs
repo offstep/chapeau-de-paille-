@@ -97,3 +97,30 @@ test("rejects oversized mission context before loading a profile or calling a pr
   }), error => error.statusCode === 413);
   assert.equal(loaded, false);
 });
+
+
+test("requires a successful audit callback before each provider dispatch", async () => {
+  let calls = 0;
+  await assert.rejects(runAgentReasoning({
+    ...base,
+    beforeStep: async () => { throw new Error("audit unavailable"); },
+    inferenceGateway: { estimateCost: () => 1, run: async () => { calls++; } }
+  }), /audit unavailable/);
+  assert.equal(calls, 0);
+});
+
+test("honors a stop signal before loading or calling the provider", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let loaded = false;
+  let calls = 0;
+  const result = await runAgentReasoning({
+    ...base,
+    signal: controller.signal,
+    profileRepository: { loadProfile: async () => { loaded = true; return profile; } },
+    inferenceGateway: { estimateCost: () => 1, run: async () => { calls++; } }
+  });
+  assert.equal(result.status, "stopped");
+  assert.equal(loaded, true);
+  assert.equal(calls, 0);
+});
