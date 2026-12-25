@@ -36,10 +36,12 @@ function configFor(provider, env) {
 function sendJson(res,status,payload) {
   res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
   res.end(JSON.stringify(payload));
+  return true;
 }
 function redirect(res,target) {
   res.writeHead(302,{location:target,"cache-control":"no-store","referrer-policy":"no-referrer"});
   res.end();
+  return true;
 }
 function successUrl(env,provider,outcome,reason) {
   const raw=String(env.SOCIAL_OAUTH_SUCCESS_URL || "");
