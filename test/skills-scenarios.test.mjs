@@ -2,16 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { runScenarioSuite, scenariosDocument } from "../src/skills/scenario-runner.mjs";
 
-test("les 20 scénarios déclarés sont exécutables et passent leurs contrôles", () => {
+test("les 20 scénarios runtime passent et les 24 nouveaux restent en attente d'adaptateur", () => {
   const report = runScenarioSuite();
-  assert.equal(scenariosDocument.scenarios.length, 20);
-  assert.equal(report.total, 20);
+  assert.equal(scenariosDocument.scenarios.length, 44);
+  assert.equal(report.total, 44);
   assert.equal(report.passed, 20);
   assert.equal(report.failed, 0);
-  assert.equal(report.pending, 0);
+  assert.equal(report.pending, 24);
   assert.deepEqual(
-    report.results.filter((item) => item.status !== "passed").map((item) => item.id),
+    report.results.filter((item) => item.status === "failed").map((item) => item.id),
     []
+  );
+  assert.equal(
+    report.results.filter((item) => item.status === "pending").length,
+    24
   );
 });
 
