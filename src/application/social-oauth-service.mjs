@@ -144,7 +144,8 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
       const tokenData=await exchange(provider,cfg,code,verifier);
       const token=tokenData.access_token || tokenData.data?.access_token;
       if(!token) throw fail("Jeton d'accès absent dans la réponse OAuth.",502);
-      if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);\n      const found=await discover(provider,token,env);
+      if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);
+      const found=await discover(provider,token,env);
       if(!found.length) throw fail("Aucun compte autorisé retourné par le fournisseur.",409);
       const scopes=String(tokenData.scope || tokenData.scopes || "").split(/[ ,]+/).filter(Boolean);
       await persistAccounts(sql,row.actor_id,provider,found,tokenData,scopes,env);
