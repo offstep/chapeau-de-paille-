@@ -13,6 +13,7 @@ test("la factory compose le catalogue, le store PostgreSQL et l'executor injectÃ
   const sql = async (strings) => {
     if (strings.join("?").includes("SELECT * FROM skill_runs")) return [];
     if (strings.join("?").includes("SELECT event_type")) return [];
+    if (strings.join("?").includes("UPDATE skill_runs")) return [{ id: "run-id" }];
     return [];
   };
   sql.begin = async (callback) => callback(sql);
