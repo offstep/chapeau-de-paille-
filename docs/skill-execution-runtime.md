@@ -51,8 +51,8 @@ Il doit retourner une valeur sérialisable en JSON. Le runtime ne suppose pas qu
 
 ## Étapes avant production
 
-1. Câbler le store PostgreSQL au runtime applicatif, appliquer la migration et tester sur une base de préproduction.
-2. Définir un adaptateur LLM explicite (provider, modèle, budget, timeout, retries).
+1. Appliquer la migration et tester la persistance/idempotence sur une base de préproduction.
+2. Configurer un fournisseur LLM et vérifier les limites de coût, modèle, timeout et traitement des données avant tout appel réel.
 3. Construire un broker d'outils à permissions minimales, avec validation de schémas, consentement et journal d'audit.
 4. Ajouter workers durables, lease/heartbeat, reprise et dead-letter queue.
 5. Évaluer les skills avec jeux de tests comportementaux et validation humaine pour les risques élevés/critique.
