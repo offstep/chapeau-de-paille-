@@ -4,10 +4,10 @@ import { loadSkillCatalog, listSkills, prepareSkillActivation } from "../src/ski
 
 const rootDir = process.cwd();
 
-test("charge les 10 skills du registre et expose uniquement leurs métadonnées dans la liste", async () => {
+test("charge les 16 skills du registre et expose uniquement leurs métadonnées dans la liste", async () => {
   const catalog = await loadSkillCatalog({ rootDir });
-  assert.equal(catalog.skills.length, 10);
-  assert.equal(listSkills(catalog).length, 10);
+  assert.equal(catalog.skills.length, 16);
+  assert.equal(listSkills(catalog).length, 16);
   assert.equal(catalog.get("risk-assessment").metadata.name, "risk-assessment");
   assert.equal(Object.hasOwn(listSkills(catalog)[0], "markdown"), false);
 });

@@ -19,7 +19,8 @@ function parseFrontmatter(markdown) {
   if (!match) throw new Error("Frontmatter YAML absent ou invalide.");
   const fields = {};
   for (const line of match[1].split(/\r?\n/)) {
-    const entry = line.match(/^([a-zA-Z][\w-]*):\s*(.*?)\s*$/);
+    // Les fichiers SKILL.md stockent version sous metadata: ; accepter l'indentation.
+    const entry = line.match(/^\s*([a-zA-Z][\w-]*):\s*(.*?)\s*$/);
     if (entry) fields[entry[1]] = entry[2].replace(/^["']|["']$/g, "");
   }
   return fields;

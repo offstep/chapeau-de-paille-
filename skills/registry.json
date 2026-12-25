@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "project": "chapeau-de-paille",
-  "updated_at": "2026-12-19",
+  "updated_at": "2026-12-25",
   "status_legend": {
     "documented": "Procedure written; not yet structurally or behaviorally validated.",
     "structurally_valid": "Required metadata and sections pass automated checks.",
@@ -106,6 +106,60 @@
       "status": "structurally_valid",
       "risk": "medium",
       "automation": "read_only"
+    },
+    {
+      "id": "orchestration-governance",
+      "path": "skills/orchestration-governance/SKILL.md",
+      "version": "1.0.0",
+      "owner": "CEO / Operations / General Staff",
+      "status": "documented",
+      "risk": "critical",
+      "automation": "plan_only"
+    },
+    {
+      "id": "customer-acquisition",
+      "path": "skills/customer-acquisition/SKILL.md",
+      "version": "1.0.0",
+      "owner": "Growth & Commerce",
+      "status": "documented",
+      "risk": "high",
+      "automation": "recommendation_only"
+    },
+    {
+      "id": "revenue-engineering",
+      "path": "skills/revenue-engineering/SKILL.md",
+      "version": "1.0.0",
+      "owner": "Finance / Economy & Commerce",
+      "status": "documented",
+      "risk": "high",
+      "automation": "assessment_only"
+    },
+    {
+      "id": "content-production",
+      "path": "skills/content-production/SKILL.md",
+      "version": "1.0.0",
+      "owner": "Marketing & Communications",
+      "status": "documented",
+      "risk": "high",
+      "automation": "draft_only"
+    },
+    {
+      "id": "security-engineering",
+      "path": "skills/security-engineering/SKILL.md",
+      "version": "1.0.0",
+      "owner": "Technology / Security",
+      "status": "documented",
+      "risk": "critical",
+      "automation": "assessment_only"
+    },
+    {
+      "id": "agent-evaluation",
+      "path": "skills/agent-evaluation/SKILL.md",
+      "version": "1.0.0",
+      "owner": "Technology / Quality",
+      "status": "documented",
+      "risk": "high",
+      "automation": "test_only"
     }
   ]
 }
