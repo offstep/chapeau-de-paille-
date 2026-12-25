@@ -1,0 +1,195 @@
+import { createHash, randomBytes } from "node:crypto";
+import { encryptSecret, decryptSecret } from "../integrations/secret-vault.mjs";
+
+const PLATFORMS = ["instagram", "facebook", "tiktok", "youtube", "linkedin"];
+const SCOPES = {
+  instagram: ["pages_show_list","pages_read_engagement","instagram_basic","instagram_manage_insights","instagram_content_publish"],
+  facebook: ["pages_show_list","pages_read_engagement","pages_manage_posts","read_insights"],
+  tiktok: ["user.info.basic","video.list","video.publish"],
+  youtube: ["openid","profile","email","https://www.googleapis.com/auth/youtube.readonly","https://www.googleapis.com/auth/yt-analytics.readonly","https://www.googleapis.com/auth/youtube.upload"],
+  linkedin: ["openid","profile","w_member_social","r_organization_social","w_organization_social"]
+};
+const DEFINITIONS = {
+  instagram: { auth:"https://www.facebook.com/v23.0/dialog/oauth", token:"https://graph.facebook.com/v23.0/oauth/access_token", id:"SOCIAL_META_CLIENT_ID", secret:"SOCIAL_META_CLIENT_SECRET", kind:"meta" },
+  facebook: { auth:"https://www.facebook.com/v23.0/dialog/oauth", token:"https://graph.facebook.com/v23.0/oauth/access_token", id:"SOCIAL_META_CLIENT_ID", secret:"SOCIAL_META_CLIENT_SECRET", kind:"meta" },
+  tiktok: { auth:"https://www.tiktok.com/v2/auth/authorize/", token:"https://open.tiktokapis.com/v2/oauth/token/", id:"SOCIAL_TIKTOK_CLIENT_KEY", secret:"SOCIAL_TIKTOK_CLIENT_SECRET", kind:"tiktok" },
+  youtube: { auth:"https://accounts.google.com/o/oauth2/v2/auth", token:"https://oauth2.googleapis.com/token", id:"SOCIAL_GOOGLE_CLIENT_ID", secret:"SOCIAL_GOOGLE_CLIENT_SECRET", kind:"google" },
+  linkedin: { auth:"https://www.linkedin.com/oauth/v2/authorization", token:"https://www.linkedin.com/oauth/v2/accessToken", id:"SOCIAL_LINKEDIN_CLIENT_ID", secret:"SOCIAL_LINKEDIN_CLIENT_SECRET", kind:"linkedin" }
+};
+const fail = (message, statusCode=400) => Object.assign(new Error(message), { statusCode });
+const isPkce = p => ["tiktok","youtube","linkedin"].includes(p);
+
+function requirePresident(actor) {
+  if (!actor || actor.role !== "president" || actor.status !== "active" || !actor.actorId) throw fail("Un compte Président actif est requis pour gérer les réseaux sociaux.",403);
+}
+function configFor(provider, env) {
+  if (!PLATFORMS.includes(provider)) throw fail("Réseau social non pris en charge.",404);
+  const d = DEFINITIONS[provider], clientId = String(env[d.id] || "").trim(), clientSecret = String(env[d.secret] || "").trim();
+  const base = String(env.SOCIAL_OAUTH_CALLBACK_BASE_URL || "").trim().replace(/\/$/,"");
+  if (!clientId || !clientSecret) throw fail("Application OAuth " + provider + " non configurée côté serveur.",503);
+  if (!/^https:\/\//i.test(base)) throw fail("SOCIAL_OAUTH_CALLBACK_BASE_URL doit être une URL HTTPS.",503);
+  return { ...d, clientId, clientSecret, callback:base + "/api/social/oauth/" + provider + "/callback" };
+}
+function sendJson(res,status,payload) {
+  res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
+  res.end(JSON.stringify(payload));
+}
+function redirect(res,target) {
+  res.writeHead(302,{location:target,"cache-control":"no-store","referrer-policy":"no-referrer"});
+  res.end();
+}
+function successUrl(env,provider,outcome,reason) {
+  const raw=String(env.SOCIAL_OAUTH_SUCCESS_URL || "");
+  if (!/^https:\/\//i.test(raw)) throw fail("SOCIAL_OAUTH_SUCCESS_URL doit être une URL HTTPS.",503);
+  const u=new URL(raw); u.searchParams.set("social_oauth",outcome); u.searchParams.set("provider",provider);
+  if(reason) u.searchParams.set("reason",reason);
+  return u.toString();
+}
+async function jsonFetch(url,options={}) {
+  const response=await fetch(url,{...options,signal:AbortSignal.timeout(15000),redirect:"error"});
+  let data; try { data=await response.json(); } catch { throw fail("Réponse invalide du fournisseur.",502); }
+  if(!response.ok || data.error || data.error_description) throw fail("Le fournisseur a refusé l'autorisation OAuth. Vérifie les scopes et l'application.",502);
+  return data;
+}
+function pkcePair() {
+  const verifier=randomBytes(48).toString("base64url");
+  return { verifier, challenge:createHash("sha256").update(verifier).digest("base64url") };
+}
+async function exchange(provider,cfg,code,verifier) {
+  const body=new URLSearchParams({client_id:cfg.clientId,client_secret:cfg.clientSecret,code,redirect_uri:cfg.callback,grant_type:"authorization_code"});
+  if(verifier) body.set("code_verifier",verifier);
+  if(cfg.kind==="meta") {
+    const u=new URL(cfg.token); for(const [k,v] of body) u.searchParams.set(k,v);
+    return jsonFetch(u.toString());
+  }
+  if(cfg.kind==="tiktok") { body.set("client_key",cfg.clientId); body.delete("client_id"); }
+  return jsonFetch(cfg.token,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:body.toString()});
+}
+async function bearer(url,token,fields) {
+  const u=new URL(url); if(fields) u.searchParams.set("fields",fields);
+  return jsonFetch(u.toString(),{headers:{authorization:"Bearer "+token}});
+}
+async function discover(provider,token) {
+  if(provider==="facebook" || provider==="instagram") {
+    const me=await bearer("https://graph.facebook.com/v23.0/me",token,"id,name");
+    const pages=await bearer("https://graph.facebook.com/v23.0/me/accounts",token,"id,name,access_token,instagram_business_account{id,username}");
+    const result=[];
+    for(const page of (pages.data || [])) {
+      if(provider==="facebook") result.push({id:page.id,name:page.name || "Page Facebook",username:null,token:page.access_token || token,metadata:{pageId:page.id}});
+      if(provider==="instagram" && page.instagram_business_account?.id) result.push({id:page.instagram_business_account.id,name:page.instagram_business_account.username || page.name || "Instagram",username:page.instagram_business_account.username || null,token:page.access_token || token,metadata:{pageId:page.id}});
+    }
+    if(!result.length && provider==="facebook") result.push({id:me.id,name:me.name || "Facebook",username:null,token,metadata:{accountType:"user",publishingReady:false}});
+    return result;
+  }
+  if(provider==="tiktok") {
+    const r=await bearer("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url",token);
+    const u=r.data?.user; if(!u?.open_id) throw fail("Identité TikTok introuvable.",502);
+    return [{id:u.open_id,name:u.display_name || "TikTok",username:null,token,metadata:{avatarUrl:u.avatar_url || null}}];
+  }
+  if(provider==="youtube") {
+    const r=await bearer("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",token);
+    const items=r.items || []; if(!items.length) throw fail("Aucune chaîne YouTube accessible.",409);
+    return items.map(c=>({id:c.id,name:c.snippet?.title || "YouTube",username:c.snippet?.customUrl || null,token,metadata:{channelId:c.id}}));
+  }
+  if(provider==="linkedin") {
+    const r=await jsonFetch("https://api.linkedin.com/v2/userinfo",{headers:{authorization:"Bearer "+token}});
+    if(!r.sub) throw fail("Identité LinkedIn introuvable.",502);
+    return [{id:r.sub,name:r.name || "LinkedIn",username:null,token,metadata:{picture:r.picture || null}}];
+  }
+  return [];
+}
+async function persistAccounts(sql,actorId,provider,accounts,tokenData,scopes,env) {
+  const seconds=Number(tokenData.expires_in || tokenData.expires_in_seconds);
+  const expires=Number.isFinite(seconds) && seconds>0 ? new Date(Date.now()+seconds*1000) : null;
+  const refresh=tokenData.refresh_token || tokenData.data?.refresh_token || null;
+  return sql.begin(async tx=>{
+    const saved=[];
+    for(const a of accounts) {
+      const secret=encryptSecret({accessToken:a.token,refreshToken:refresh},env);
+      const vault=await tx.unsafe("INSERT INTO integration_secret_vault(ciphertext,iv,auth_tag,key_version,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[secret.ciphertext,secret.iv,secret.authTag,secret.keyVersion,actorId]);
+      const rows=await tx.unsafe("INSERT INTO social_accounts(actor_id,platform,provider_account_id,display_name,username,scopes,token_secret_ref,expires_at,status,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'connected',$9::jsonb) ON CONFLICT(actor_id,platform,provider_account_id) DO UPDATE SET display_name=EXCLUDED.display_name,username=EXCLUDED.username,scopes=EXCLUDED.scopes,token_secret_ref=EXCLUDED.token_secret_ref,expires_at=EXCLUDED.expires_at,status='connected',metadata=EXCLUDED.metadata,updated_at=now() RETURNING id,platform,provider_account_id,display_name,username,scopes,expires_at,status,metadata,created_at,updated_at",[actorId,provider,a.id,a.name,a.username,scopes,vault[0].id,expires,JSON.stringify(a.metadata || {})]);
+      saved.push(rows[0]);
+    }
+    await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'social.oauth.connected','social_account',$2,$3::jsonb)",[actorId,saved.map(x=>x.id).join(","),JSON.stringify({provider,accountCount:saved.length})]);
+    return saved;
+  });
+}
+
+export async function handleSocialOAuthRequest({request,response,url,actor,env=process.env,databaseFactory}) {
+  const cb=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/callback$/);
+  const start=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/start$/);
+  const acct=url.pathname.match(/^\/api\/social\/accounts\/([0-9a-f-]{36})$/i);
+  const platforms=url.pathname==="/api/social/platforms", accounts=url.pathname==="/api/social/accounts";
+  if(!cb && !start && !acct && !platforms && !accounts) return false;
+
+  if(cb && request.method==="GET") {
+    const provider=cb[1];
+    try {
+      const state=String(url.searchParams.get("state") || ""), code=String(url.searchParams.get("code") || "");
+      if(!state || state.length>256 || !code || code.length>4096) throw fail("Réponse OAuth invalide.");
+      const sql=databaseFactory(env), hash=createHash("sha256").update(state).digest("hex");
+      const rows=await sql.begin(async tx=>{
+        const found=await tx.unsafe("SELECT s.id,s.actor_id,s.verifier_secret_ref,v.ciphertext,v.iv,v.auth_tag FROM social_oauth_states s LEFT JOIN integration_secret_vault v ON v.id=s.verifier_secret_ref WHERE s.state_hash=$1 AND s.provider=$2 AND s.consumed_at IS NULL AND s.expires_at>now() LIMIT 1 FOR UPDATE OF s",[hash,provider]);
+        if(!found[0]) throw fail("État OAuth expiré ou invalide. Relance la connexion.");
+        await tx.unsafe("UPDATE social_oauth_states SET consumed_at=now() WHERE id=$1",[found[0].id]); return found;
+      });
+      const cfg=configFor(provider,env), row=rows[0];
+      const verifier=row.verifier_secret_ref && row.ciphertext ? decryptSecret(row,env).codeVerifier : null;
+      const tokenData=await exchange(provider,cfg,code,verifier);
+      const token=tokenData.access_token || tokenData.data?.access_token;
+      if(!token) throw fail("Jeton d'accès absent dans la réponse OAuth.",502);
+      const found=await discover(provider,token);
+      if(!found.length) throw fail("Aucun compte autorisé retourné par le fournisseur.",409);
+      const scopes=String(tokenData.scope || tokenData.scopes || SCOPES[provider].join(" ")).split(/[ ,]+/).filter(Boolean);
+      await persistAccounts(sql,row.actor_id,provider,found,tokenData,scopes,env);
+      redirect(response,successUrl(env,provider,"success")); return true;
+    } catch(error) {
+      try { redirect(response,successUrl(env,provider,"error",error.statusCode===503?"configuration":"authorization")); }
+      catch { sendJson(response,error.statusCode || 400,{error:error.message || "Échec OAuth."}); }
+      return true;
+    }
+  }
+
+  requirePresident(actor);
+  if(platforms && request.method==="GET") {
+    return sendJson(response,200,{platforms:PLATFORMS.map(id=>({id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured:Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && env.SOCIAL_OAUTH_CALLBACK_BASE_URL),requestedScopes:SCOPES[id]}))});
+  }
+  if(accounts && request.method==="GET") {
+    const sql=databaseFactory(env);
+    const rows=await sql.unsafe("SELECT id,platform,provider_account_id,display_name,username,scopes,expires_at,status,metadata,created_at,updated_at FROM social_accounts WHERE actor_id=$1 AND status<>'disconnected' ORDER BY platform,display_name",[actor.actorId]);
+    return sendJson(response,200,{accounts:rows});
+  }
+  if(start && request.method==="POST") {
+    const provider=start[1], cfg=configFor(provider,env), state=randomBytes(32).toString("base64url");
+    const params=new URLSearchParams({client_id:cfg.clientId,redirect_uri:cfg.callback,response_type:"code",scope:SCOPES[provider].join(provider==="youtube" || provider==="linkedin" ? " " : ","),state});
+    let verifierRecord=null;
+    if(isPkce(provider)) {
+      const pair=pkcePair(); params.set("code_challenge",pair.challenge); params.set("code_challenge_method","S256");
+      verifierRecord=encryptSecret({codeVerifier:pair.verifier},env);
+    }
+    if(provider==="youtube") { params.set("access_type","offline"); params.set("prompt","consent"); }
+    if(provider==="tiktok") { params.set("client_key",cfg.clientId); params.delete("client_id"); }
+    const sql=databaseFactory(env);
+    await sql.begin(async tx=>{
+      let ref=null;
+      if(verifierRecord) {
+        const v=await tx.unsafe("INSERT INTO integration_secret_vault(ciphertext,iv,auth_tag,key_version,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[verifierRecord.ciphertext,verifierRecord.iv,verifierRecord.authTag,verifierRecord.keyVersion,actor.actorId]); ref=v[0].id;
+      }
+      await tx.unsafe("INSERT INTO social_oauth_states(actor_id,provider,state_hash,verifier_secret_ref,expires_at) VALUES($1,$2,$3,$4,$5)",[actor.actorId,provider,createHash("sha256").update(state).digest("hex"),ref,new Date(Date.now()+10*60*1000)]);
+    });
+    return sendJson(response,200,{provider,authorizationUrl:cfg.auth+"?"+params.toString(),expiresInSeconds:600});
+  }
+  if(acct && request.method==="DELETE") {
+    const sql=databaseFactory(env);
+    const rows=await sql.begin(async tx=>{
+      const current=await tx.unsafe("SELECT id,token_secret_ref FROM social_accounts WHERE id=$1 AND actor_id=$2 LIMIT 1 FOR UPDATE",[acct[1],actor.actorId]);
+      if(!current[0]) throw fail("Compte social introuvable.",404);
+      const updated=await tx.unsafe("UPDATE social_accounts SET status='disconnected',token_secret_ref=NULL,updated_at=now() WHERE id=$1 RETURNING id,platform,status",[acct[1]]);
+      if(current[0].token_secret_ref) await tx.unsafe("DELETE FROM integration_secret_vault WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM social_accounts WHERE token_secret_ref=$1)",[current[0].token_secret_ref]);
+      await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'social.account.disconnected','social_account',$2,$3::jsonb)",[actor.actorId,acct[1],JSON.stringify(updated[0])]);
+      return updated;
+    });
+    return sendJson(response,200,{account:rows[0]});
+  }
+  return false;
+}
