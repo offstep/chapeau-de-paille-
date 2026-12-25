@@ -25,6 +25,9 @@ export function createInMemoryRunStore() {
     },
     async create(run) {
       if (runs.has(run.id)) throw new Error("RUN_ID_ALREADY_EXISTS");
+      if (run.idempotencyKey && idempotency.has(run.idempotencyKey)) {
+        throw Object.assign(new Error("IDEMPOTENCY_KEY_ALREADY_EXISTS"), { code: "IDEMPOTENCY_KEY_ALREADY_EXISTS" });
+      }
       runs.set(run.id, structuredClone(run));
       if (run.idempotencyKey) idempotency.set(run.idempotencyKey, run.id);
       return structuredClone(run);
@@ -128,7 +131,22 @@ export function createSkillRuntime({
       result: null, error: null,
       events: [{ type: "run.started", at: now, skillId, mode }]
     };
-    await store.create(record);
+    try {
+      await store.create(record);
+    } catch (error) {
+      // Une contrainte unique PostgreSQL arbitre les appels concurrents portant
+      // la même clé. Le gagnant est renvoyé ; une entrée différente reste un conflit.
+      if (idempotencyKey) {
+        const previous = await store.findByIdempotencyKey(idempotencyKey);
+        if (previous) {
+          if (previous.skillId !== skillId || previous.inputHash !== inputHash) {
+            throw Object.assign(new Error("IDEMPOTENCY_CONFLICT"), { code: "IDEMPOTENCY_CONFLICT" });
+          }
+          return previous;
+        }
+      }
+      throw error;
+    }
 
     const controller = new AbortController();
     let timedOut = false;
