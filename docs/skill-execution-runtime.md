@@ -46,12 +46,13 @@ Il doit retourner une valeur sérialisable en JSON. Le runtime ne suppose pas qu
 - Les événements ne contiennent pas le prompt complet ni les secrets.
 - Le store fourni par défaut (createInMemoryRunStore) est uniquement mémoire et réservé aux tests/développement.
 - Un adaptateur createPostgresRunStore et la migration 002_skill_execution_runs.sql fournissent maintenant une persistance durable des runs et événements, avec contrainte unique PostgreSQL sur la clé d'idempotence.
-- Le store PostgreSQL n'est pas encore câblé au démarrage du serveur : il doit être instancié avec le client partagé et la migration doit être appliquée avant toute utilisation.
+- Le store PostgreSQL est composé via `createPersistentSkillRuntime` avec le client partagé. Il n'est pas encore instancié automatiquement au démarrage du serveur ni exposé par une route HTTP.
+- La migration peut être appliquée explicitement avec `npm run migrate:skills` après configuration de `DATABASE_URL`. Elle n'a pas été exécutée sur la base réelle.
 - Pas encore de workers, reprise après redémarrage, ordonnanceur, broker d'outils, intégration LLM, streaming ou interface utilisateur.
 
 ## Étapes avant production
 
-1. Appliquer la migration et tester la persistance/idempotence sur une base de préproduction.
+1. Configurer `DATABASE_URL`, exécuter `npm run migrate:skills`, puis tester la persistance/idempotence sur une base de préproduction.
 2. Configurer un fournisseur LLM et vérifier les limites de coût, modèle, timeout et traitement des données avant tout appel réel.
 3. Construire un broker d'outils à permissions minimales, avec validation de schémas, consentement et journal d'audit.
 4. Ajouter workers durables, lease/heartbeat, reprise et dead-letter queue.
