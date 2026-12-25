@@ -51,3 +51,22 @@ test("social account routes reject non-president actors", async()=>{
     /Président actif/
   );
 });
+
+test("OAuth configuration is enabled only when HTTPS callback and success URLs are configured", async()=> {
+  const response=responseStub();
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id", SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_TIKTOK_CLIENT_KEY:"tt-key", SOCIAL_TIKTOK_CLIENT_SECRET:"tt-secret",
+    SOCIAL_GOOGLE_CLIENT_ID:"google-id", SOCIAL_GOOGLE_CLIENT_SECRET:"google-secret",
+    SOCIAL_LINKEDIN_CLIENT_ID:"li-id", SOCIAL_LINKEDIN_CLIENT_SECRET:"li-secret",
+    SOCIAL_META_GRAPH_VERSION:"v24.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/social"
+  };
+  await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/platforms"),actor:president,env});
+  const payload=JSON.parse(response.body);
+  assert.deepEqual(payload.platforms.map(p=>p.configured),[true,true,true,true,true]);
+  const insecureResponse=responseStub();
+  await handleSocialOAuthRequest({request:{method:"GET"},response:insecureResponse,url:new URL("https://api.example.com/api/social/platforms"),actor:president,env:{...env,SOCIAL_OAUTH_CALLBACK_BASE_URL:"http://api.example.com"}});
+  assert.equal(JSON.parse(insecureResponse.body).platforms.every(p=>!p.configured),true);
+});
