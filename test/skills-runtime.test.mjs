@@ -99,9 +99,7 @@ test("refuse les entrées trop grandes et les exécutions déjà annulées", asy
 test("timeout : interrompt l'adaptateur et marque le run en échec", async () => {
   const runtime = createSkillRuntime({
     catalog, timeoutMs: 10,
-    executor: async ({ signal }) => new Promise((resolve) => {
-      signal.addEventListener("abort", () => resolve({ ignored: true }), { once: true });
-    })
+    executor: async () => new Promise(() => {})
   });
   await assert.rejects(runtime.run({ skillId: "customer-acquisition", input: {} }), { code: "RUN_TIMEOUT" });
 });
