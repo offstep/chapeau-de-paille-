@@ -2,9 +2,13 @@ name: Chapeau de Paille CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feat/skill-execution-engine
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - feat/holding-skills-generation-2
 
 permissions:
   contents: read
