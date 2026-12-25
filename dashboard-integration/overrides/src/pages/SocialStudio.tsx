@@ -1,16 +1,23 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import * as lu from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { Card, PageHeader } from "../components/ui";
+import { createHttpApi } from "../services/http";
 
-type Platform = { id: string; name: string; initials: string; tone: string; kind: string; capabilities: string; note: string };
-const platforms: Platform[] = [
-  { id: "instagram", name: "Instagram", initials: "IG", tone: "bg-fuchsia-500/10 text-fuchsia-600", kind: "Meta Graph API", capabilities: "Reels, publications et statistiques professionnelles", note: "Compte professionnel requis. Application Meta et permissions à valider." },
-  { id: "facebook", name: "Facebook", initials: "f", tone: "bg-blue-500/10 text-blue-600", kind: "Meta Graph API", capabilities: "Pages, vidéos, publications et statistiques", note: "Page administrée et permissions Meta App Review nécessaires." },
-  { id: "tiktok", name: "TikTok", initials: "♪", tone: "bg-slate-900/10 text-slate-800 dark:text-white", kind: "TikTok for Developers", capabilities: "Publication vidéo et suivi des contenus autorisés", note: "Content Posting API, scopes et audit TikTok requis pour la publication publique." },
-  { id: "youtube", name: "YouTube", initials: "▶", tone: "bg-red-500/10 text-red-600", kind: "YouTube Data + Analytics APIs", capabilities: "Mise en ligne vidéo et statistiques de chaîne", note: "Projet Google Cloud, OAuth 2.0 et activation des API nécessaires." },
-  { id: "linkedin", name: "LinkedIn", initials: "in", tone: "bg-sky-600/10 text-sky-700", kind: "LinkedIn Community Management", capabilities: "Publications de page et données d'engagement", note: "Accès produit et autorisations LinkedIn soumis à approbation." }
-];
+declare const __API_URL__: string;
+
+type Provider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin";
+type Platform = { id: Provider; name: string; initials: string; tone: string; kind: string; capabilities: string; note: string; configured: boolean; requestedScopes: string[] };
+type Account = { id: string; platform: Provider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> };
+const socialApi = createHttpApi(__API_URL__).social;
+
+const platformInfo: Record<Provider, Omit<Platform, "configured" | "requestedScopes">> = {
+  instagram: { id: "instagram", name: "Instagram", initials: "IG", tone: "bg-fuchsia-500/10 text-fuchsia-600", kind: "Meta Graph API", capabilities: "Comptes professionnels, publications et statistiques autorisées", note: "Un compte professionnel Instagram relié à une Page Facebook est nécessaire." },
+  facebook: { id: "facebook", name: "Facebook", initials: "f", tone: "bg-blue-500/10 text-blue-600", kind: "Meta Graph API", capabilities: "Pages, publications et statistiques autorisées", note: "Tu dois administrer au moins une Page Facebook." },
+  tiktok: { id: "tiktok", name: "TikTok", initials: "♪", tone: "bg-slate-900/10 text-slate-800 dark:text-white", kind: "TikTok for Developers", capabilities: "Identité du compte et fonctions autorisées par TikTok", note: "La publication publique dépend de l'approbation de l'application TikTok." },
+  youtube: { id: "youtube", name: "YouTube", initials: "▶", tone: "bg-red-500/10 text-red-600", kind: "YouTube Data + Analytics APIs", capabilities: "Chaîne YouTube et données accessibles par OAuth", note: "Le projet Google doit activer les API et scopes nécessaires." },
+  linkedin: { id: "linkedin", name: "LinkedIn", initials: "in", tone: "bg-sky-600/10 text-sky-700", kind: "LinkedIn API", capabilities: "Identité et accès autorisés par LinkedIn", note: "Les accès aux Pages et à la publication nécessitent des produits LinkedIn approuvés." }
+};
 const tabs = [
   { id: "overview", label: "Vue d'ensemble", icon: lu.LuLayoutDashboard },
   { id: "accounts", label: "Comptes", icon: lu.LuLink },
@@ -24,69 +31,139 @@ function Metric({ label, value, detail, icon: Icon }: { label: string; value: st
   return <Card><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p><p className="mt-1 text-xs text-muted">{detail}</p></div><span className="grid size-10 place-items-center rounded-xl bg-raised text-muted"><Icon className="size-5" /></span></div></Card>;
 }
 
-function PlatformCard({ platform }: { platform: Platform }) {
+function EmptyPanel({ icon: Icon, title, detail }: { icon: IconType; title: string; detail: string }) {
+  return <div className="grid min-h-56 place-items-center rounded-2xl border border-dashed border-line p-6 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-raised text-muted"><Icon className="size-6" /></span><h3 className="mt-4 font-semibold">{title}</h3><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted">{detail}</p></div></div>;
+}
+
+function PlatformCard({ platform, accounts, busy, onConnect, onDisconnect }: {
+  platform: Platform; accounts: Account[]; busy: boolean;
+  onConnect: (provider: Provider) => void; onDisconnect: (id: string) => void;
+}) {
+  const connected = accounts.filter(account => account.status === "connected");
   return <Card>
     <div className="flex items-start gap-3">
       <span className={"grid size-11 shrink-0 place-items-center rounded-xl text-lg font-bold " + platform.tone}>{platform.initials}</span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{platform.name}</h3><span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">Non connecté</span></div>
+        <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{platform.name}</h3><span className={"rounded-full border px-2 py-0.5 text-[10px] font-semibold " + (connected.length ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300")}>{connected.length ? connected.length + " compte(s) connecté(s)" : platform.configured ? "Prêt à connecter" : "Configuration requise"}</span></div>
         <p className="mt-1 text-xs text-muted">{platform.kind}</p>
       </div>
     </div>
     <p className="mt-4 text-sm">{platform.capabilities}</p>
     <p className="mt-2 min-h-10 text-xs leading-5 text-muted">{platform.note}</p>
+    {connected.length > 0 && <div className="mt-3 space-y-2">{connected.map(account => <div key={account.id} className="flex items-center justify-between gap-2 rounded-xl bg-raised p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{account.display_name}</p><p className="truncate text-xs text-muted">{account.username ? "@" + account.username : "ID " + account.provider_account_id}</p></div><button type="button" disabled={busy} onClick={() => onDisconnect(account.id)} className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-surface disabled:opacity-50">Déconnecter</button></div>)}</div>}
     <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
-      <span className="text-xs text-muted">OAuth à configurer</span>
-      <button type="button" disabled title="La connexion sera activée après configuration des applications OAuth et des routes backend." className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold opacity-55">
-        <lu.LuLockKeyhole className="size-3.5" /> Connecter
-      </button>
+      <span className="text-xs text-muted">{platform.configured ? "Autorisation OAuth officielle" : "Identifiants serveur manquants"}</span>
+      <button type="button" disabled={!platform.configured || busy} onClick={() => onConnect(platform.id)} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-accent px-3 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"><lu.LuLink className="size-3.5" />{busy ? "Connexion…" : "Connecter"}</button>
     </div>
   </Card>;
 }
 
-function EmptyPanel({ icon: Icon, title, detail }: { icon: IconType; title: string; detail: string }) {
-  return <div className="grid min-h-56 place-items-center rounded-2xl border border-dashed border-line p-6 text-center">
-    <div><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-raised text-muted"><Icon className="size-6" /></span><h3 className="mt-4 font-semibold">{title}</h3><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted">{detail}</p></div>
-  </div>;
-}
-
 export function SocialStudioPage() {
   const [tab, setTab] = useState<Tab>("overview");
-  const [publishingEnabled, setPublishingEnabled] = useState(false);
-  const [approvalRequired, setApprovalRequired] = useState(true);
+  const [platforms, setPlatforms] = useState<Platform[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyProvider, setBusyProvider] = useState<Provider | null>(null);
+  const [busyAccount, setBusyAccount] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [analyticsRange, setAnalyticsRange] = useState("30");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [platformResult, accountResult] = await Promise.all([socialApi.platforms(), socialApi.accounts()]);
+      const byId = new Map(platformResult.platforms.map(item => [item.id, item]));
+      setPlatforms((Object.keys(platformInfo) as Provider[]).map(id => ({ ...platformInfo[id], configured: Boolean(byId.get(id)?.configured), requestedScopes: byId.get(id)?.requestedScopes ?? [] })));
+      setAccounts(accountResult.accounts);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de charger les comptes sociaux.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("social_oauth");
+    const provider = params.get("provider");
+    if (!outcome) return;
+    if (outcome === "success") setNotice("Autorisation " + (provider ?? "sociale") + " réussie. Le compte a été enregistré.");
+    else setError("La connexion " + (provider ?? "sociale") + " n'a pas abouti. Vérifie les autorisations et réessaie.");
+    params.delete("social_oauth");
+    params.delete("provider");
+    params.delete("reason");
+    const query = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+    void load();
+  }, [load]);
+
+  const connectedCount = useMemo(() => accounts.filter(account => account.status === "connected").length, [accounts]);
+
+  async function connect(provider: Provider) {
+    setBusyProvider(provider); setError(""); setNotice("");
+    try {
+      const result = await socialApi.startOAuth(provider);
+      if (!result.authorizationUrl || !/^https:\/\//i.test(result.authorizationUrl)) throw new Error("URL d'autorisation invalide retournée par le backend.");
+      window.location.assign(result.authorizationUrl);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de démarrer la connexion OAuth.");
+      setBusyProvider(null);
+    }
+  }
+
+  async function disconnect(id: string) {
+    if (!window.confirm("Déconnecter ce compte social de Chapeau de Paille ?")) return;
+    setBusyAccount(id); setError(""); setNotice("");
+    try {
+      await socialApi.disconnect(id);
+      setNotice("Compte déconnecté de Chapeau de Paille. Le jeton local a été supprimé.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de déconnecter ce compte.");
+    } finally {
+      setBusyAccount(null);
+    }
+  }
+
+  const cards = platforms.map(platform => <PlatformCard key={platform.id} platform={platform} accounts={accounts.filter(account => account.platform === platform.id)} busy={busyProvider === platform.id || busyAccount !== null} onConnect={connect} onDisconnect={disconnect} />);
 
   return <>
     <PageHeader title="Social Studio" lead="Connecte les réseaux de tes entreprises, orchestre la création de contenu et mesure les résultats depuis Chapeau de Paille." />
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-raised/60 p-4">
-      <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><lu.LuRadioTower className="size-5" /></span><div><p className="text-sm font-semibold">Centre de pilotage social</p><p className="mt-0.5 text-xs text-muted">5 réseaux sélectionnés · aucune connexion active pour le moment</p></div></div>
-      <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">Configuration OAuth requise</span>
+      <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><lu.LuRadioTower className="size-5" /></span><div><p className="text-sm font-semibold">Centre de pilotage social</p><p className="mt-0.5 text-xs text-muted">5 réseaux · {connectedCount} compte(s) connecté(s)</p></div></div>
+      <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold disabled:opacity-50"><lu.LuRefreshCw className={"size-3.5 " + (loading ? "animate-spin" : "")}/>Actualiser</button>
     </div>
+    {error && <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Fermer">×</button></div>}
+    {notice && <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-300"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Fermer">×</button></div>}
     <nav aria-label="Navigation Social Studio" className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
       {tabs.map(item => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => setTab(item.id)} aria-current={tab === item.id ? "page" : undefined} className={"inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition " + (tab === item.id ? "bg-raised text-strong shadow-sm" : "text-muted hover:bg-raised")}><Icon className="size-4" />{item.label}</button>; })}
     </nav>
 
     {tab === "overview" && <>
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Comptes connectés" value="—" detail="En attente des connexions OAuth" icon={lu.LuUsers} />
-        <Metric label="Contenus publiés" value="—" detail="Aucune donnée synchronisée" icon={lu.LuSend} />
-        <Metric label="Vues cumulées" value="—" detail="Statistiques non disponibles" icon={lu.LuEye} />
-        <Metric label="Interactions" value="—" detail="Statistiques non disponibles" icon={lu.LuHeart} />
+        <Metric label="Comptes connectés" value={loading ? "…" : String(connectedCount)} detail="Comptes autorisés et enregistrés" icon={lu.LuUsers} />
+        <Metric label="Contenus publiés" value="—" detail="API de publication à intégrer" icon={lu.LuSend} />
+        <Metric label="Vues cumulées" value="—" detail="Statistiques à intégrer" icon={lu.LuEye} />
+        <Metric label="Interactions" value="—" detail="Statistiques à intégrer" icon={lu.LuHeart} />
       </div>
-      <div className="mb-6 flex items-center justify-between gap-3"><div><h2 className="font-semibold">Réseaux à connecter</h2><p className="mt-1 text-sm text-muted">Les connexions réelles seront activées après enregistrement des identifiants OAuth côté serveur.</p></div><button type="button" onClick={() => setTab("accounts")} className="text-xs font-semibold text-accent hover:underline">Gérer les comptes</button></div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{platforms.map(platform => <PlatformCard key={platform.id} platform={platform} />)}</div>
+      <div className="mb-4"><h2 className="font-semibold">Réseaux sociaux</h2><p className="mt-1 text-sm text-muted">Les boutons de connexion utilisent les routes OAuth du backend. Les plateformes non configurées restent désactivées.</p></div>
+      {loading && platforms.length === 0 ? <EmptyPanel icon={lu.LuLoaderCircle} title="Chargement des connexions" detail="Récupération de la configuration OAuth et des comptes depuis le backend sécurisé."/> : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{cards}</div>}
       <div className="mt-6 grid gap-3 xl:grid-cols-2">
-        <Card><div className="flex items-center gap-2"><lu.LuWorkflow className="size-5 text-accent"/><h2 className="font-semibold">Pipeline de contenu</h2></div><div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{["Idées & scripts","Montage vidéo","Validation","Publication"].map((label,index)=><div key={label} className="rounded-xl bg-raised p-3"><span className="text-muted">0{index+1}</span><p className="mt-2 font-semibold">{label}</p></div>)}</div><p className="mt-3 text-xs text-muted">Le skill de montage vidéo alimentera la bibliothèque de contenus. Le montage local n'exige pas de crédits IA par lui-même.</p></Card>
-        <Card><div className="flex items-center gap-2"><lu.LuShieldCheck className="size-5 text-accent"/><h2 className="font-semibold">Sécurité de publication</h2></div><p className="mt-3 text-sm text-muted">Par défaut, chaque publication devra être approuvée par toi. Les agents ne pourront agir que sur les comptes et les actions que tu leur autorises.</p><div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm font-medium">Approbation humaine obligatoire</span><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700">Activée par défaut</span></div></Card>
+        <Card><div className="flex items-center gap-2"><lu.LuWorkflow className="size-5 text-accent"/><h2 className="font-semibold">Pipeline de contenu</h2></div><div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{["Idées & scripts","Montage vidéo","Validation","Publication"].map((label,index)=><div key={label} className="rounded-xl bg-raised p-3"><span className="text-muted">0{index+1}</span><p className="mt-2 font-semibold">{label}</p></div>)}</div><p className="mt-3 text-xs text-muted">Le montage vidéo alimentera la bibliothèque. La publication réelle sera ajoutée dans une phase distincte.</p></Card>
+        <Card><div className="flex items-center gap-2"><lu.LuShieldCheck className="size-5 text-accent"/><h2 className="font-semibold">Sécurité de publication</h2></div><p className="mt-3 text-sm text-muted">L'autorisation d'un compte ne donne pas automatiquement aux agents le droit de publier. Les droits et validations humaines seront gérés séparément côté serveur.</p><div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm font-medium">Publication autonome</span><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700">Désactivée</span></div></Card>
       </div>
     </>}
 
-    {tab === "accounts" && <><div className="mb-4"><h2 className="font-semibold">Comptes et autorisations</h2><p className="mt-1 text-sm text-muted">Chaque compte sera connecté par OAuth officiel. Aucun mot de passe de réseau social ne sera demandé ni stocké.</p></div><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{platforms.map(platform => <PlatformCard key={platform.id} platform={platform} />)}</div><Card><h3 className="font-semibold">Prérequis de connexion</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted"><li>Créer et configurer les applications développeur Meta, TikTok, Google et LinkedIn.</li><li>Déclarer les URL de redirection OAuth de Chapeau de Paille.</li><li>Demander les scopes de publication et de lecture des statistiques nécessaires.</li><li>Chiffrer les jetons côté backend et prévoir leur renouvellement et révocation.</li></ul></Card></>}
+    {tab === "accounts" && <><div className="mb-4"><h2 className="font-semibold">Comptes et autorisations</h2><p className="mt-1 text-sm text-muted">Les comptes enregistrés sont chargés depuis le backend. Aucun mot de passe de réseau social n'est demandé à Chapeau de Paille.</p></div>{loading ? <EmptyPanel icon={lu.LuLoaderCircle} title="Chargement des comptes" detail="Lecture des comptes liés à ton accès Président."/> : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{cards}</div>}<Card><h3 className="font-semibold">À savoir</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted"><li>Chaque connexion ouvre la page officielle du fournisseur.</li><li>Les identifiants OAuth et les jetons restent côté serveur et sont chiffrés.</li><li>Les permissions effectivement accordées sont celles retournées par la plateforme.</li><li>Une déconnexion retire le jeton stocké dans Chapeau de Paille ; elle ne révoque pas nécessairement l'accès dans le compte du fournisseur.</li></ul></Card></>}
 
-    {tab === "content" && <><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-semibold">Bibliothèque & calendrier éditorial</h2><p className="mt-1 text-sm text-muted">Les contenus du skill vidéo et les publications sociales seront centralisés ici.</p></div><span className="rounded-full border border-line px-3 py-1.5 text-xs text-muted">Aucun contenu enregistré</span></div><EmptyPanel icon={lu.LuClapperboard} title="La bibliothèque de contenu est prête à être raccordée" detail="Les scripts, rushs, montages, miniatures, sous-titres et légendes seront stockés avec leur statut : brouillon, à valider, planifié, publié ou en erreur."/><div className="mt-4 grid gap-3 md:grid-cols-2"><Card><h3 className="font-semibold">Publication multi-réseaux</h3><p className="mt-2 text-sm text-muted">Un contenu maître pourra recevoir une variante de format, une légende et des paramètres propres à chaque plateforme.</p></Card><Card><h3 className="font-semibold">File de publication</h3><p className="mt-2 text-sm text-muted">Programmation, fuseau horaire, état de publication, identifiant distant et historique des tentatives seront suivis.</p></Card></div></>}
+    {tab === "content" && <><div className="mb-4"><h2 className="font-semibold">Bibliothèque & calendrier éditorial</h2><p className="mt-1 text-sm text-muted">Cette partie sera reliée au stockage média et au pipeline de montage dans une prochaine étape.</p></div><EmptyPanel icon={lu.LuClapperboard} title="Aucun contenu enregistré" detail="Les scripts, rushs, montages, miniatures, sous-titres et légendes seront centralisés ici avec leur statut : brouillon, à valider, planifié, publié ou en erreur."/></>}
 
-    {tab === "analytics" && <><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Performances des contenus</h2><p className="mt-1 text-sm text-muted">Les métriques seront récupérées depuis les API officielles, selon les droits accordés.</p></div><select value={analyticsRange} onChange={event => setAnalyticsRange(event.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm"><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option></select></div><div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Vues" value="—" detail="Données non connectées" icon={lu.LuEye}/><Metric label="Durée moyenne" value="—" detail="Selon plateforme" icon={lu.LuTimer}/><Metric label="Taux d'engagement" value="—" detail="Selon métriques disponibles" icon={lu.LuHeart}/><Metric label="Clics / prospects" value="—" detail="À relier au CRM" icon={lu.LuMousePointerClick}/></div><EmptyPanel icon={lu.LuChartNoAxesCombined} title="Aucune statistique à afficher" detail={"Connecte un compte pour récupérer ses données sur les " + analyticsRange + " derniers jours. Les statistiques non fournies par une plateforme resteront indisponibles, elles ne seront pas estimées."}/></>}
+    {tab === "analytics" && <><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Performances des contenus</h2><p className="mt-1 text-sm text-muted">Les statistiques ne sont pas encore synchronisées. Aucune métrique n'est simulée.</p></div><select value={analyticsRange} onChange={event => setAnalyticsRange(event.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm"><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option></select></div><div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Vues" value="—" detail="Non synchronisées" icon={lu.LuEye}/><Metric label="Durée moyenne" value="—" detail="Selon plateforme" icon={lu.LuTimer}/><Metric label="Taux d'engagement" value="—" detail="Selon métriques disponibles" icon={lu.LuHeart}/><Metric label="Clics / prospects" value="—" detail="À relier au CRM" icon={lu.LuMousePointerClick}/></div><EmptyPanel icon={lu.LuChartNoAxesCombined} title="Statistiques indisponibles" detail={"La collecte analytique n'est pas encore implémentée pour les " + analyticsRange + " derniers jours. Les données apparaîtront après intégration des API de statistiques."}/></>}
 
-    {tab === "agents" && <><div className="mb-4"><h2 className="font-semibold">Droits des agents</h2><p className="mt-1 text-sm text-muted">Les permissions seront contrôlées côté backend, par agent, compte social et type d'action.</p></div><Card><div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Publication autonome</h3><p className="mt-1 max-w-xl text-sm text-muted">Autoriser les agents à publier sans validation humaine. À laisser désactivé au démarrage.</p></div><button type="button" role="switch" aria-checked={publishingEnabled} onClick={() => setPublishingEnabled(value => !value)} className={"relative h-6 w-11 shrink-0 rounded-full transition " + (publishingEnabled ? "bg-accent" : "bg-slate-300")}><span className={"absolute top-1 size-4 rounded-full bg-white transition " + (publishingEnabled ? "left-6" : "left-1")} /></button></div><div className="mt-4 border-t border-line pt-4"><div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Approbation avant publication</h3><p className="mt-1 text-sm text-muted">Chaque publication doit être approuvée par un humain.</p></div><button type="button" role="switch" aria-checked={approvalRequired} onClick={() => { setApprovalRequired(value => !value); if (approvalRequired) setPublishingEnabled(false); }} className={"relative h-6 w-11 shrink-0 rounded-full transition " + (approvalRequired ? "bg-accent" : "bg-slate-300")}><span className={"absolute top-1 size-4 rounded-full bg-white transition " + (approvalRequired ? "left-6" : "left-1")} /></button></div></div><p className="mt-4 rounded-xl bg-raised p-3 text-xs text-muted">Prototype d'interface : ces réglages ne sont pas encore enregistrés. Le backend devra appliquer les permissions avant toute action sociale. Les droits de lecture des statistiques seront séparés des droits de publication.</p></Card><div className="mt-4 grid gap-3 md:grid-cols-2"><Card><h3 className="font-semibold">Directeur éditorial</h3><p className="mt-2 text-sm text-muted">Planifie les campagnes, distribue les tâches de création et suit le calendrier.</p><span className="mt-3 inline-flex rounded-full border border-line px-2.5 py-1 text-xs text-muted">Rôle à attribuer</span></Card><Card><h3 className="font-semibold">Analyste social</h3><p className="mt-2 text-sm text-muted">Lit les statistiques, compare les formats et transmet les apprentissages au moteur commercial.</p><span className="mt-3 inline-flex rounded-full border border-line px-2.5 py-1 text-xs text-muted">Lecture seule par défaut</span></Card></div></>}
+    {tab === "agents" && <><div className="mb-4"><h2 className="font-semibold">Droits des agents</h2><p className="mt-1 text-sm text-muted">La connexion d'un réseau ne donne aucun droit d'action automatique aux agents.</p></div><Card><div className="flex items-center gap-2"><lu.LuShieldCheck className="size-5 text-accent"/><h3 className="font-semibold">Garde-fous actifs dans l'interface</h3></div><ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted"><li>Aucune publication automatique n'est déclenchée par cette interface.</li><li>Aucun réglage local ne prétend modifier les droits serveur.</li><li>La gestion des permissions par agent, compte et action devra être persistée et vérifiée côté backend avant toute publication.</li><li>Une validation humaine restera la règle par défaut.</li></ul><p className="mt-4 rounded-xl bg-raised p-3 text-xs text-muted">Les commandes de publication et les statistiques ne sont pas encore activées. Cette étape concerne uniquement la connexion et la gestion des comptes.</p></Card></>}
   </>;
 }
