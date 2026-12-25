@@ -3,6 +3,7 @@ import { getDatabase } from "../infrastructure/database.mjs";
 import { loadSkillCatalog } from "./registry.mjs";
 import { createSkillRuntime } from "./runtime.mjs";
 import { createPostgresRunStore } from "./postgres-run-store.mjs";
+import { createCompatibleLlmExecutorFromEnv } from "./llm/compatible-chat.mjs";
 
 /**
  * Compose the skill runtime with Chapeau's shared PostgreSQL connection.
@@ -16,17 +17,14 @@ export async function createPersistentSkillRuntime({
   rootDir = fileURLToPath(new URL("../../", import.meta.url)),
   ...runtimeOptions
 } = {}) {
-  if (typeof executor !== "function") {
-    throw new TypeError("Un adaptateur executor doit être fourni explicitement.");
-  }
-
+  const selectedExecutor = executor ?? createCompatibleLlmExecutorFromEnv(env);
   const sql = database ?? getDatabase(env);
   const catalog = await loadSkillCatalog({ rootDir });
   const store = createPostgresRunStore({ sql });
 
   return createSkillRuntime({
     catalog,
-    executor,
+    executor: selectedExecutor,
     store,
     ...runtimeOptions
   });
