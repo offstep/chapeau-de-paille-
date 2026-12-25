@@ -44,13 +44,14 @@ Il doit retourner une valeur sérialisable en JSON. Le runtime ne suppose pas qu
 - Les instructions Markdown sont considérées comme du contenu non fiable et ne peuvent pas modifier la politique du runtime.
 - Aucun outil n'est exposé à l'adaptateur dans cette première version.
 - Les événements ne contiennent pas le prompt complet ni les secrets.
-- Le store fourni (createInMemoryRunStore) est uniquement mémoire : il ne survit pas à un redémarrage et n'est pas adapté à la production.
-- L'idempotence est locale à ce store mémoire.
+- Le store fourni par défaut (createInMemoryRunStore) est uniquement mémoire et réservé aux tests/développement.
+- Un adaptateur createPostgresRunStore et la migration 002_skill_execution_runs.sql fournissent maintenant une persistance durable des runs et événements, avec contrainte unique PostgreSQL sur la clé d'idempotence.
+- Le store PostgreSQL n'est pas encore câblé au démarrage du serveur : il doit être instancié avec le client partagé et la migration doit être appliquée avant toute utilisation.
 - Pas encore de workers, reprise après redémarrage, ordonnanceur, broker d'outils, intégration LLM, streaming ou interface utilisateur.
 
 ## Étapes avant production
 
-1. Implémenter un store PostgreSQL transactionnel avec contrainte unique sur la clé d'idempotence.
+1. Câbler le store PostgreSQL au runtime applicatif, appliquer la migration et tester sur une base de préproduction.
 2. Définir un adaptateur LLM explicite (provider, modèle, budget, timeout, retries).
 3. Construire un broker d'outils à permissions minimales, avec validation de schémas, consentement et journal d'audit.
 4. Ajouter workers durables, lease/heartbeat, reprise et dead-letter queue.
