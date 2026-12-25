@@ -73,6 +73,27 @@ test("idempotence : une même clé et entrée ne relance pas l'adaptateur", asyn
   await assert.rejects(runtime.run({ ...args, input: { goal: "different" } }), { code: "IDEMPOTENCY_CONFLICT" });
 });
 
+test("une course concurrente sur la même clé ne lance l'adaptateur qu'une fois", async () => {
+  let calls = 0;
+  const store = createInMemoryRunStore();
+  const runtime = createSkillRuntime({
+    catalog, store,
+    executor: async () => {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { ok: true };
+    }
+  });
+  const args = {
+    skillId: "customer-acquisition",
+    input: { objective: "same" },
+    idempotencyKey: "parallel-key-0001"
+  };
+  const [first, second] = await Promise.all([runtime.run(args), runtime.run(args)]);
+  assert.equal(calls, 1);
+  assert.equal(first.id, second.id);
+});
+
 test("enregistre un échec sans exposer le message brut de l'adaptateur", async () => {
   const store = createInMemoryRunStore();
   const runtime = createSkillRuntime({ catalog, store, executor: async () => { throw new Error("private stack trace"); } });
