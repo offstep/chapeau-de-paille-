@@ -129,7 +129,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         response.setHeader("access-control-allow-origin", origin);
         response.setHeader("vary", "Origin");
         response.setHeader("access-control-allow-headers", "Authorization, Content-Type, Idempotency-Key");
-        response.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+        response.setHeader("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
       }
       if (request.method === "OPTIONS") {
         response.writeHead(204);
