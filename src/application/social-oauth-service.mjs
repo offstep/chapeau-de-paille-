@@ -28,7 +28,10 @@ function configFor(provider, env) {
   const base = String(env.SOCIAL_OAUTH_CALLBACK_BASE_URL || "").trim().replace(/\/$/,"");
   if (!clientId || !clientSecret) throw fail("Application OAuth " + provider + " non configurée côté serveur.",503);
   if (!/^https:\/\//i.test(base)) throw fail("SOCIAL_OAUTH_CALLBACK_BASE_URL doit être une URL HTTPS.",503);
-  return { ...d, clientId, clientSecret, callback:base + "/api/social/oauth/" + provider + "/callback" };
+  const graphVersion = String(env.SOCIAL_META_GRAPH_VERSION || "");
+  if (d.kind === "meta" && !/^v\\d+\\.0$/.test(graphVersion)) throw fail("SOCIAL_META_GRAPH_VERSION doit être configurée (format vXX.0).",503);
+  const versioned = d.kind === "meta" ? { auth:"https://www.facebook.com/" + graphVersion + "/dialog/oauth", token:"https://graph.facebook.com/" + graphVersion + "/oauth/access_token" } : {};
+  return { ...d, ...versioned, clientId, clientSecret, callback:base + "/api/social/oauth/" + provider + "/callback" };
 }
 function sendJson(res,status,payload) {
   res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
@@ -69,10 +72,10 @@ async function bearer(url,token,fields) {
   const u=new URL(url); if(fields) u.searchParams.set("fields",fields);
   return jsonFetch(u.toString(),{headers:{authorization:"Bearer "+token}});
 }
-async function discover(provider,token) {
+async function discover(provider,token,env) {\n  const graphVersion=String(env.SOCIAL_META_GRAPH_VERSION || "");
   if(provider==="facebook" || provider==="instagram") {
-    const me=await bearer("https://graph.facebook.com/v23.0/me",token,"id,name");
-    const pages=await bearer("https://graph.facebook.com/v23.0/me/accounts",token,"id,name,access_token,instagram_business_account{id,username}");
+    const me=await bearer("https://graph.facebook.com/" + graphVersion + "/me",token,"id,name");
+    const pages=await bearer("https://graph.facebook.com/" + graphVersion + "/me/accounts",token,"id,name,access_token,instagram_business_account{id,username}");
     const result=[];
     for(const page of (pages.data || [])) {
       if(provider==="facebook") result.push({id:page.id,name:page.name || "Page Facebook",username:null,token:page.access_token || token,metadata:{pageId:page.id}});
@@ -138,7 +141,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
       const tokenData=await exchange(provider,cfg,code,verifier);
       const token=tokenData.access_token || tokenData.data?.access_token;
       if(!token) throw fail("Jeton d'accès absent dans la réponse OAuth.",502);
-      const found=await discover(provider,token);
+      if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);\n      const found=await discover(provider,token,env);
       if(!found.length) throw fail("Aucun compte autorisé retourné par le fournisseur.",409);
       const scopes=String(tokenData.scope || tokenData.scopes || SCOPES[provider].join(" ")).split(/[ ,]+/).filter(Boolean);
       await persistAccounts(sql,row.actor_id,provider,found,tokenData,scopes,env);
