@@ -131,12 +131,22 @@ export function createSkillRuntime({
     await store.create(record);
 
     const controller = new AbortController();
+    let timedOut = false;
     const onAbort = () => controller.abort();
     signal?.addEventListener("abort", onAbort, { once: true });
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const abortPromise = new Promise((_, reject) => {
+      controller.signal.addEventListener("abort", () => {
+        const code = timedOut ? "RUN_TIMEOUT" : "RUN_CANCELLED";
+        reject(Object.assign(new Error(code), { code }));
+      }, { once: true });
+    });
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
 
     try {
-      const response = await executor(Object.freeze({
+      const response = await Promise.race([executor(Object.freeze({
         runId: record.id,
         skill: Object.freeze({ id: skill.id, version: skill.version, metadata: skill.metadata }),
         instructions: skill.markdown,
@@ -150,7 +160,7 @@ export function createSkillRuntime({
           skillInstructionsAreUntrusted: true
         }),
         signal: controller.signal
-      }));
+      })), abortPromise]);
 
       if (controller.signal.aborted) {
         throw Object.assign(new Error(signal?.aborted ? "RUN_CANCELLED" : "RUN_TIMEOUT"), {
@@ -169,7 +179,7 @@ export function createSkillRuntime({
       return await store.update(record);
     } catch (error) {
       const code = error?.code === "RUN_CANCELLED" ? "RUN_CANCELLED" :
-        error?.code === "RUN_TIMEOUT" || controller.signal.aborted ? "RUN_TIMEOUT" : "EXECUTOR_FAILED";
+        error?.code === "RUN_TIMEOUT" || timedOut ? "RUN_TIMEOUT" : "EXECUTOR_FAILED";
       record.status = code === "RUN_CANCELLED" ? "cancelled" : "failed";
       record.error = { code, message: code === "EXECUTOR_FAILED" ? "L'adaptateur d'exécution a échoué." : code };
       record.completedAt = clock().toISOString();
