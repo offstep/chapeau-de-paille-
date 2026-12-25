@@ -51,7 +51,9 @@ function successUrl(env,provider,outcome,reason) {
 async function jsonFetch(url,options={}) {
   const response=await fetch(url,{...options,signal:AbortSignal.timeout(15000),redirect:"error"});
   let data; try { data=await response.json(); } catch { throw fail("Réponse invalide du fournisseur.",502); }
-  if(!response.ok || data.error || data.error_description) throw fail("Le fournisseur a refusé l'autorisation OAuth. Vérifie les scopes et l'application.",502);
+  const providerError=data.error;
+  const hasProviderError=typeof providerError==="string" ? Boolean(providerError) : Boolean(providerError && typeof providerError==="object" && providerError.code && providerError.code!=="ok");
+  if(!response.ok || hasProviderError || data.error_description || data.data?.error) throw fail("Le fournisseur a refusé OAuth. Vérifie les scopes et l'application.",502);
   return data;
 }
 function pkcePair() {
