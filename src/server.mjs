@@ -140,6 +140,12 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
       }
 
+      if (request.method === "GET" && /^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/callback$/.test(url.pathname)) {
+        const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
+        await handleSocialOAuthRequest({ request, response, url, actor: null, env, databaseFactory });
+        return;
+      }
+
       let actor;
       try {
         actor = await authenticateBearer(request.headers.authorization, env, { getDatabase: databaseFactory });
@@ -148,6 +154,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+      const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
+      const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory });
+      if (socialHandled) return;
 
 
       const commandCenterResponse = await handleCommandCenterRequest({ method: request.method, pathname: url.pathname, actor, readBody: () => readJsonBody(request) });
