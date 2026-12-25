@@ -29,7 +29,7 @@ function configFor(provider, env) {
   if (!clientId || !clientSecret) throw fail("Application OAuth " + provider + " non configurée côté serveur.",503);
   if (!/^https:\/\//i.test(base)) throw fail("SOCIAL_OAUTH_CALLBACK_BASE_URL doit être une URL HTTPS.",503);
   const graphVersion = String(env.SOCIAL_META_GRAPH_VERSION || "");
-  if (d.kind === "meta" && !/^v\\d+\\.0$/.test(graphVersion)) throw fail("SOCIAL_META_GRAPH_VERSION doit être configurée (format vXX.0).",503);
+  if (d.kind === "meta" && !/^v\d+\.0$/.test(graphVersion)) throw fail("SOCIAL_META_GRAPH_VERSION doit être configurée (format vXX.0).",503);
   const versioned = d.kind === "meta" ? { auth:"https://www.facebook.com/" + graphVersion + "/dialog/oauth", token:"https://graph.facebook.com/" + graphVersion + "/oauth/access_token" } : {};
   return { ...d, ...versioned, clientId, clientSecret, callback:base + "/api/social/oauth/" + provider + "/callback" };
 }
@@ -72,7 +72,8 @@ async function bearer(url,token,fields) {
   const u=new URL(url); if(fields) u.searchParams.set("fields",fields);
   return jsonFetch(u.toString(),{headers:{authorization:"Bearer "+token}});
 }
-async function discover(provider,token,env) {\n  const graphVersion=String(env.SOCIAL_META_GRAPH_VERSION || "");
+async function discover(provider,token,env) {
+  const graphVersion=String(env.SOCIAL_META_GRAPH_VERSION || "");
   if(provider==="facebook" || provider==="instagram") {
     const me=await bearer("https://graph.facebook.com/" + graphVersion + "/me",token,"id,name");
     const pages=await bearer("https://graph.facebook.com/" + graphVersion + "/me/accounts",token,"id,name,access_token,instagram_business_account{id,username}");
