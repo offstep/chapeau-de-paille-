@@ -146,7 +146,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
       if(!token) throw fail("Jeton d'accès absent dans la réponse OAuth.",502);
       if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);\n      const found=await discover(provider,token,env);
       if(!found.length) throw fail("Aucun compte autorisé retourné par le fournisseur.",409);
-      const scopes=String(tokenData.scope || tokenData.scopes || SCOPES[provider].join(" ")).split(/[ ,]+/).filter(Boolean);
+      const scopes=String(tokenData.scope || tokenData.scopes || "").split(/[ ,]+/).filter(Boolean);
       await persistAccounts(sql,row.actor_id,provider,found,tokenData,scopes,env);
       redirect(response,successUrl(env,provider,"success")); return true;
     } catch(error) {
@@ -158,7 +158,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
 
   requirePresident(actor);
   if(platforms && request.method==="GET") {
-    return sendJson(response,200,{platforms:PLATFORMS.map(id=>({id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured:Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && env.SOCIAL_OAUTH_CALLBACK_BASE_URL),requestedScopes:SCOPES[id]}))});
+    return sendJson(response,200,{platforms:PLATFORMS.map(id=>({id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured:Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && env.SOCIAL_OAUTH_CALLBACK_BASE_URL && (DEFINITIONS[id].kind!=="meta" || /^v\\d+\\.0$/.test(String(env.SOCIAL_META_GRAPH_VERSION || "")))),requestedScopes:SCOPES[id]}))});
   }
   if(accounts && request.method==="GET") {
     const sql=databaseFactory(env);
