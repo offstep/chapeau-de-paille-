@@ -102,10 +102,10 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
   return {
     mode: "http",
     social: {
-      platforms: () => call("GET", "/api/social/platforms"),
-      accounts: () => call("GET", "/api/social/accounts"),
-      startOAuth: provider => call("POST", "/api/social/oauth/" + e(provider) + "/start", {}),
-      disconnect: accountId => call("DELETE", "/api/social/accounts/" + e(accountId))
+      platforms: () => call<{ platforms: Array<{ id: SocialProvider; name: string; configured: boolean; requestedScopes: string[] }> }>("GET", "/api/social/platforms"),
+      accounts: () => call<{ accounts: Array<{ id: string; platform: SocialProvider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> }> }>("GET", "/api/social/accounts"),
+      startOAuth: provider => call<{ provider: SocialProvider; authorizationUrl: string; expiresInSeconds: number }>("POST", "/api/social/oauth/" + e(provider) + "/start", {}),
+      disconnect: accountId => call<{ account: { id: string; platform: SocialProvider; status: string } }>("DELETE", "/api/social/accounts/" + e(accountId))
     },
     workspace: {
       overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),
