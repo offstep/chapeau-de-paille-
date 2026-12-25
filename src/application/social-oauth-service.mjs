@@ -7,7 +7,7 @@ const SCOPES = {
   facebook: ["pages_show_list","pages_read_engagement","pages_manage_posts","read_insights"],
   tiktok: ["user.info.basic","video.list","video.publish"],
   youtube: ["openid","profile","email","https://www.googleapis.com/auth/youtube.readonly","https://www.googleapis.com/auth/yt-analytics.readonly","https://www.googleapis.com/auth/youtube.upload"],
-  linkedin: ["openid","profile","w_member_social","r_organization_social","w_organization_social"]
+  linkedin: ["openid","profile","w_member_social","r_organization_social","w_organization_social","rw_organization_admin"]
 };
 const DEFINITIONS = {
   instagram: { auth:"https://www.facebook.com/v23.0/dialog/oauth", token:"https://graph.facebook.com/v23.0/oauth/access_token", id:"SOCIAL_META_CLIENT_ID", secret:"SOCIAL_META_CLIENT_SECRET", kind:"meta" },
@@ -108,7 +108,7 @@ async function discover(provider,token,env) {
 }
 async function persistAccounts(sql,actorId,provider,accounts,tokenData,scopes,env) {
   const seconds=Number(tokenData.expires_in || tokenData.expires_in_seconds);
-  const expires=Number.isFinite(seconds) && seconds>0 ? new Date(Date.now()+seconds*1000) : null;
+  const expires=!(provider==="instagram" || provider==="facebook") && Number.isFinite(seconds) && seconds>0 ? new Date(Date.now()+seconds*1000) : null;
   const refresh=tokenData.refresh_token || tokenData.data?.refresh_token || null;
   return sql.begin(async tx=>{
     const saved=[];
@@ -134,7 +134,8 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
     const provider=cb[1];
     try {
       const state=String(url.searchParams.get("state") || ""), code=String(url.searchParams.get("code") || "");
-      if(!state || state.length>256 || !code || code.length>4096) throw fail("Réponse OAuth invalide.");
+      const providerError=String(url.searchParams.get("error") || "");
+      if(!state || state.length>256 || (code && code.length>4096)) throw fail("Réponse OAuth invalide.");
       const sql=databaseFactory(env), hash=createHash("sha256").update(state).digest("hex");
       const rows=await sql.begin(async tx=>{
         const found=await tx.unsafe("SELECT s.id,s.actor_id,s.verifier_secret_ref,v.ciphertext,v.iv,v.auth_tag FROM social_oauth_states s LEFT JOIN integration_secret_vault v ON v.id=s.verifier_secret_ref WHERE s.state_hash=$1 AND s.provider=$2 AND s.consumed_at IS NULL AND s.expires_at>now() LIMIT 1 FOR UPDATE OF s",[hash,provider]);
@@ -142,8 +143,22 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
         await tx.unsafe("UPDATE social_oauth_states SET consumed_at=now() WHERE id=$1",[found[0].id]); return found;
       });
       const cfg=configFor(provider,env), row=rows[0];
+      if(providerError || !code) {
+        if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);
+        redirect(response,successUrl(env,provider,"error","authorization_denied"));
+        return true;
+      }
       const verifier=row.verifier_secret_ref && row.ciphertext ? decryptSecret(row,env).codeVerifier : null;
-      const tokenData=await exchange(provider,cfg,code,verifier);
+      let tokenData=await exchange(provider,cfg,code,verifier);
+      if(provider==="instagram" || provider==="facebook") {
+        const shortLivedToken=tokenData.access_token;
+        const extendedUrl=new URL(cfg.token);
+        extendedUrl.searchParams.set("grant_type","fb_exchange_token");
+        extendedUrl.searchParams.set("client_id",cfg.clientId);
+        extendedUrl.searchParams.set("client_secret",cfg.clientSecret);
+        extendedUrl.searchParams.set("fb_exchange_token",shortLivedToken);
+        tokenData=await jsonFetch(extendedUrl.toString());
+      }
       const token=tokenData.access_token || tokenData.data?.access_token;
       if(!token) throw fail("Jeton d'accès absent dans la réponse OAuth.",502);
       if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);
