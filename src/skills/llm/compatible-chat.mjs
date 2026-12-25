@@ -49,6 +49,9 @@ export function createCompatibleLlmExecutor({
   return async function executeSkill(request) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onAbort = () => controller.abort();
+    request.signal?.addEventListener("abort", onAbort, { once: true });
+    if (request.signal?.aborted) controller.abort();
     try {
       const response = await fetchImpl(endpoint, {
         method: "POST",
@@ -112,6 +115,7 @@ export function createCompatibleLlmExecutor({
       });
     } finally {
       clearTimeout(timer);
+      request.signal?.removeEventListener("abort", onAbort);
     }
   };
 }
