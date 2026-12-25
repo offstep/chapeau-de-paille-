@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPersistentSkillRuntime } from "../src/skills/service.mjs";
 
-test("la factory refuse de démarrer sans adaptateur LLM/executor explicite", async () => {
+test("la factory refuse de démarrer sans configuration LLM", async () => {
   await assert.rejects(
-    createPersistentSkillRuntime({ database: async () => [] }),
-    /adaptateur executor/
+    createPersistentSkillRuntime({ database: async () => [], env: {} }),
+    /Clé API absente/
   );
 });
 
