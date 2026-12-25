@@ -161,7 +161,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
 
   requirePresident(actor);
   if(platforms && request.method==="GET") {
-    return sendJson(response,200,{platforms:PLATFORMS.map(id=>({id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured:Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && env.SOCIAL_OAUTH_CALLBACK_BASE_URL && (DEFINITIONS[id].kind!=="meta" || /^v\\d+\\.0$/.test(String(env.SOCIAL_META_GRAPH_VERSION || "")))),requestedScopes:SCOPES[id]}))});
+    return sendJson(response,200,{platforms:PLATFORMS.map(id=>({id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured:Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && String(env.SOCIAL_OAUTH_CALLBACK_BASE_URL || "").startsWith("https://") && String(env.SOCIAL_OAUTH_SUCCESS_URL || "").startsWith("https://") && (DEFINITIONS[id].kind!=="meta" || /^v[0-9]+[.]0$/.test(String(env.SOCIAL_META_GRAPH_VERSION || "")))),requestedScopes:SCOPES[id]}))});
   }
   if(accounts && request.method==="GET") {
     const sql=databaseFactory(env);
