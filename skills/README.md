@@ -28,6 +28,12 @@ Le registre machine-readable est [registry.json](./registry.json). Il centralise
 | [resource-allocation](./resource-allocation/SKILL.md) | Arbitrer les ressources et capacités limitées |
 | [weekly-council](./weekly-council/SKILL.md) | Préparer et tracer le conseil hebdomadaire |
 | [research-verification](./research-verification/SKILL.md) | Rechercher et vérifier les informations et sources |
+| [orchestration-governance](./orchestration-governance/SKILL.md) | Contrôler la coordination des pôles, agents et missions |
+| [customer-acquisition](./customer-acquisition/SKILL.md) | Concevoir un processus mesurable d'acquisition client |
+| [revenue-engineering](./revenue-engineering/SKILL.md) | Évaluer prix, coûts, marges et modèles de revenus |
+| [content-production](./content-production/SKILL.md) | Préparer et contrôler les contenus avant publication |
+| [security-engineering](./security-engineering/SKILL.md) | Auditer défensivement les accès, données et dépendances |
+| [agent-evaluation](./agent-evaluation/SKILL.md) | Mesurer la qualité, la fiabilité et les coûts des agents |
 
 ## Cycle de vie et statuts
 
