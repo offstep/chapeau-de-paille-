@@ -108,11 +108,13 @@ async function discover(provider,token,env) {
 }
 async function persistAccounts(sql,actorId,provider,accounts,tokenData,scopes,env) {
   const seconds=Number(tokenData.expires_in || tokenData.expires_in_seconds);
-  const expires=!(provider==="instagram" || provider==="facebook") && Number.isFinite(seconds) && seconds>0 ? new Date(Date.now()+seconds*1000) : null;
   const refresh=tokenData.refresh_token || tokenData.data?.refresh_token || null;
   return sql.begin(async tx=>{
     const saved=[];
     for(const a of accounts) {
+      const expires=(provider==="instagram" || provider==="facebook") && a.metadata?.pageId
+        ? null
+        : Number.isFinite(seconds) && seconds>0 ? new Date(Date.now()+seconds*1000) : null;
       const secret=encryptSecret({accessToken:a.token,refreshToken:refresh},env);
       const vault=await tx.unsafe("INSERT INTO integration_secret_vault(ciphertext,iv,auth_tag,key_version,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[secret.ciphertext,secret.iv,secret.authTag,secret.keyVersion,actorId]);
       const rows=await tx.unsafe("INSERT INTO social_accounts(actor_id,platform,provider_account_id,display_name,username,scopes,token_secret_ref,expires_at,status,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'connected',$9::jsonb) ON CONFLICT(actor_id,platform,provider_account_id) DO UPDATE SET display_name=EXCLUDED.display_name,username=EXCLUDED.username,scopes=EXCLUDED.scopes,token_secret_ref=EXCLUDED.token_secret_ref,expires_at=EXCLUDED.expires_at,status='connected',metadata=EXCLUDED.metadata,updated_at=now() RETURNING id,platform,provider_account_id,display_name,username,scopes,expires_at,status,metadata,created_at,updated_at",[actorId,provider,a.id,a.name,a.username,scopes,vault[0].id,expires,JSON.stringify(a.metadata || {})]);
