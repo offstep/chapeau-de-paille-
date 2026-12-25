@@ -106,6 +106,7 @@ test("CORS autorise exactement le domaine de production du dashboard", async () 
     assert.equal(response.headers.get("access-control-allow-origin"), "https://chapeau-de-paille-dashboard.vercel.app");
     assert.match(response.headers.get("access-control-allow-headers") ?? "", /Authorization/i);
     assert.match(response.headers.get("access-control-allow-headers") ?? "", /Idempotency-Key/i);
+    assert.match(response.headers.get("access-control-allow-methods") ?? "", /DELETE/i);
   });
 });
 
