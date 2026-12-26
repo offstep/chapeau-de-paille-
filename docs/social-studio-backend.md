@@ -48,8 +48,20 @@ L'URL de succès est fixe, HTTPS et renvoie vers la route hash `#/social` du das
 1. Créer une application sur https://developers.facebook.com/apps/.
 2. Ajouter le produit Facebook Login (flux OAuth web) et les produits/API nécessaires pour gérer les Pages et Instagram professionnel.
 3. Dans les paramètres OAuth, activer le client OAuth Web et enregistrer les deux callbacks Instagram et Facebook listés plus haut.
-4. Demander les permissions : `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `read_insights`, `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`.
-5. Utiliser un compte Instagram professionnel lié à une Page Facebook. Les permissions avancées nécessitent App Review et accès avancé avant les connexions de comptes tiers.
+4. Pour Instagram sur une nouvelle application, utiliser **API setup with Unified login** (Facebook Login for Business), créer une configuration avec un jeton d'accès système, une expiration réglée sur Never, et sélectionner uniquement les comptes Instagram nécessaires. Les permissions sont définies dans la configuration Meta et ne sont pas envoyées comme paramètre `scope` par Chapeau de Paille.
+5. Enregistrer le callback Instagram exact dans les paramètres de la configuration Unified Login. Aucun rattachement à une Page Facebook n'est requis par ce parcours.
+6. Pour Facebook, conserver le flux OAuth classique et ses permissions `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `read_insights`.
+7. Les permissions avancées et les connexions de comptes tiers restent soumises à App Review et aux exigences de Meta.
+
+Variables backend Meta :
+- `SOCIAL_META_CLIENT_ID` : Meta App ID.
+- `SOCIAL_META_CLIENT_SECRET` : Meta App Secret (secret Vercel).
+- `SOCIAL_META_INSTAGRAM_CONFIG_ID` : ID de configuration Facebook Login for Business / Unified Login pour Instagram.
+- `SOCIAL_META_GRAPH_VERSION` : version Graph active.
+
+Le mode Unified Login est sélectionné automatiquement lorsque `SOCIAL_META_INSTAGRAM_CONFIG_ID` est présent. L'URL de connexion est construite par le backend avec un nouvel état aléatoire à usage unique ; ne pas réutiliser l'URL d'exemple Meta contenant le placeholder `<STATE>`. Le code n'envoie aucun paramètre `scope` et n'effectue pas l'échange legacy `fb_exchange_token` pour ce mode. Il découvre les comptes via `/me/assigned_instagram_accounts`.
+
+Pour une ancienne application Meta qui utilise encore le flux Instagram legacy, le mode doit être activé explicitement avec `SOCIAL_META_INSTAGRAM_LEGACY_ENABLED=true`. Ne pas définir cette variable pour la nouvelle application Chapeau de Paille.
 
 ### TikTok
 1. Créer une application sur https://developers.tiktok.com/.
@@ -75,7 +87,7 @@ L'URL de succès est fixe, HTTPS et renvoie vers la route hash `#/social` du das
 
 ### Variables secrètes à ajouter dans Vercel
 Ne pas les coller dans GitHub, dans le frontend ou dans un message. Les saisir uniquement dans Settings → Environment Variables du projet backend `chapeau-de-paille` :
-- Meta : `SOCIAL_META_CLIENT_ID`, `SOCIAL_META_CLIENT_SECRET`
+- Meta : `SOCIAL_META_CLIENT_ID`, `SOCIAL_META_CLIENT_SECRET`, `SOCIAL_META_INSTAGRAM_CONFIG_ID` (Instagram Unified Login)
 - TikTok : `SOCIAL_TIKTOK_CLIENT_KEY`, `SOCIAL_TIKTOK_CLIENT_SECRET`
 - Google : `SOCIAL_GOOGLE_CLIENT_ID`, `SOCIAL_GOOGLE_CLIENT_SECRET`
 - LinkedIn : `SOCIAL_LINKEDIN_CLIENT_ID`, `SOCIAL_LINKEDIN_CLIENT_SECRET`
@@ -95,8 +107,8 @@ Les routes de démarrage, de lecture et de déconnexion sont réservées au Pré
 Appliquer migrations/017_social_oauth_accounts.sql après les migrations précédentes. Cette PR ne lance aucune migration de production et ne déploie rien.
 
 ## Limites connues — pas encore activé
-- Les applications développeur, scopes, validations et accès avancés doivent être configurés et approuvés chez chaque fournisseur.
-- Meta utilise la version Graph configurée par SOCIAL_META_GRAPH_VERSION; Instagram nécessite un compte professionnel éligible relié à une Page.
+- Les applications développeur, permissions de configuration Meta, validations et accès avancés doivent être configurés et approuvés chez chaque fournisseur.
+- Meta utilise la version Graph configurée par SOCIAL_META_GRAPH_VERSION; Unified Login exige que le compte Instagram professionnel soit partagé dans la configuration business. Le flux Facebook classique peut toujours dépendre d'une Page.
 - TikTok peut limiter les publications publiques tant que l'application n'a pas passé son audit.
 - YouTube peut exiger la vérification du projet Google avant de lever les restrictions d'upload.
 - LinkedIn peut exiger l'approbation de l'accès Community Management pour les Pages et statistiques.
