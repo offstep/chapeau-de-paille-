@@ -117,3 +117,15 @@ Appliquer migrations/017_social_oauth_accounts.sql après les migrations précé
 
 ## Vérifications
 Tests unitaires sur les cinq plateformes, les frontières Président, l'absence de credentials et le refus fermé lorsque les applications OAuth ne sont pas configurées. Les tests n'effectuent aucun appel vers les fournisseurs.
+
+
+## Diagnostic des échecs OAuth
+
+Le callback écrit un événement JSON `social.oauth.callback.failed` dans les logs runtime du backend Vercel. Les champs sont limités à :
+- `provider` et `stage` (`state_validation`, `configuration`, `provider_callback`, `token_exchange`, `token_validation`, `identity`, `account_discovery`, `persistence`).
+- `error_name`, `status_code` et `http_status`.
+- Lorsque Meta les fournit : `provider_error_code`, `provider_error_subcode`, `provider_error_type` et `provider_trace_id` (`fbtrace_id`).
+
+Les messages bruts du fournisseur, URL, paramètres de requête, codes d'autorisation, états OAuth, jetons, secrets client et données SQL ne sont jamais sérialisés dans cet événement. Le redirect navigateur reste générique.
+
+Pour diagnostiquer une tentative, filtrer les logs runtime du projet backend sur `social.oauth.callback.failed`, puis relever le `stage` et les codes Meta. Ne pas demander à l'utilisateur de copier ou partager un secret Vercel.
