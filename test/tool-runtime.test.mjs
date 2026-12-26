@@ -78,3 +78,39 @@ test("shared executor still requires credentials for non-MCP providers", async (
     unregister();
   }
 });
+
+
+test("shared executor resolves an MCP proposal by its namespaced tool key", async () => {
+  const agentId = "11111111-1111-4111-8111-111111111111";
+  const toolId = "44444444-4444-4444-8444-444444444444";
+  const connectionId = "33333333-3333-4333-8333-333333333333";
+  const toolKey = "mcp_33333333333343338333333333333333_0123456789abcdef";
+  let called = false;
+  const unregister = registerIntegrationAdapter("mcp", {
+    test: async () => ({ ok: true }),
+    execute: async ({ toolId: receivedToolId, secret, input }) => {
+      called = true;
+      assert.equal(receivedToolId, toolId);
+      assert.equal(secret, null);
+      return { ok: true, output: { query: input.arguments.query } };
+    }
+  });
+  const database = {
+    unsafe: async query => query.includes("SELECT a.id AS agent_id") ? [{
+      agent_id: agentId, agent_status: "active", tool_id: toolId,
+      provider_id: "mcp", tool_key: toolKey, enabled: true,
+      provider_scopes: ["*"], granted: true, connection_id: connectionId,
+      secret_ref: null, ciphertext: null, iv: null, auth_tag: null
+    }] : []
+  };
+  try {
+    const executor = createIntegrationToolExecutor({ database });
+    const result = await executor.executeForAgent({
+      agentId, toolKey, input: { arguments: { query: "by-key" } }
+    });
+    assert.equal(called, true);
+    assert.deepEqual(result.output, { query: "by-key" });
+  } finally {
+    unregister();
+  }
+});
