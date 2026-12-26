@@ -26,9 +26,10 @@ async function readConnection(database, connectionId) {
   return row;
 }
 
-function makeConnector({ database, connection, secret, actor, toolId = null, clientFactory }) {
+function makeConnector({ database, connection, secret, actor, toolId = null, clientFactory, lookupHost }) {
   return createMcpConnector({
     ...(clientFactory ? { clientFactory } : {}),
+    ...(lookupHost ? { lookupHost } : {}),
     resolveConnection: async connectionId => {
       if (connectionId !== connection.id) fail("Connexion MCP non concordante.", 403);
       const current = await readConnection(database, connectionId);
@@ -65,14 +66,14 @@ function makeConnector({ database, connection, secret, actor, toolId = null, cli
   });
 }
 
-export function createMcpIntegrationAdapter({ databaseFactory, env = process.env, clientFactory } = {}) {
+export function createMcpIntegrationAdapter({ databaseFactory, env = process.env, clientFactory, lookupHost } = {}) {
   if (typeof databaseFactory !== "function") throw new TypeError("databaseFactory is required.");
   return Object.freeze({
     test: async ({ connection, secret }) => {
       const database = databaseFactory(env);
       try {
         const row = await readConnection(database, connection.id);
-        const connector = makeConnector({ database, connection: row, secret, actor: { id: "president-test", role: "president" }, clientFactory });
+        const connector = makeConnector({ database, connection: row, secret, actor: { id: "president-test", role: "president" }, clientFactory, lookupHost });
         const result = await connector.discover({ connectionId: row.id, actor: { id: "president-test", role: "president" } });
         return { ok: true, message: "Serveur MCP joignable : " + result.discoveredCount + " outil(s) détecté(s)." };
       } catch (error) {
@@ -88,7 +89,7 @@ export function createMcpIntegrationAdapter({ databaseFactory, env = process.env
       );
       const remoteToolName = bindings[0]?.remote_tool_name;
       if (!remoteToolName) fail("Outil MCP non approuvé ou liaison introuvable.", 403);
-      const connector = makeConnector({ database, connection: row, secret, actor: { id: agent.id, role: "agent" }, toolId, clientFactory });
+      const connector = makeConnector({ database, connection: row, secret, actor: { id: agent.id, role: "agent" }, toolId, clientFactory, lookupHost });
       const result = await connector.callTool({
         connectionId: row.id,
         actor: { id: agent.id, role: "agent" },
@@ -105,7 +106,7 @@ export function createMcpToolKey(connectionId, remoteToolName) {
   return "mcp_" + connectionId.replaceAll("-", "") + "_" + digest;
 }
 
-export async function discoverMcpConnection({ database, connectionId, actorId, env = process.env, clientFactory } = {}) {
+export async function discoverMcpConnection({ database, connectionId, actorId, env = process.env, clientFactory, lookupHost } = {}) {
   if (!database || typeof database.unsafe !== "function") throw new TypeError("database is required.");
   const rows = await database.unsafe(
     "SELECT c.id,c.status,c.metadata,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE c.id=$1 AND c.provider_id='mcp' LIMIT 1",
@@ -119,7 +120,8 @@ export async function discoverMcpConnection({ database, connectionId, actorId, e
     connection: row,
     secret,
     actor: { id: actorId, role: "president" },
-    clientFactory
+    clientFactory,
+    lookupHost
   });
   const discovered = await connector.discover({ connectionId, actor: { id: actorId, role: "president" } });
   const discoveredNames = discovered.tools.map(tool => tool.name);
