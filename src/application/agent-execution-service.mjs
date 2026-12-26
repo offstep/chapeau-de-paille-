@@ -111,13 +111,27 @@ export function createAgentExecutionService({
       ORDER BY t.name
       LIMIT 50
     `, [agentId]);
-    return rows.map(row => ({
-      tool: row.tool_key,
-      name: String(row.name ?? "").slice(0, 160),
-      description: String(row.description ?? "").slice(0, 2000),
-      inputSchema: row.input_schema,
-      server: row.server_name ?? null
-    }));
+    const available = [];
+    let totalBytes = 0;
+    for (const row of rows) {
+      let inputSchema = row.input_schema;
+      if (typeof inputSchema === "string") {
+        try { inputSchema = JSON.parse(inputSchema); } catch { continue; }
+      }
+      if (!inputSchema || typeof inputSchema !== "object" || Array.isArray(inputSchema)) continue;
+      const entry = {
+        tool: row.tool_key,
+        name: String(row.name ?? "").slice(0, 160),
+        description: String(row.description ?? "").slice(0, 1000),
+        inputSchema,
+        server: row.server_name ?? null
+      };
+      const entryBytes = Buffer.byteLength(JSON.stringify(entry), "utf8");
+      if (entryBytes > 8 * 1024 || totalBytes + entryBytes > 12 * 1024 || available.length >= 20) break;
+      available.push(entry);
+      totalBytes += entryBytes;
+    }
+    return available;
   }
 
   async function start({ missionId, profileInstanceId, idempotencyKey, actor }) {
