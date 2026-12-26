@@ -122,6 +122,8 @@ export async function discoverMcpConnection({ database, connectionId, actorId, e
     clientFactory
   });
   const discovered = await connector.discover({ connectionId, actor: { id: actorId, role: "president" } });
+  const discoveredNames = discovered.tools.map(tool => tool.name);
+  await database.unsafe("UPDATE integration_tools t SET enabled=false,updated_at=now() FROM integration_mcp_tool_bindings b WHERE b.tool_id=t.id AND b.connection_id=$1 AND NOT (b.remote_tool_name = ANY($2::text[]))", [connectionId, discoveredNames]);
   const saved = [];
   for (const tool of discovered.tools) {
     const toolKey = createMcpToolKey(connectionId, tool.name);
