@@ -28,7 +28,7 @@ Replace the feature-branch production deployment trigger with a build-only pull-
 
 | Question | Evidence / options | Decision | Reason |
 |---|---|---|---|
-| How to preserve PR #21? | Its branch adds Node 22, diagnostics, Supabase public Vite config and build verification. | Carry these exact build requirements into the isolated PR #18 follow-up. | Avoid losing the overlapping feature's build behavior. |
+| How to preserve PR #21 without breaking PR #18? | PR #18's package manifest has only dev/build/preview scripts and uses the older Neon dependency; PR #21 adds test/check scripts and Supabase dependency/config. | Keep Node 22 and the public build config; invoke test/check via `npm run ... --if-present`. | Checks run on branches that define them and do not break the older PR #18 branch or import unrelated auth code. |
 | How to validate PRs safely? | PR events can build an artifact without calling deploy-pages. | Run build/test on PRs; gate deploy and live verification to main only. | A preview is not claimed without an isolated Pages target. |
 | How to avoid cancellation races? | Existing single `github-pages` concurrency group is shared by all events. | Use a PR-number concurrency key for PRs and a ref-based key otherwise. | PR checks cannot cancel the main deployment. |
 | What base branches need PR checks? | PR #21 targets `main`; PR #18 targets `feat/mvp-operational-core`; this follow-up targets the PR #18 head branch. | Include those three target branches in `pull_request.branches`. | Ensure both original PRs and the stacked repair are validated. |
