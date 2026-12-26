@@ -1,4 +1,7 @@
 import Ajv2020 from "ajv/dist/2020.js";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { Agent } from "undici";
+import ipaddr from "ipaddr.js";
 
 const MAX_TOOL_ARGUMENT_BYTES = 32 * 1024;
 const MAX_TOOL_RESULT_BYTES = 256 * 1024;
@@ -103,13 +106,15 @@ export function createMcpConnector({
   audit,
   clientFactory = defaultClientFactory,
   fetchImpl = globalThis.fetch,
-  timeoutMs = 15_000
+  timeoutMs = 15_000,
+  lookupHost = (hostname) => dnsLookup(hostname, { all: true, verbatim: true })
 } = {}) {
   if (typeof resolveConnection !== "function") throw new TypeError("resolveConnection is required.");
   if (typeof authorize !== "function") throw new TypeError("authorize is required.");
   if (typeof audit !== "function") throw new TypeError("audit is required.");
   if (typeof clientFactory !== "function") throw new TypeError("clientFactory is invalid.");
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl is required.");
+  if (typeof lookupHost !== "function") throw new TypeError("lookupHost is required.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
     throw new RangeError("timeoutMs must be between 100 and 30000.");
   }
@@ -134,6 +139,36 @@ export function createMcpConnector({
       fail("Type d'authentification MCP non pris en charge dans cette version.", 501);
     }
 
+    // Resolve once, reject every non-global address, then pin the HTTP connector
+    // to this exact address set. This prevents DNS rebinding between validation
+    // and socket creation while retaining the hostname for TLS certificate checks.
+    let addresses;
+    try {
+      addresses = await Promise.race([
+        lookupHost(endpoint.hostname),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("DNS timeout")), timeoutMs))
+      ]);
+    } catch {
+      fail("Résolution DNS du serveur MCP impossible ou expirée.", 502);
+    }
+    if (!Array.isArray(addresses) || addresses.length === 0 ||
+        addresses.some(entry => {
+          try { return ipaddr.parse(entry.address).range() !== "unicast"; }
+          catch { return true; }
+        })) {
+      fail("Adresse réseau MCP privée, réservée ou non publique refusée.", 403);
+    }
+    const pinnedAddresses = addresses.map(entry => ({ address: entry.address, family: entry.family }));
+    let addressIndex = 0;
+    const dispatcher = new Agent({
+      connect: {
+        lookup(_hostname, options, callback) {
+          if (options?.all) return callback(null, pinnedAddresses);
+          const selected = pinnedAddresses[addressIndex++ % pinnedAddresses.length];
+          return callback(null, selected.address, selected.family);
+        }
+      }
+    });
     const boundedFetch = (input, init = {}) => {
       const requestUrl = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
       if (requestUrl.origin !== endpoint.origin || requestUrl.hostname !== endpoint.hostname) {
@@ -141,13 +176,16 @@ export function createMcpConnector({
       }
       return fetchImpl(input, {
         ...init,
+        dispatcher,
         redirect: "error",
         signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
       });
     };
 
-    const { client, transport } = await clientFactory({ endpoint, headers, fetchImpl: boundedFetch });
+    let client;
+    let transport;
     try {
+      ({ client, transport } = await clientFactory({ endpoint, headers, fetchImpl: boundedFetch, dispatcher }));
       await client.connect(transport);
       const result = await callback(client);
       await audit({
@@ -170,7 +208,8 @@ export function createMcpConnector({
       throw error;
     } finally {
       await transport?.terminateSession?.().catch?.(() => {});
-      await client.close?.().catch?.(() => {});
+      await client?.close?.().catch?.(() => {});
+      await dispatcher.close().catch(() => {});
     }
   }
 
