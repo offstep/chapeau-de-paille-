@@ -32,6 +32,8 @@ function configFor(provider, env) {
   if (d.kind === "meta" && !/^v\d+\.0$/.test(graphVersion)) throw fail("SOCIAL_META_GRAPH_VERSION doit être configurée (format vXX.0).",503);
   const versioned = d.kind === "meta" ? { auth:"https://www.facebook.com/" + graphVersion + "/dialog/oauth", token:"https://graph.facebook.com/" + graphVersion + "/oauth/access_token" } : {};
   const instagramConfigId = provider === "instagram" ? String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim() : "";
+  const legacyInstagramEnabled = provider === "instagram" && String(env.SOCIAL_META_INSTAGRAM_LEGACY_ENABLED || "").toLowerCase() === "true";
+  if(provider === "instagram" && !instagramConfigId && !legacyInstagramEnabled) throw fail("SOCIAL_META_INSTAGRAM_CONFIG_ID doit être configurée pour Meta Unified Login.",503);
   return { ...d, ...versioned, clientId, clientSecret, instagramConfigId, unifiedLogin:provider === "instagram" && Boolean(instagramConfigId), callback:base + "/api/social/oauth/" + provider + "/callback" };
 }
 function sendJson(res,status,payload) {
@@ -200,7 +202,12 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
 
   requirePresident(actor);
   if(platforms && request.method==="GET") {
-    return sendJson(response,200,{platforms:PLATFORMS.map(id=>({id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured:Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && String(env.SOCIAL_OAUTH_CALLBACK_BASE_URL || "").startsWith("https://") && String(env.SOCIAL_OAUTH_SUCCESS_URL || "").startsWith("https://") && (DEFINITIONS[id].kind!=="meta" || /^v[0-9]+[.]0$/.test(String(env.SOCIAL_META_GRAPH_VERSION || "")))),requestedScopes:SCOPES[id]}))});
+    return sendJson(response,200,{platforms:PLATFORMS.map(id=>{
+      const unifiedInstagram=id==="instagram" && Boolean(String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim());
+      const legacyInstagram=id==="instagram" && String(env.SOCIAL_META_INSTAGRAM_LEGACY_ENABLED || "").toLowerCase()==="true";
+      const configured=Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && String(env.SOCIAL_OAUTH_CALLBACK_BASE_URL || "").startsWith("https://") && String(env.SOCIAL_OAUTH_SUCCESS_URL || "").startsWith("https://") && (DEFINITIONS[id].kind!=="meta" || /^v[0-9]+[.]0$/.test(String(env.SOCIAL_META_GRAPH_VERSION || ""))) && (id!=="instagram" || unifiedInstagram || legacyInstagram));
+      return {id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured,loginMode:id==="instagram" ? (unifiedInstagram ? "unified" : legacyInstagram ? "legacy" : null) : undefined,requestedScopes:unifiedInstagram ? [] : SCOPES[id]};
+    })});
   }
   if(accounts && request.method==="GET") {
     const sql=databaseFactory(env);
