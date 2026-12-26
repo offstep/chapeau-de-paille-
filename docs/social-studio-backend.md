@@ -125,7 +125,8 @@ Le callback écrit un événement JSON `social.oauth.callback.failed` dans les l
 - `provider` et `stage` (`state_validation`, `configuration`, `provider_callback`, `token_exchange`, `token_validation`, `identity`, `account_discovery`, `persistence`).
 - `error_name`, `status_code` et `http_status`.
 - Lorsque Meta les fournit : `provider_error_code`, `provider_error_subcode`, `provider_error_type` et `provider_trace_id` (`fbtrace_id`).
+- Lorsque Google les fournit : `provider_error_code` (code HTTP Google), `provider_error_status` (statut structuré, par exemple `PERMISSION_DENIED`), `provider_error_reason` et `provider_error_domain` (premier élément de `error.errors`).
 
-Les messages bruts du fournisseur, URL, paramètres de requête, codes d'autorisation, états OAuth, jetons, secrets client et données SQL ne sont jamais sérialisés dans cet événement. Le redirect navigateur reste générique.
+Les champs Google `status`, `reason` et `domain` sont des chaînes bornées à 120 caractères et ajoutées uniquement après validation de leur type. Les messages bruts du fournisseur, corps de réponse, URL, paramètres de requête, codes d'autorisation, états OAuth, jetons, secrets client et données SQL ne sont jamais sérialisés dans cet événement. Le redirect navigateur reste générique.
 
-Pour diagnostiquer une tentative, filtrer les logs runtime du projet backend sur `social.oauth.callback.failed`, puis relever le `stage` et les codes Meta. Ne pas demander à l'utilisateur de copier ou partager un secret Vercel.
+Pour diagnostiquer une tentative, filtrer les logs runtime du projet backend sur `social.oauth.callback.failed`, puis relever le `stage` et les métadonnées structurées du fournisseur. Pour YouTube, `provider_error_reason=accessNotConfigured` indique notamment de vérifier l'activation de l'API sur le projet Google concerné ; ne pas conclure à une cause sans examiner le motif effectivement journalisé. Ne pas demander à l'utilisateur de copier ou partager un secret Vercel.
