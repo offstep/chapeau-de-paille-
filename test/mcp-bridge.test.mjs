@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMcpIntegrationAdapter, createMcpToolKey } from "../src/integrations/mcp-bridge.mjs";
-import { encryptSecret } from "../src/integrations/secret-vault.mjs";
 
 const env = { INTEGRATION_VAULT_KEY: "b".repeat(64) };
 const connectionId = "33333333-3333-4333-8333-333333333333";
