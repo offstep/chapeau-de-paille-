@@ -188,9 +188,12 @@ test("Instagram Unified Login callback exchanges code once and discovers all ass
       return new Response(JSON.stringify({access_token:"unified-system-token"}),{status:200,headers:{"content-type":"application/json"}});
     }
     if(parsed.pathname.endsWith("/me")) return new Response(JSON.stringify({id:"system-user-1",client_business_id:"business-1"}),{status:200,headers:{"content-type":"application/json"}});
-    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({data:[
-      {id:"ig-1",username:"brand_one"},{id:"ig-2",username:"brand_two"}
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts") && parsed.searchParams.get("after")==="cursor-2") return new Response(JSON.stringify({data:[
+      {id:"ig-2",username:"brand_two"}
     ]}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({data:[
+      {id:"ig-1",username:"brand_one"}
+    ],paging:{next:"https://graph.facebook.com/v27.0/system-user-1/assigned_instagram_accounts?fields=id%2Cusername&after=cursor-2"}}),{status:200,headers:{"content-type":"application/json"}});
     throw new Error("Unexpected Meta request: "+parsed.pathname);
   };
   try {
@@ -210,6 +213,7 @@ test("Instagram Unified Login callback exchanges code once and discovers all ass
     assert.equal(calls.filter(x=>x.url.includes("/oauth/access_token")).length,1);
     assert.equal(calls.some(x=>x.url.includes("/me/accounts")),false);
     assert.equal(calls.some(x=>x.url.includes("/assigned_instagram_accounts")),true);
+    assert.equal(calls.filter(x=>x.url.includes("/assigned_instagram_accounts")).length,2);
     assert.equal(response.headers.location.includes("unified-system-token"),false);
   } finally {
     globalThis.fetch=originalFetch;
@@ -316,6 +320,43 @@ test("Instagram callback rejects a state stored for another provider before call
     assert.equal(response.status,302);
     assert.equal(new URL(response.headers.location).searchParams.get("social_oauth"),"error");
     assert.equal(networkCalls,0);
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
+
+
+test("Instagram Unified Login rejects untrusted pagination URLs", async()=> {
+  const originalFetch=globalThis.fetch;
+  const sql={
+    begin:async callback=>callback({unsafe:async(query)=>query.startsWith("SELECT s.id") ? [{id:"state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null}] : []}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  let calls=0;
+  globalThis.fetch=async url=>{
+    calls++;
+    const parsed=new URL(url);
+    if(parsed.pathname.endsWith("/oauth/access_token")) return new Response(JSON.stringify({access_token:"unified-token"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/me")) return new Response(JSON.stringify({id:"system-user-1"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({data:[{id:"ig-1",username:"brand_one"}],paging:{next:"https://attacker.example/steal?token=secret"}}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected request");
+  };
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=one-time-state&code=authorization-code"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    assert.equal(new URL(response.headers.location).searchParams.get("social_oauth"),"error");
+    assert.equal(calls,3);
   } finally {
     globalThis.fetch=originalFetch;
   }
