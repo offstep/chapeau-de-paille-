@@ -17,5 +17,6 @@
 - [ ] Apply migration 017 in a non-production database and run integration tests against it.
 - [ ] Run repository CI and confirm dependency installation.
 - [ ] Add OAuth lifecycle and UI.
-- [ ] Add isolated end-to-end test against a disposable MCP server.
+- [x] Add in-process SDK-to-SDK Streamable HTTP protocol test with bearer forwarding and real tool invocation.
+- [ ] Add database-backed end-to-end test for discovery persistence, President approval, provider permission, tool grant, schema-change invalidation and revocation.
 - [ ] Obtain security review before enabling any production connection.
