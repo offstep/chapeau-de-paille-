@@ -35,7 +35,7 @@ As a contributor, I want pull requests to build and run checks without deploying
 **Independent test:** Trigger a pull-request workflow targeting each supported base branch and inspect job conditions and permissions.
 
 - Given a pull request targeting `main`, when the workflow runs, then build/tests execute and the deploy/live-verify jobs are skipped.
-- Given a pull request targeting `feat/mvp-operational-core` or `feat/command-center-ui-integration`, when the workflow runs, then the same build-only behavior applies.
+- Given a pull request targeting `feat/mvp-operational-core`, `feat/command-center-ui-integration`, or `feat/supabase-auth`, when the workflow runs, then the same build-only behavior applies.
 - Given a pull request, when its workflow runs, then it does not acquire the `github-pages` deployment environment or `pages:write` / `id-token:write` permissions.
 
 ### US2 — Main-only publication (Priority: P1)
@@ -62,7 +62,7 @@ As a maintainer, I want the Supabase Auth PR's build configuration retained in t
 
 ## Functional requirements
 
-- **FR-001**: The workflow MUST trigger pull-request validation for the three explicitly supported base branches: `main`, `feat/mvp-operational-core`, `feat/command-center-ui-integration`, and `feat/supabase-auth`.
+- **FR-001**: The workflow MUST trigger pull-request validation for the four explicitly supported base branches: `main`, `feat/mvp-operational-core`, `feat/command-center-ui-integration`, and `feat/supabase-auth`.
 - **FR-002**: Push-triggered Pages runs MUST be limited to `main`.
 - **FR-003**: The deploy job MUST require `github.ref == 'refs/heads/main'` and a non-pull-request event.
 - **FR-004**: The live-site verification job MUST use the same main-only event guard and depend on successful deployment.
