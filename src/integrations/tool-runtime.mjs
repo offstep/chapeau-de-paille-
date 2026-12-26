@@ -47,11 +47,12 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
           !row.provider_scopes.includes(row.tool_key) && !row.provider_scopes.includes("*")) {
         fail("La portée accordée à cet agent ne couvre pas cet outil.", 403);
       }
-      if (row.provider_id !== "mcp" && (!row.secret_ref || !row.ciphertext)) fail("Aucun secret actif n'est associé à la connexion.", 409);
+      if (row.secret_ref && !row.ciphertext) fail("Le secret référencé est absent du coffre-fort.", 409);
+      if (row.provider_id !== "mcp" && !row.secret_ref) fail("Aucun secret actif n'est associé à la connexion.", 409);
       const safeInput = validateIntegrationToolInput(row.provider_id, row.tool_key, input);
       const adapter = getIntegrationAdapter(row.provider_id);
       if (typeof adapter?.execute !== "function") fail("Aucun exécuteur n'est enregistré pour ce fournisseur.", 501);
-      const secret = row.secret_ref && row.ciphertext ? decryptSecret(row, env) : null;
+      const secret = row.secret_ref ? decryptSecret(row, env) : null;
       const outcome = await adapter.execute({
         toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
         connection: { id: row.connection_id, providerId: row.provider_id },
