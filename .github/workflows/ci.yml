@@ -39,6 +39,7 @@ jobs:
       - name: Run tests
         env:
           TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          MCP_E2E_DATABASE_URL: ${{ secrets.MCP_E2E_DATABASE_URL }}
         run: |
           set -o pipefail
           npm test 2>&1 | tee test.log
