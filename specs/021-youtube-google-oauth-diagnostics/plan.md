@@ -2,7 +2,7 @@
 
 **Feature**: 021-youtube-google-oauth-diagnostics  
 **Task**: CDP-2026-1227-001  
-**Status**: Approved for implementation — 2026-12-27
+**Status**: Implemented; convergence verified — 2026-12-27
 
 ## Technical context
 
@@ -30,10 +30,10 @@ No migrations, dependencies, environment variables, scopes, permissions, routes,
 
 ## Test strategy
 
-1. Add a deterministic YouTube callback test with mocked channels.list returning Google HTTP 403 and structured error metadata.
-2. Assert exactly one failure event, provider/stage/http status, Google numeric code/status/reason/domain.
-3. Assert raw Google message, OAuth state, authorization code, access token, client ID/secret and request URL are absent from logs and redirect.
-4. Run the focused OAuth test file, then npm run check and npm test.
+1. Added a deterministic YouTube callback test with mocked channels.list returning Google HTTP 403 and structured error metadata — passed.
+2. Asserted the failure event provider/stage/http status and Google numeric code/status/reason/domain — passed.
+3. Asserted raw Google message, OAuth state, authorization code, access token, client ID/secret and request URL are absent from logs and redirect — passed.
+4. GitHub Actions run 52023687342: npm run check passed, city dashboard build passed, npm test passed (148 tests, 0 failures).
 
 ## Risks and mitigations
 
