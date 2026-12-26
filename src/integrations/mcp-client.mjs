@@ -37,7 +37,7 @@ function validateEndpoint(endpoint, allowedHosts) {
   const allowed = Array.isArray(allowedHosts) && allowedHosts.some(item =>
     typeof item === "string" && item.toLowerCase() === host
   );
-  if (url.protocol !== "https:" || url.username || url.password || url.hash ||
+  if (url.protocol !== "https:" || (url.port && url.port !== "443") || url.username || url.password || url.hash ||
       !host || host === "localhost" || host.endsWith(".localhost") ||
       host.endsWith(".local") || host.endsWith(".internal") ||
       host === "metadata.google.internal" || host.startsWith("[") ||
@@ -116,6 +116,7 @@ export function createMcpConnector({
   async function withClient({ connectionId, actor, operation, toolName = null, approval = null }, callback) {
     const decision = await authorize({ connectionId, actor, operation, toolName, approval });
     if (!decision || decision.allowed !== true) {
+      await audit({ actorId: actor?.id ?? null, connectionId, operation, toolName, outcome: "denied" });
       fail(decision?.reason ?? "Accès MCP refusé par défaut.", decision?.statusCode ?? 403);
     }
 
@@ -140,7 +141,7 @@ export function createMcpConnector({
       return fetchImpl(input, {
         ...init,
         redirect: "error",
-        signal: init.signal ?? AbortSignal.timeout(timeoutMs)
+        signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
       });
     };
 
