@@ -34,7 +34,10 @@ The MCP client is now wired into the existing integration system:
 - Discovery persists each remote tool in `integration_tools` and binds it to the exact connection in `integration_mcp_tool_bindings`.
 - Discovered tools are disabled and untrusted. Discovery does not create agent grants.
 - The President approves an individual tool through `POST /api/tools/:toolId/mcp/approve`. Approval enables it, but an agent still needs the existing `integration_permissions` provider permission and `integration_grants` tool grant.
-- Agent execution uses the existing `POST /api/agents/:agentId/tools/:toolId/execute` route and `createIntegrationToolExecutor`; the MCP adapter rechecks the grant and connection before dispatch.
+- Direct agent tool execution uses the existing route and `createIntegrationToolExecutor`; the MCP adapter rechecks the grant and connection before dispatch.
+- The ECC reasoning context now receives only MCP tools that are simultaneously enabled, President-reviewed, connected, provider-authorized and individually granted to that agent. The model may propose one using its exact namespaced tool key and JSON arguments.
+- ECC proposals are persisted as pending decisions. The tool is not invoked until the President approves that proposal; approval then routes through the same shared executor and repeats the database authorization checks.
+- MCP tool proposals are size-bounded and classified high-risk by default; the per-action President approval remains mandatory.
 - A changed remote input schema resets approval and disables the tool until it is reviewed again.
 
 ### API flow
@@ -51,7 +54,7 @@ The MCP client is now wired into the existing integration system:
 - No arbitrary stdio/process spawning.
 - No arbitrary HTTP URL access: each endpoint hostname must be explicitly allowlisted.
 - No OAuth registration/callback flow; bearer token or unauthenticated servers only.
-- No automatic agent/model tool loop is added.
+- No unattended MCP execution loop is added: ECC can reason about and propose a granted MCP tool, but each action requires a separate President approval. It does not autonomously chain tool calls.
 - No tool is enabled for an agent merely because the remote server advertises it.
 - DNS egress controls and a dedicated isolated MCP end-to-end test are still required before production use.
 
@@ -65,4 +68,4 @@ The MCP client is now wired into the existing integration system:
 
 ## Status
 
-The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. A real SDK client/server protocol test now exercises Streamable HTTP in-process without contacting an external server. Migration 017 has only been prepared and tested on a disposable Neon branch, then discarded; it has not been applied to the main database. A database-backed end-to-end test and network egress hardening remain required before production.
+The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. ECC now receives only the MCP tools granted to its agent and can submit a bounded proposal for Presidential approval; the approval path dispatches through the shared executor. A real SDK client/server protocol test exercises Streamable HTTP in-process without contacting an external server. Migration 017 has been applied and schema-checked on a disposable Neon branch; it has not been applied to the main database. A database-backed lifecycle test and network egress hardening remain required before production.
