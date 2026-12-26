@@ -70,7 +70,10 @@ async function jsonFetch(url,options={}) {
     : Boolean(providerError && typeof providerError==="object" && providerError.code && providerError.code!=="ok");
   if(!response.ok || hasProviderError || data.error_description || nestedError) {
     const error=fail("Le fournisseur a refusé OAuth. Vérifie les scopes et l'application.",502);
-    const primitive=value=>(typeof value==="string" || typeof value==="number") ? String(value).slice(0,120) : null;
+    const primitive=value=>{
+      if(typeof value==="number") return Number.isFinite(value) ? value : null;
+      return typeof value==="string" ? value.slice(0,120) : null;
+    };
     error.providerDetails={
       httpStatus:response.status,
       code:primitive(details.code),
