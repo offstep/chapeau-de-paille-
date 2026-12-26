@@ -87,14 +87,30 @@ async function bearer(url,token,fields) {
   const u=new URL(url); if(fields) u.searchParams.set("fields",fields);
   return jsonFetch(u.toString(),{headers:{authorization:"Bearer "+token}});
 }
+async function graphCollection(url,token,graphVersion) {
+  const origin="https://graph.facebook.com";
+  const prefix="/" + graphVersion + "/";
+  let next=url, page=0;
+  const items=[];
+  while(next) {
+    const parsed=new URL(next);
+    if(parsed.origin!==origin || !parsed.pathname.startsWith(prefix)) throw fail("Pagination Meta invalide.",502);
+    if(++page>20) throw fail("Trop de pages de comptes Instagram retournées par Meta.",502);
+    const payload=await bearer(parsed.toString(),token);
+    if(!Array.isArray(payload.data)) throw fail("Réponse de comptes Instagram invalide.",502);
+    items.push(...payload.data);
+    next=payload.paging?.next || null;
+  }
+  return items;
+}
 async function discover(provider,token,env) {
   const graphVersion=String(env.SOCIAL_META_GRAPH_VERSION || "");
   if(provider==="instagram" && String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim()) {
     const graph="https://graph.facebook.com/" + graphVersion;
     const me=await bearer(graph + "/me",token,"id,client_business_id");
     if(!me.id) throw fail("Identité de l'intégration Meta introuvable.",502);
-    const assigned=await bearer(graph + "/" + encodeURIComponent(me.id) + "/assigned_instagram_accounts",token,"id,username");
-    return (assigned.data || []).filter(account=>account?.id).map(account=>({
+    const assigned=await graphCollection(graph + "/" + encodeURIComponent(me.id) + "/assigned_instagram_accounts?fields=id,username",token,graphVersion);
+    return assigned.filter(account=>account?.id).map(account=>({
       id:account.id,
       name:account.username ? "@" + account.username : "Instagram",
       username:account.username || null,
