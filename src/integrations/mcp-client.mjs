@@ -143,13 +143,19 @@ export function createMcpConnector({
     // to this exact address set. This prevents DNS rebinding between validation
     // and socket creation while retaining the hostname for TLS certificate checks.
     let addresses;
+    let dnsTimer;
     try {
       addresses = await Promise.race([
         lookupHost(endpoint.hostname),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("DNS timeout")), timeoutMs))
+        new Promise((_, reject) => {
+          dnsTimer = setTimeout(() => reject(new Error("DNS timeout")), timeoutMs);
+          dnsTimer.unref?.();
+        })
       ]);
     } catch {
       fail("Résolution DNS du serveur MCP impossible ou expirée.", 502);
+    } finally {
+      clearTimeout(dnsTimer);
     }
     if (!Array.isArray(addresses) || addresses.length === 0 ||
         addresses.some(entry => {
