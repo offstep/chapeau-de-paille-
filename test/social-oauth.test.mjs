@@ -60,12 +60,16 @@ test("OAuth configuration is enabled only when HTTPS callback and success URLs a
     SOCIAL_GOOGLE_CLIENT_ID:"google-id", SOCIAL_GOOGLE_CLIENT_SECRET:"google-secret",
     SOCIAL_LINKEDIN_CLIENT_ID:"li-id", SOCIAL_LINKEDIN_CLIENT_SECRET:"li-secret",
     SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",
     SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
     SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/social"
   };
   await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/platforms"),actor:president,env});
   const payload=JSON.parse(response.body);
   assert.deepEqual(payload.platforms.map(p=>p.configured),[true,true,true,true,true]);
+  const instagram=payload.platforms.find(p=>p.id==="instagram");
+  assert.equal(instagram.loginMode,"unified");
+  assert.deepEqual(instagram.requestedScopes,[]);
   const insecureResponse=responseStub();
   await handleSocialOAuthRequest({request:{method:"GET"},response:insecureResponse,url:new URL("https://api.example.com/api/social/platforms"),actor:president,env:{...env,SOCIAL_OAUTH_CALLBACK_BASE_URL:"http://api.example.com"}});
   assert.equal(JSON.parse(insecureResponse.body).platforms.every(p=>!p.configured),true);
@@ -210,4 +214,43 @@ test("Instagram Unified Login callback exchanges code once and discovers all ass
   } finally {
     globalThis.fetch=originalFetch;
   }
+});
+
+
+test("Instagram OAuth fails closed when neither Unified Login nor explicit legacy mode is configured", async()=> {
+  const response=responseStub();
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/social"
+  };
+  await assert.rejects(
+    ()=>handleSocialOAuthRequest({
+      request:{method:"POST"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/start"),
+      actor:president,env,databaseFactory:()=>{throw new Error("database must not be reached");}
+    }),
+    /SOCIAL_META_INSTAGRAM_CONFIG_ID doit être configurée/
+  );
+});
+
+test("Facebook OAuth keeps the legacy scope-based authorization flow", async()=> {
+  const response=responseStub();
+  const sql={begin:async callback=>callback({unsafe:async()=>[]})};
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/social"
+  };
+  await handleSocialOAuthRequest({
+    request:{method:"POST"},response,
+    url:new URL("https://api.example.com/api/social/oauth/facebook/start"),
+    actor:president,env,databaseFactory:()=>sql
+  });
+  const authorization=new URL(JSON.parse(response.body).authorizationUrl);
+  assert.equal(authorization.pathname,"/v27.0/dialog/oauth");
+  assert.equal(authorization.searchParams.has("config_id"),false);
+  assert.ok(authorization.searchParams.get("scope").includes("pages_show_list"));
 });
