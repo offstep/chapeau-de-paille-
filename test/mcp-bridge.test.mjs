@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createMcpIntegrationAdapter, createMcpToolKey } from "../src/integrations/mcp-bridge.mjs";
 
 const env = { INTEGRATION_VAULT_KEY: "b".repeat(64) };
+const lookupHost = async () => [{ address: "93.184.216.34", family: 4 }];
 const connectionId = "33333333-3333-4333-8333-333333333333";
 const toolId = "44444444-4444-4444-8444-444444444444";
 const agentId = "11111111-1111-4111-8111-111111111111";
@@ -57,7 +58,8 @@ test("MCP integration adapter invokes only a reviewed tool after rechecking data
   const adapter = createMcpIntegrationAdapter({
     databaseFactory: () => database,
     env,
-    clientFactory: fake.factory
+    clientFactory: fake.factory,
+    lookupHost
   });
   const result = await adapter.execute({
     toolKey: createMcpToolKey(connectionId, "documents.search"),
@@ -82,7 +84,7 @@ test("MCP integration adapter refuses a tool without an approved persistent bind
     }
   };
   const fake = fakeClientFactory();
-  const adapter = createMcpIntegrationAdapter({ databaseFactory: () => database, env, clientFactory: fake.factory });
+  const adapter = createMcpIntegrationAdapter({ databaseFactory: () => database, env, clientFactory: fake.factory, lookupHost });
   await assert.rejects(adapter.execute({
     toolKey: createMcpToolKey(connectionId, "documents.search"),
     toolId,
