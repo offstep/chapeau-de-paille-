@@ -29,7 +29,7 @@ Tools discovered from a server are returned as `requires_explicit_review`; disco
 
 The MCP client is now wired into the existing integration system:
 
-- `mcp` is a provider in the integration catalog (migration `017_mcp_tool_bindings.sql`).
+- `mcp` is a provider in the integration catalog (migration `018_mcp_tool_bindings.sql`).
 - Connection endpoint and exact host allowlist are stored in `integration_connections.metadata`; optional bearer credentials are encrypted in the existing `integration_secret_vault`.
 - Discovery persists each remote tool in `integration_tools` and binds it to the exact connection in `integration_mcp_tool_bindings`.
 - Discovered tools are disabled and untrusted. Discovery does not create agent grants.
@@ -60,8 +60,8 @@ The MCP client is now wired into the existing integration system:
 
 ## Remaining work before production
 
-1. Apply migration 017 to a disposable non-production database after confirming migrations 001–016 are applied.
-2. Run the real SDK-to-SDK Streamable HTTP protocol test in `test/mcp-protocol-e2e.test.mjs`. A disposable database-backed lifecycle test now exists in `test/mcp-database-e2e.test.mjs`; run it with `MCP_E2E_DATABASE_URL` pointing only to a disposable database with migrations 001–017 applied.
+1. Apply migration 018 to a disposable non-production database after confirming migrations 001–017 are applied.
+2. Run the real SDK-to-SDK Streamable HTTP protocol test in `test/mcp-protocol-e2e.test.mjs`. A disposable database-backed lifecycle test now exists in `test/mcp-database-e2e.test.mjs`; run it with `MCP_E2E_DATABASE_URL` pointing only to a disposable database with migrations 001–018 applied.
 3. The MCP client now resolves DNS once per connection, rejects any non-public/reserved answer, and pins the resolved address set in a dedicated Undici dispatcher while preserving hostname TLS verification. Deployment-level outbound firewall/egress restrictions are still required as defense in depth.
 4. Add OAuth/PKCE and richer connection lifecycle only in a separate reviewed slice if required.
 5. Add a UI for connection setup, discovery, review and per-agent grants.
