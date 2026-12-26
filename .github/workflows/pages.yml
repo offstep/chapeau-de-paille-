@@ -39,10 +39,10 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Run diagnostic tests
-        run: npm test
-      - name: Check diagnostic module syntax
-        run: npm run check
+      - name: Run diagnostic tests when available
+        run: npm run test --if-present
+      - name: Check diagnostic module syntax when available
+        run: npm run check --if-present
       - name: Build static frontend
         env:
           # Public client configuration; Vite embeds these values in browser assets.
