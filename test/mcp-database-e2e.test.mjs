@@ -31,7 +31,7 @@ function fixtureClientFactory(getSchema) {
 }
 
 test("MCP database lifecycle persists discovery, gates execution, and invalidates changed schemas", {
-  skip: !databaseUrl ? "Set MCP_E2E_DATABASE_URL to a disposable database with migrations 001–017 applied." : false
+  skip: !databaseUrl ? "Set MCP_E2E_DATABASE_URL to a disposable database with migrations 001–018 applied." : false
 }, async () => {
   const sql = postgres(databaseUrl, { max: 1, connect_timeout: 10 });
   const agentId = randomUUID();
