@@ -5,7 +5,7 @@
 
 ## Summary
 
-Replace the feature-branch production deployment trigger with a build-only pull-request path and a main-only publication gate. Preserve the Pages build requirements introduced by PR #21. Keep the repair isolated from both original PR branches.
+Replace the feature-branch production deployment trigger with a build-only pull-request path and a main-only publication gate. Preserve the Pages build requirements introduced by PR #21. Apply the same final workflow contract through isolated follow-ups based on PR #18 and PR #21; neither original branch is edited.
 
 ## Technical context
 
