@@ -58,11 +58,11 @@ The MCP client is now wired into the existing integration system:
 ## Remaining work before production
 
 1. Apply migration 017 to a disposable non-production database after confirming migrations 001–016 are applied.
-2. Run an isolated end-to-end test against a disposable MCP server, covering discovery, unauthenticated access, bearer auth, approval, permission/grant denial, schema-change invalidation and revocation.
+2. Run the real SDK-to-SDK Streamable HTTP protocol test in `test/mcp-protocol-e2e.test.mjs`; then add a disposable database-backed E2E for discovery persistence, President approval, permission/grant denial, schema-change invalidation and revocation.
 3. Enforce DNS resolution and outbound-network restrictions at the deployment/network layer to prevent DNS rebinding and access to private or metadata IP ranges. Hostname allowlisting alone is not a complete SSRF defense.
 4. Add OAuth/PKCE and richer connection lifecycle only in a separate reviewed slice if required.
 5. Add a UI for connection setup, discovery, review and per-agent grants.
 
 ## Status
 
-The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. CI passes for the current branch head. Migration 017 has not been applied to any database, no live MCP server has been connected, and production remains disabled pending isolated database/E2E and network-security validation.
+The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. A real SDK client/server protocol test now exercises Streamable HTTP in-process without contacting an external server. Migration 017 has only been prepared and tested on a disposable Neon branch, then discarded; it has not been applied to the main database. A database-backed end-to-end test and network egress hardening remain required before production.
