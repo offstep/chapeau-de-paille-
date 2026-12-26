@@ -25,14 +25,35 @@ The MCP client is an extension of the existing `src/integrations/` boundary. It 
 
 Tools discovered from a server are returned as `requires_explicit_review`; discovery never activates or grants a tool.
 
+## Existing integration bridge
+
+The MCP client is now wired into the existing integration system:
+
+- `mcp` is a provider in the integration catalog (migration `017_mcp_tool_bindings.sql`).
+- Connection endpoint and exact host allowlist are stored in `integration_connections.metadata`; optional bearer credentials are encrypted in the existing `integration_secret_vault`.
+- Discovery persists each remote tool in `integration_tools` and binds it to the exact connection in `integration_mcp_tool_bindings`.
+- Discovered tools are disabled and untrusted. Discovery does not create agent grants.
+- The President approves an individual tool through `POST /api/tools/:toolId/mcp/approve`. Approval enables it, but an agent still needs the existing `integration_permissions` provider permission and `integration_grants` tool grant.
+- Agent execution uses the existing `POST /api/agents/:agentId/tools/:toolId/execute` route and `createIntegrationToolExecutor`; the MCP adapter rechecks the grant and connection before dispatch.
+- A changed remote input schema resets approval and disables the tool until it is reviewed again.
+
+### API flow
+
+1. Create a connection: `POST /api/integrations/mcp/mcp` with `displayName`, `endpoint`, `allowedHosts`, and optional `bearerToken`.
+2. Test it using the existing `POST /api/connections/:connectionId/test` route.
+3. Discover and persist tools: `POST /api/connections/:connectionId/mcp/discover` (President only).
+4. Approve an individual tool: `POST /api/tools/:toolId/mcp/approve` (President only).
+5. Grant provider permission and tool grant through the existing integration administration routes.
+6. Execute using the existing agent tool execution route with `input: { arguments: {...} }`.
+
 ## Deliberate exclusions
 
 - No arbitrary stdio/process spawning.
 - No arbitrary HTTP URL access: each endpoint hostname must be explicitly allowlisted.
-- No OAuth registration/callback flow in this slice.
-- No persistence schema or API routes are added here.
+- No OAuth registration/callback flow; bearer token or unauthenticated servers only.
 - No automatic agent/model tool loop is added.
 - No tool is enabled for an agent merely because the remote server advertises it.
+- DNS egress controls and a dedicated isolated MCP end-to-end test are still required before production use.
 
 ## Required next integration steps
 
@@ -45,4 +66,4 @@ Tools discovered from a server are returned as `requires_explicit_review`; disco
 
 ## Status
 
-This module is an injectable runtime foundation. It is not wired to the HTTP API or database and is not production-enabled.
+The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. Migration 017 has not been applied to a real database, no live MCP server has been connected, and production remains disabled pending CI, security review and an isolated end-to-end test.
