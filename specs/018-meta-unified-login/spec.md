@@ -19,7 +19,7 @@ The desired outcome is that the President can connect an Instagram professional 
 - Exchange the authorization code server-side using Meta's versioned Graph OAuth endpoint.
 - Discover Instagram accounts assigned to the business integration through the Graph API's assigned Instagram accounts edge, not through Page linkage.
 - Encrypt the returned access token in the existing secret vault and persist account metadata without returning credentials to the browser.
-- Preserve the existing legacy Instagram flow when no Unified Login configuration is supplied, and preserve Facebook's separate legacy flow.
+- Preserve the legacy Instagram flow only when explicitly enabled with `SOCIAL_META_INSTAGRAM_LEGACY_ENABLED=true`, and preserve Facebook's separate legacy flow.
 - Add deterministic tests for URL construction, exchange behavior, discovery, state validation, and token persistence boundaries.
 
 ### Out of scope
@@ -38,7 +38,7 @@ As the President, I want to authorize Chapeau de Paille through the Meta Unified
 **Independent test:** With Meta app credentials and a valid Unified Login configuration ID, a POST to the Instagram OAuth start route returns a URL that uses the saved configuration and a server-generated state.
 
 - Given valid Meta credentials and a configuration ID, when Instagram OAuth starts, then the authorization URL contains the configuration ID and required Login for Business parameters and contains no `scope`.
-- Given missing credentials or an invalid/missing configuration ID for a Unified Login setup, when Instagram OAuth starts, then the server fails closed with a configuration error and does not create an OAuth state.
+- Given missing credentials or an invalid/missing configuration ID without explicit legacy opt-in, when Instagram OAuth starts, then the server fails closed with a configuration error and does not create an OAuth state.
 - Given a Facebook OAuth start request, when it is processed, then its existing scopes and authorization behavior remain unchanged.
 
 ### US2 — Exchange and discover the authorized Instagram assets (Priority: P1)
@@ -64,6 +64,7 @@ As the operator, I want the existing Facebook and other OAuth providers to keep 
 ## Functional requirements
 
 - **FR-001**: The system MUST read the Instagram Unified Login configuration ID from a backend-only environment variable named `SOCIAL_META_INSTAGRAM_CONFIG_ID`.
+- **FR-001a**: The system MUST fail closed if Instagram Unified Login is not configured, unless the legacy Instagram flow is explicitly enabled with `SOCIAL_META_INSTAGRAM_LEGACY_ENABLED=true`.
 - **FR-002**: The system MUST use the Meta App ID and App Secret already used by the Meta integration; it MUST NOT expose either value to the frontend.
 - **FR-003**: The Unified Login authorization request MUST omit the `scope` parameter because permissions are stored in the Meta configuration.
 - **FR-004**: The system MUST generate and validate a cryptographically random, single-use, provider-bound OAuth state with the existing ten-minute expiry.
