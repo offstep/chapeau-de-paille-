@@ -113,3 +113,101 @@ test("OAuth provider denial consumes state and returns to Social Studio instead 
   assert.equal(target.searchParams.get("reason"),"authorization_denied");
   assert.equal(target.hash,"#/social");
 });
+
+
+test("Instagram Unified Login builds a config_id authorization URL without scope", async()=> {
+  const response=responseStub();
+  const sql={begin:async callback=>callback({unsafe:async()=>[]})};
+  const env={
+    SOCIAL_META_CLIENT_ID:"1678537977083132",
+    SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"3118080091865480",
+    SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  await handleSocialOAuthRequest({
+    request:{method:"POST"},response,
+    url:new URL("https://api.example.com/api/social/oauth/instagram/start"),
+    actor:president,env,databaseFactory:()=>sql
+  });
+  assert.equal(response.status,200);
+  const payload=JSON.parse(response.body);
+  const authorization=new URL(payload.authorizationUrl);
+  assert.equal(authorization.origin,"https://www.facebook.com");
+  assert.equal(authorization.pathname,"/dialog/oauth");
+  assert.equal(authorization.searchParams.get("client_id"),"1678537977083132");
+  assert.equal(authorization.searchParams.get("config_id"),"3118080091865480");
+  assert.equal(authorization.searchParams.get("redirect_uri"),"https://api.example.com/api/social/oauth/instagram/callback");
+  assert.equal(authorization.searchParams.get("response_type"),"code");
+  assert.equal(authorization.searchParams.get("display"),"popup");
+  assert.equal(authorization.searchParams.get("override_default_response_type"),"true");
+  assert.equal(authorization.searchParams.get("prompt"),"login");
+  assert.equal(authorization.searchParams.has("scope"),false);
+  assert.ok(authorization.searchParams.get("state").length>=32);
+});
+
+test("Instagram Unified Login callback exchanges code once and discovers all assigned accounts", async()=> {
+  const originalFetch=globalThis.fetch;
+  const calls=[];
+  const savedAccounts=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async(query,params=[])=>{
+      if(query.startsWith("SELECT s.id")) return [{
+        id:"state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null
+      }];
+      if(query.startsWith("INSERT INTO integration_secret_vault")) return [{id:"vault-secret"}];
+      if(query.startsWith("INSERT INTO social_accounts")) {
+        const row={id:"social-"+savedAccounts.length,platform:params[1],provider_account_id:params[2],display_name:params[3],username:params[4],scopes:params[5],expires_at:params[7],status:"connected",metadata:JSON.parse(params[8])};
+        savedAccounts.push(row); return [row];
+      }
+      return [];
+    }}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social",
+    INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64")
+  };
+  globalThis.fetch=async(url,options={})=>{
+    const parsed=new URL(url); calls.push({url:parsed.toString(),method:options.method||"GET"});
+    if(parsed.pathname.endsWith("/oauth/access_token")) {
+      assert.equal(options.method||"GET","GET");
+      assert.equal(parsed.searchParams.get("client_id"),"meta-id");
+      assert.equal(parsed.searchParams.get("client_secret"),"meta-secret");
+      assert.equal(parsed.searchParams.get("code"),"authorization-code");
+      assert.equal(parsed.searchParams.get("redirect_uri"),"https://api.example.com/api/social/oauth/instagram/callback");
+      assert.equal(parsed.searchParams.has("grant_type"),false);
+      return new Response(JSON.stringify({access_token:"unified-system-token"}),{status:200,headers:{"content-type":"application/json"}});
+    }
+    if(parsed.pathname.endsWith("/me")) return new Response(JSON.stringify({id:"system-user-1",client_business_id:"business-1"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({data:[
+      {id:"ig-1",username:"brand_one"},{id:"ig-2",username:"brand_two"}
+    ]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Meta request: "+parsed.pathname);
+  };
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=one-time-state&code=authorization-code"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    assert.equal(savedAccounts.length,2);
+    assert.deepEqual(savedAccounts.map(x=>x.provider_account_id),["ig-1","ig-2"]);
+    assert.deepEqual(savedAccounts.map(x=>x.username),["brand_one","brand_two"]);
+    assert.equal(savedAccounts[0].metadata.clientBusinessId,"business-1");
+    assert.equal(savedAccounts[1].metadata.clientBusinessId,"business-1");
+    assert.ok(savedAccounts.every(x=>x.expires_at===null));
+    assert.equal(calls.filter(x=>x.url.includes("/oauth/access_token")).length,1);
+    assert.equal(calls.some(x=>x.url.includes("/me/accounts")),false);
+    assert.equal(calls.some(x=>x.url.includes("/assigned_instagram_accounts")),true);
+    assert.equal(response.headers.location.includes("unified-system-token"),false);
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
