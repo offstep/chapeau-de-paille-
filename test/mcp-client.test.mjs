@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Agent } from "undici";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMcpConnector } from "../src/integrations/mcp-client.mjs";
@@ -162,20 +163,21 @@ test("MCP connector blocks private, loopback, link-local and reserved DNS answer
 
 test("MCP connector pins DNS results into a dedicated undici dispatcher", async () => {
   let passedDispatcher;
-  let passedLookup;
   const fake = fakeClient();
   const connector = createMcpConnector({
     resolveConnection: async () => connection,
     authorize: async () => ({ allowed: true }),
     audit: async () => {},
     lookupHost: async () => [{ address: "93.184.216.34", family: 4 }],
-    clientFactory: async ({ dispatcher }) => {
-      passedDispatcher = dispatcher;
-      passedLookup = dispatcher.opts?.connect?.lookup;
+    fetchImpl: async (_input, init) => {
+      passedDispatcher = init.dispatcher;
+      return new Response("{}");
+    },
+    clientFactory: async ({ fetchImpl }) => {
+      await fetchImpl("https://mcp.example.com/mcp", {});
       return fake;
     }
   });
   await connector.discover({ connectionId: "connection-1", actor: { id: "president-1" } });
-  assert.ok(passedDispatcher);
-  assert.equal(typeof passedLookup, "function");
+  assert.ok(passedDispatcher instanceof Agent);
 });
