@@ -76,6 +76,8 @@ const loadIntegrations = async () => {
 
 export function OrganisationPage() { return <ConnectedList title="Organisation" lead="Rôles, unités et structure organisationnelle." load={loadOrganisation} />; }
 export function AgentsPage() { return <ConnectedList title="Agents" lead="Agents enregistrés, affectations et capacités." load={loadAgents} />; }
+type Mission = Awaited<ReturnType<typeof api.missions.list>>[number];
+
 type MissionWorkspaceApi = {
   projects: () => Promise<DataRecord[]>;
   poles: () => Promise<DataRecord[]>;
@@ -95,7 +97,7 @@ const missionPriorities: Record<string, string> = {
 
 export function MissionsPage() {
   const workspace = (api as unknown as { workspace: MissionWorkspaceApi }).workspace;
-  const [missions, setMissions] = useState<DataRecord[]>([]);
+  const [missions, setMissions] = useState<Mission[]>([]);
   const [projects, setProjects] = useState<DataRecord[]>([]);
   const [poles, setPoles] = useState<DataRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,7 +106,7 @@ export function MissionsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<DataRecord | null>(null);
+  const [editing, setEditing] = useState<Mission | null>(null);
   const [title, setTitle] = useState("");
   const [objective, setObjective] = useState("");
   const [instructions, setInstructions] = useState("");
@@ -122,7 +124,7 @@ export function MissionsPage() {
       const [missionRows, projectRows, poleRows] = await Promise.all([
         api.missions.list(), workspace.projects(), workspace.poles()
       ]);
-      setMissions(missionRows as DataRecord[]);
+      setMissions(missionRows);
       setProjects(projectRows);
       setPoles(poleRows);
     } catch (cause) {
@@ -140,7 +142,7 @@ export function MissionsPage() {
     setStatus("proposed"); setProgress("0"); setError(""); setNotice(""); setFormOpen(true);
   }
 
-  function openEdit(mission: DataRecord) {
+  function openEdit(mission: Mission) {
     setEditing(mission); setTitle(String(mission.title ?? ""));
     setObjective(String(mission.objective ?? "")); setInstructions(String(mission.instructions ?? ""));
     setPriority(String(mission.priority ?? "normal")); setProjectId(String(mission.project_id ?? ""));
@@ -175,7 +177,7 @@ export function MissionsPage() {
     }
   }
 
-  async function routeMission(mission: DataRecord) {
+  async function routeMission(mission: Mission) {
     setBusyId(String(mission.id)); setError(""); setNotice("");
     try {
       const result = await workspace.routeMission(String(mission.id));
@@ -265,7 +267,7 @@ export function MissionsPage() {
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
             <span>Priorité : {missionPriorities[String(mission.priority)] ?? String(mission.priority ?? "Normale")}</span>
             <span>Avancement : {Number(mission.progress ?? 0)}%</span>
-            {mission.unit_name && <span>Pôle : {String(mission.unit_name)}</span>}
+            {mission.unit_name != null && String(mission.unit_name).trim() !== "" && <span>Pôle : {String(mission.unit_name)}</span>}
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: Math.max(0, Math.min(100, Number(mission.progress ?? 0))) + "%" }} /></div>
           <div className="mt-3 flex flex-wrap gap-2">
