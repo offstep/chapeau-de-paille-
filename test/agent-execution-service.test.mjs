@@ -144,6 +144,6 @@ test("reasoning receives only the MCP tools already granted and reviewed for its
   const { service, calls } = setup({ availableTools });
   await service.start({ ...ids, idempotencyKey: "mission-run-006", actor: president });
   const prompt = calls.find(call => call.providerCall)?.promptPayload;
-  assert.deepEqual(prompt.mission.context.availableTools.map(tool => tool.tool), [availableTools[0].tool]);
+  assert.deepEqual(prompt.mission.context.availableTools.map(tool => tool.tool), [availableTools[0].tool_key]);
   assert.equal(prompt.mission.context.availableTools[0].server, "approved-docs");
 });
