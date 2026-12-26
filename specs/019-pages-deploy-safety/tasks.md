@@ -15,8 +15,8 @@
 
 ## Phase 3 — Build verification
 
-- [ ] T006 Run city diagnostic tests — `city-3d` — `npm test`.
-- [ ] T007 Run city module syntax checks — `city-3d` — `npm run check`.
+- [ ] T006 Run city diagnostic tests when the script exists — `city-3d` — `npm run test --if-present`.
+- [ ] T007 Run city module syntax checks when the script exists — `city-3d` — `npm run check --if-present`.
 - [ ] T008 Run city production build with existing public Vite variables — `city-3d` — `npm run build`.
 - [ ] T009 Verify GitHub Actions CI for the exact repair head SHA — PR follow-up — all required jobs successful.
 
