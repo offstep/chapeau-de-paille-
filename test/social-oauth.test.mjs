@@ -510,3 +510,78 @@ test("Instagram OAuth diagnostics identify secret-vault persistence failures", a
     console.error=originalError;
   }
 });
+
+
+test("YouTube Google API diagnostics identify structured account-discovery failures without logging secrets", async()=>{
+  const originalFetch=globalThis.fetch;
+  const originalError=console.error;
+  const logs=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async query=>query.startsWith("SELECT s.id") ? [{
+      id:"youtube-state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null
+    }] : []}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_GOOGLE_CLIENT_ID:"google-client-id-sensitive",
+    SOCIAL_GOOGLE_CLIENT_SECRET:"google-client-secret-sensitive",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  globalThis.fetch=async(url,options={})=>{
+    const parsed=new URL(url);
+    if(parsed.hostname==="oauth2.googleapis.com" && parsed.pathname==="/token") {
+      assert.equal(options.method,"POST");
+      return new Response(JSON.stringify({access_token:"google-access-token-sensitive",expires_in:3600,scope:"youtube.readonly"}),{status:200,headers:{"content-type":"application/json"}});
+    }
+    if(parsed.hostname==="www.googleapis.com" && parsed.pathname==="/youtube/v3/channels") {
+      assert.equal(parsed.searchParams.get("part"),"snippet");
+      assert.equal(parsed.searchParams.get("mine"),"true");
+      return new Response(JSON.stringify({
+        error:{
+          code:403,
+          message:"raw Google message must never appear in logs",
+          status:"PERMISSION_DENIED",
+          errors:[{domain:"youtube.quota",reason:"accessNotConfigured"}]
+        }
+      }),{status:403,headers:{"content-type":"application/json"}});
+    }
+    throw new Error("Unexpected Google request: "+parsed.hostname+parsed.pathname);
+  };
+  console.error=(...args)=>logs.push(args.join(" "));
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/youtube/callback?state=youtube-state-sensitive&code=youtube-code-sensitive"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    const redirectUrl=new URL(response.headers.location);
+    assert.equal(redirectUrl.searchParams.get("social_oauth"),"error");
+    assert.equal(redirectUrl.searchParams.get("reason"),"authorization");
+    assert.equal(logs.length,1);
+    const event=JSON.parse(logs[0]);
+    assert.equal(event.event,"social.oauth.callback.failed");
+    assert.equal(event.provider,"youtube");
+    assert.equal(event.stage,"account_discovery");
+    assert.equal(event.http_status,403);
+    assert.equal(event.provider_error_code,403);
+    assert.equal(event.provider_error_status,"PERMISSION_DENIED");
+    assert.equal(event.provider_error_reason,"accessNotConfigured");
+    assert.equal(event.provider_error_domain,"youtube.quota");
+    const serialized=JSON.stringify(event)+" "+response.headers.location;
+    for(const secret of [
+      "raw Google message must never appear in logs",
+      "google-client-id-sensitive",
+      "google-client-secret-sensitive",
+      "google-access-token-sensitive",
+      "youtube-state-sensitive",
+      "youtube-code-sensitive",
+      "www.googleapis.com/youtube/v3/channels"
+    ]) assert.equal(serialized.includes(secret),false);
+  } finally {
+    globalThis.fetch=originalFetch;
+    console.error=originalError;
+  }
+});
