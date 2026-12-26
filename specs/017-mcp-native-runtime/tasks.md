@@ -14,7 +14,7 @@
 - [x] Add explicit President approval endpoint; schema changes revoke prior approval.
 - [x] Route agent execution through the existing integration executor, provider permissions and tool grants.
 - [x] Add adapter tests for persistent grants and rejection of unapproved tools.
-- [x] Apply migration 017 to a disposable Neon branch and verify the created provider, table and indexes; production database remains untouched.\n- [ ] Add automated database-backed lifecycle coverage on a disposable database.
+- [x] Apply migration 018 to a disposable Neon branch and verify the created provider, table and indexes; production database remains untouched.\n- [ ] Add automated database-backed lifecycle coverage on a disposable database.
 - [ ] Run repository CI and confirm dependency installation.
 - [ ] Add OAuth lifecycle and UI.
 - [x] Add in-process SDK-to-SDK Streamable HTTP protocol test with bearer forwarding and real tool invocation.
