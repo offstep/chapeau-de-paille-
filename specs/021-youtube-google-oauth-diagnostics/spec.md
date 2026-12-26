@@ -2,7 +2,7 @@
 
 **Branch**: `021-youtube-google-oauth-diagnostics`  
 **Date**: 2026-12-27  
-**Status**: Draft — isolated diagnostic repair  
+**Status**: Implemented; validation passed — 2026-12-27  
 **Task**: `CDP-2026-1227-001`  
 **Owner / approving authority**: President
 
