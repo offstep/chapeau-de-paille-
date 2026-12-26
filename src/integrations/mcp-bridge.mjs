@@ -13,14 +13,32 @@ function tokenFrom(secret) {
   return token;
 }
 
+function normalizeConnectionMetadata(value) {
+  let metadata = value;
+  // PostgreSQL drivers normally decode JSONB, but some adapters/configurations
+  // return it as serialized text. Normalize both representations at the boundary.
+  if (typeof metadata === "string") {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      fail("Métadonnées de connexion MCP illisibles.", 409);
+    }
+  }
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    fail("Métadonnées de connexion MCP invalides.", 409);
+  }
+  return metadata;
+}
+
 async function readConnection(database, connectionId) {
   const rows = await database.unsafe(
-    "SELECT id,status,metadata FROM integration_connections WHERE id=$1 AND provider_id='mcp' LIMIT 1",
+    "SELECT id,status,metadata FROM integration_connections WHERE id=$1::uuid AND provider_id='mcp' LIMIT 1",
     [connectionId]
   );
   const row = rows[0];
   if (!row) fail("Connexion MCP introuvable.", 404);
-  if (typeof row.metadata?.endpoint !== "string" || !Array.isArray(row.metadata?.allowedHosts)) {
+  row.metadata = normalizeConnectionMetadata(row.metadata);
+  if (typeof row.metadata.endpoint !== "string" || !Array.isArray(row.metadata.allowedHosts)) {
     fail("Endpoint ou allowlist MCP absent des métadonnées.", 409);
   }
   return row;
