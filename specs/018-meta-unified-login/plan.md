@@ -10,7 +10,7 @@ Add a narrowly scoped Unified Login variant to the existing Instagram OAuth prov
 - The authorization URL supplied by the user contains `config_id`, `display=popup`, `override_default_response_type=true`, and `prompt=login`. The generated placeholder state in Meta's sample URL is not used; the backend must continue generating the actual state for every start request.
 - The Unified Login configuration owns its permissions, so the authorization request must omit `scope`.
 - The authorization-code exchange is a GET to `https://graph.facebook.com/{version}/oauth/access_token`. The Unified Login result is a business integration token; do not run the legacy `fb_exchange_token` exchange.
-- Keep the feature flag as a backend environment value `SOCIAL_META_INSTAGRAM_CONFIG_ID`. Do not place the config ID or secrets in frontend code.
+- Keep the configuration ID as a backend environment value `SOCIAL_META_INSTAGRAM_CONFIG_ID`. Do not place the config ID or secrets in frontend code. Require explicit `SOCIAL_META_INSTAGRAM_LEGACY_ENABLED=true` to retain the old Instagram flow for older Meta apps.
 - The Meta App ID and App Secret remain `SOCIAL_META_CLIENT_ID` and `SOCIAL_META_CLIENT_SECRET`.
 - Token expiration is configuration-dependent. Persist an expiry only if Meta actually returns one; do not assume that every system-user token is non-expiring.
 
