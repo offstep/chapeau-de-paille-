@@ -45,6 +45,7 @@ function setup(overrides = {}) {
     authorize: async request => { authEvents.push(request); return { allowed: true }; },
     audit: async event => { auditEvents.push(event); },
     clientFactory: async () => fake,
+    lookupHost: async () => [{ address: "93.184.216.34", family: 4 }],
     ...overrides
   });
   return { connector, auditEvents, authEvents, fake };
@@ -144,4 +145,37 @@ test("MCP connector never accepts secrets in tool arguments", async () => {
 test("official MCP SDK exports the Streamable HTTP client used by the adapter", () => {
   assert.equal(typeof Client, "function");
   assert.equal(typeof StreamableHTTPClientTransport, "function");
+});
+
+
+test("MCP connector blocks private, loopback, link-local and reserved DNS answers", async () => {
+  for (const address of ["127.0.0.1", "10.0.0.8", "169.254.169.254", "192.168.1.2", "::1", "fc00::1", "fe80::1"]) {
+    const { connector } = setup({
+      lookupHost: async () => [{ address, family: address.includes(":") ? 6 : 4 }]
+    });
+    await assert.rejects(
+      connector.discover({ connectionId: "connection-1", actor: { id: "president-1" } }),
+      error => error.statusCode === 403
+    );
+  }
+});
+
+test("MCP connector pins DNS results into a dedicated undici dispatcher", async () => {
+  let passedDispatcher;
+  let passedLookup;
+  const fake = fakeClient();
+  const connector = createMcpConnector({
+    resolveConnection: async () => connection,
+    authorize: async () => ({ allowed: true }),
+    audit: async () => {},
+    lookupHost: async () => [{ address: "93.184.216.34", family: 4 }],
+    clientFactory: async ({ dispatcher }) => {
+      passedDispatcher = dispatcher;
+      passedLookup = dispatcher.opts?.connect?.lookup;
+      return fake;
+    }
+  });
+  await connector.discover({ connectionId: "connection-1", actor: { id: "president-1" } });
+  assert.ok(passedDispatcher);
+  assert.equal(typeof passedLookup, "function");
 });
