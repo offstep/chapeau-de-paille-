@@ -31,7 +31,8 @@ function configFor(provider, env) {
   const graphVersion = String(env.SOCIAL_META_GRAPH_VERSION || "");
   if (d.kind === "meta" && !/^v\d+\.0$/.test(graphVersion)) throw fail("SOCIAL_META_GRAPH_VERSION doit être configurée (format vXX.0).",503);
   const versioned = d.kind === "meta" ? { auth:"https://www.facebook.com/" + graphVersion + "/dialog/oauth", token:"https://graph.facebook.com/" + graphVersion + "/oauth/access_token" } : {};
-  return { ...d, ...versioned, clientId, clientSecret, callback:base + "/api/social/oauth/" + provider + "/callback" };
+  const instagramConfigId = provider === "instagram" ? String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim() : "";
+  return { ...d, ...versioned, clientId, clientSecret, instagramConfigId, unifiedLogin:provider === "instagram" && Boolean(instagramConfigId), callback:base + "/api/social/oauth/" + provider + "/callback" };
 }
 function sendJson(res,status,payload) {
   res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
@@ -63,6 +64,14 @@ function pkcePair() {
   return { verifier, challenge:createHash("sha256").update(verifier).digest("base64url") };
 }
 async function exchange(provider,cfg,code,verifier) {
+  if(provider === "instagram" && cfg.unifiedLogin) {
+    const unifiedUrl = new URL(cfg.token);
+    unifiedUrl.searchParams.set("client_id",cfg.clientId);
+    unifiedUrl.searchParams.set("client_secret",cfg.clientSecret);
+    unifiedUrl.searchParams.set("code",code);
+    unifiedUrl.searchParams.set("redirect_uri",cfg.callback);
+    return jsonFetch(unifiedUrl.toString());
+  }
   const body=new URLSearchParams({client_id:cfg.clientId,client_secret:cfg.clientSecret,code,redirect_uri:cfg.callback,grant_type:"authorization_code"});
   if(verifier) body.set("code_verifier",verifier);
   if(cfg.kind==="meta") {
@@ -78,6 +87,19 @@ async function bearer(url,token,fields) {
 }
 async function discover(provider,token,env) {
   const graphVersion=String(env.SOCIAL_META_GRAPH_VERSION || "");
+  if(provider==="instagram" && String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim()) {
+    const graph="https://graph.facebook.com/" + graphVersion;
+    const me=await bearer(graph + "/me",token,"id,client_business_id");
+    if(!me.id) throw fail("Identité de l'intégration Meta introuvable.",502);
+    const assigned=await bearer(graph + "/" + encodeURIComponent(me.id) + "/assigned_instagram_accounts",token,"id,username");
+    return (assigned.data || []).filter(account=>account?.id).map(account=>({
+      id:account.id,
+      name:account.username ? "@" + account.username : "Instagram",
+      username:account.username || null,
+      token,
+      metadata:{clientBusinessId:me.client_business_id || null,loginMode:"unified",accountType:"instagram_professional"}
+    }));
+  }
   if(provider==="facebook" || provider==="instagram") {
     const me=await bearer("https://graph.facebook.com/" + graphVersion + "/me",token,"id,name");
     const pages=await bearer("https://graph.facebook.com/" + graphVersion + "/me/accounts",token,"id,name,access_token,instagram_business_account{id,username}");
@@ -152,7 +174,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
       }
       const verifier=row.verifier_secret_ref && row.ciphertext ? decryptSecret(row,env).codeVerifier : null;
       let tokenData=await exchange(provider,cfg,code,verifier);
-      if(provider==="instagram" || provider==="facebook") {
+      if(provider==="facebook" || (provider==="instagram" && !cfg.unifiedLogin)) {
         const shortLivedToken=tokenData.access_token;
         const extendedUrl=new URL(cfg.token);
         extendedUrl.searchParams.set("grant_type","fb_exchange_token");
@@ -187,7 +209,15 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
   }
   if(start && request.method==="POST") {
     const provider=start[1], cfg=configFor(provider,env), state=randomBytes(32).toString("base64url");
-    const params=new URLSearchParams({client_id:cfg.clientId,redirect_uri:cfg.callback,response_type:"code",scope:SCOPES[provider].join(provider==="youtube" || provider==="linkedin" ? " " : ","),state});
+    const params=new URLSearchParams({client_id:cfg.clientId,redirect_uri:cfg.callback,response_type:"code",state});
+    if(provider==="instagram" && cfg.unifiedLogin) {
+      params.set("config_id",cfg.instagramConfigId);
+      params.set("display","popup");
+      params.set("override_default_response_type","true");
+      params.set("prompt","login");
+    } else {
+      params.set("scope",SCOPES[provider].join(provider==="youtube" || provider==="linkedin" ? " " : ","));
+    }
     let verifierRecord=null;
     if(isPkce(provider)) {
       const pair=pkcePair(); params.set("code_challenge",pair.challenge); params.set("code_challenge_method","S256");
@@ -203,7 +233,8 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
       }
       await tx.unsafe("INSERT INTO social_oauth_states(actor_id,provider,state_hash,verifier_secret_ref,expires_at) VALUES($1,$2,$3,$4,$5)",[actor.actorId,provider,createHash("sha256").update(state).digest("hex"),ref,new Date(Date.now()+10*60*1000)]);
     });
-    return sendJson(response,200,{provider,authorizationUrl:cfg.auth+"?"+params.toString(),expiresInSeconds:600});
+    const authorizationBase=provider==="instagram" && cfg.unifiedLogin ? "https://www.facebook.com/dialog/oauth" : cfg.auth;
+    return sendJson(response,200,{provider,authorizationUrl:authorizationBase+"?"+params.toString(),expiresInSeconds:600});
   }
   if(acct && request.method==="DELETE") {
     const sql=databaseFactory(env);
