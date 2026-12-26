@@ -21,7 +21,7 @@ const instance = {
 };
 function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}', auditFails = false, availableTools = [] } = {}) {
   const calls = [];
-  const database = { unsafe: async (query, values) => { calls.push({ query, values }); return query.includes("FROM agent_profile_instances i") ? [instanceRow] : query.includes("SELECT t.tool_key") ? availableTools : []; } };
+  const database = { unsafe: async (query, values) => { calls.push({ query, values }); if (query.includes("FROM agent_profile_instances i")) return [instanceRow]; if (query.includes("SELECT t.tool_key")) return availableTools; if (query.includes("INSERT INTO decisions")) return [{ id: "decision-1" }]; return []; } };
   const repository = {
     createExecution: async input => { calls.push({ createExecution: input }); return { duplicate: false, execution: { id: ids.executionId, status: "queued" } }; },
     transition: async input => { calls.push({ transition: input }); return { id: ids.executionId, status: input.to }; },
@@ -134,7 +134,7 @@ test("ignores client-supplied model, provider, budgets and tool grants", async (
 
 test("reasoning receives only the MCP tools already granted and reviewed for its agent", async () => {
   const availableTools = [{
-    tool: "mcp_33333333333343338333333333333333_0123456789abcdef",
+    tool_key: "mcp_33333333333343338333333333333333_0123456789abcdef",
     name: "documents.search",
     description: "Search approved documents",
     input_schema: { type: "object", properties: { query: { type: "string" } } },
