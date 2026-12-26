@@ -24,6 +24,8 @@ import { normalizeProviderTokenUsage, validateSkillUsage } from "./domain/skill-
 import { getSkillUsageOverview, recordSkillUsage } from "./repositories/skill-usage-repository.mjs";
 import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
 import { createIntegrationToolExecutor } from "./integrations/tool-runtime.mjs";
+import { registerIntegrationAdapter } from "./integrations/adapter-registry.mjs";
+import { createMcpIntegrationAdapter, discoverMcpConnection, approveMcpTool } from "./integrations/mcp-bridge.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -117,6 +119,7 @@ function validateRevenue(body) {
 }
 
 registerBuiltInIntegrationAdapters();
+registerIntegrationAdapter("mcp", createMcpIntegrationAdapter({ databaseFactory: getDatabase, env: process.env }));
 
 
 export function parseEccExecutionLimits(env) {
@@ -738,6 +741,11 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
       // Integration administration: API keys are accepted only by the dedicated encrypted-vault route.
       const toolPath = url.pathname.split("/");
+      if (request.method === "POST" && toolPath.length === 6 && toolPath[1] === "api" && toolPath[2] === "tools" && /^[0-9a-f-]{36}$/i.test(toolPath[3]) && toolPath[4] === "mcp" && toolPath[5] === "approve") {
+        if (actor.role !== "president") throw Object.assign(new Error("Seul le Président peut approuver un outil MCP."), { statusCode: 403 });
+        const approved = await approveMcpTool({ database: getDatabase(env), toolId: toolPath[3], actorId: actor.actorId });
+        return sendJson(response, 200, { tool: approved, message: "Outil approuvé et activé. Accordez maintenant le grant à chaque agent autorisé." });
+      }
       const toolId = toolPath.length === 4 && toolPath[1] === "api" && toolPath[2] === "tools" && /^[0-9a-f-]{36}$/i.test(toolPath[3]) ? toolPath[3] : null;
       if (request.method === "PUT" && toolId) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
@@ -745,6 +753,11 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le champ enabled doit être booléen."), { statusCode: 400 });
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
         const rows = await sql.begin(async tx => {
+          if (body.enabled) {
+            const mcp = await tx.unsafe("SELECT 1 FROM integration_mcp_tool_bindings WHERE tool_id=$1 AND trust_status='reviewed' AND approved_at IS NOT NULL", [toolId]);
+            const provider = await tx.unsafe("SELECT provider_id FROM integration_tools WHERE id=$1", [toolId]);
+            if (provider[0]?.provider_id === "mcp" && !mcp.length) throw Object.assign(new Error("Un outil MCP doit être approuvé par le Président avant activation."), { statusCode: 403 });
+          }
           const result = await tx.unsafe("UPDATE integration_tools SET enabled=$2,updated_at=now() WHERE id=$1 RETURNING id,provider_id,tool_key,enabled", [toolId,body.enabled]);
           if (!result[0]) throw Object.assign(new Error("Outil introuvable."), { statusCode: 404 });
           await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ($1,$2,'integration.tool.updated','integration_tool',$3,$4::jsonb)", [actor.role === "president" ? "president" : "agent",actor.actorId,toolId,JSON.stringify({enabled:body.enabled})]);
@@ -788,6 +801,12 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
       const connectionPath = url.pathname.split("/");
       const connectionId = connectionPath.length >= 4 && connectionPath[1] === "api" && connectionPath[2] === "connections" && /^[0-9a-f-]{36}$/i.test(connectionPath[3]) ? connectionPath[3] : null;
+      if (connectionId && request.method === "POST" && connectionPath.length === 6 && connectionPath[4] === "mcp" && connectionPath[5] === "discover") {
+        if (actor.role !== "president") throw Object.assign(new Error("Seul le Président peut découvrir et soumettre des outils MCP à approbation."), { statusCode: 403 });
+        const sql = getDatabase(env);
+        const result = await discoverMcpConnection({ database: sql, connectionId, actorId: actor.actorId, env });
+        return sendJson(response, 200, { discovery: result, message: "Outils découverts et enregistrés comme non approuvés. Aucun grant agent n'a été créé." });
+      }
       if (connectionId && request.method === "PUT" && connectionPath.length === 4) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const body = await readJsonBody(request);
@@ -865,7 +884,35 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
       if (integrationAction && request.method === "POST") {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
-        return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
+        const providerId = decodeURIComponent(integrationAction[1]);
+        const action = integrationAction[2];
+        if (providerId === "mcp" && action === "mcp") {
+          const body = await readJsonBody(request);
+          const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0,180) : "";
+          const endpoint = typeof body.endpoint === "string" ? body.endpoint.trim() : "";
+          const allowedHosts = Array.isArray(body.allowedHosts) ? [...new Set(body.allowedHosts.filter(x => typeof x === "string").map(x => x.toLowerCase()))].slice(0,20) : [];
+          const bearerToken = typeof body.bearerToken === "string" ? body.bearerToken.trim() : "";
+          let parsed;
+          try { parsed = new URL(endpoint); } catch { throw Object.assign(new Error("Endpoint MCP invalide."), { statusCode: 400 }); }
+          if (displayName.length < 2 || parsed.protocol !== "https:" || !allowedHosts.includes(parsed.hostname.toLowerCase()) ||
+              parsed.username || parsed.password || parsed.hash || allowedHosts.some(host => host.includes("/") || host.includes(":"))) {
+            throw Object.assign(new Error("Nom, endpoint HTTPS et allowlist exacte de l'hôte sont obligatoires."), { statusCode: 400 });
+          }
+          if (bearerToken.length > 8192 || (bearerToken && bearerToken.length < 8)) throw Object.assign(new Error("Credential bearer invalide."), { statusCode: 400 });
+          const { encryptSecret } = await import("./integrations/secret-vault.mjs");
+          const encrypted = encryptSecret(bearerToken ? { token: bearerToken } : {}, env);
+          const sql = getDatabase(env);
+          const created = await sql.begin(async tx => {
+            const provider = await tx.unsafe("SELECT id,auth_type,status FROM integration_providers WHERE id='mcp' LIMIT 1");
+            if (!provider[0] || provider[0].auth_type !== "mcp" || provider[0].status === "disabled") throw Object.assign(new Error("Le fournisseur MCP n'est pas configuré dans le catalogue. Appliquez la migration 017."), { statusCode: 409 });
+            const vault = await tx.unsafe("INSERT INTO integration_secret_vault (ciphertext,iv,auth_tag,key_version,created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id", [encrypted.ciphertext,encrypted.iv,encrypted.authTag,encrypted.keyVersion,actor.actorId]);
+            const rows = await tx.unsafe("INSERT INTO integration_connections (provider_id,display_name,auth_type,status,secret_ref,metadata) VALUES ('mcp',$1,'mcp','pending',$2,$3::jsonb) RETURNING id,provider_id,display_name,auth_type,status,metadata", [displayName,vault[0].id,JSON.stringify({ endpoint, allowedHosts })]);
+            await tx.unsafe("INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES ('president',$1,'integration.mcp.connection_created','integration_connection',$2,$3::jsonb)", [actor.actorId,rows[0].id,JSON.stringify({ endpoint, allowedHosts })]);
+            return rows[0];
+          });
+          return sendJson(response, 201, { connection: created, message: "Connexion MCP enregistrée dans le coffre-fort. Testez-la puis découvrez ses outils." });
+        }
+        return sendJson(response, 501, { error: "Cette action d'intégration n'est pas encore prise en charge.", adapter_required: true });
       }
 
       const executeToolPath = url.pathname.match(/^\/api\/agents\/([0-9a-f-]{36})\/tools\/([0-9a-f-]{36})\/execute$/i);

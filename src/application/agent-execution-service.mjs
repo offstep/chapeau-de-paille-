@@ -98,6 +98,42 @@ export function createAgentExecutionService({
     return instance;
   }
 
+  async function loadAvailableTools(agentId) {
+    const rows = await database.unsafe(`
+      SELECT t.tool_key,t.name,t.description,t.input_schema,b.remote_tool_name,b.server_name
+      FROM agents a
+      JOIN integration_permissions p ON p.agent_id=a.id AND p.provider_id='mcp' AND p.allowed=true
+      JOIN integration_grants g ON g.agent_id=a.id AND g.granted=true
+      JOIN integration_tools t ON t.id=g.tool_id AND t.provider_id='mcp' AND t.enabled=true
+      JOIN integration_mcp_tool_bindings b ON b.tool_id=t.id AND b.trust_status='reviewed' AND b.approved_at IS NOT NULL
+      JOIN integration_connections c ON c.id=b.connection_id AND c.status='connected'
+      WHERE a.id=$1 AND a.status='active'
+      ORDER BY t.name
+      LIMIT 50
+    `, [agentId]);
+    const available = [];
+    let totalBytes = 0;
+    for (const row of rows) {
+      let inputSchema = row.input_schema;
+      if (typeof inputSchema === "string") {
+        try { inputSchema = JSON.parse(inputSchema); } catch { continue; }
+      }
+      if (!inputSchema || typeof inputSchema !== "object" || Array.isArray(inputSchema)) continue;
+      const entry = {
+        tool: row.tool_key,
+        name: String(row.name ?? "").slice(0, 160),
+        description: String(row.description ?? "").slice(0, 1000),
+        inputSchema,
+        server: row.server_name ?? null
+      };
+      const entryBytes = Buffer.byteLength(JSON.stringify(entry), "utf8");
+      if (entryBytes > 8 * 1024 || totalBytes + entryBytes > 12 * 1024 || available.length >= 20) break;
+      available.push(entry);
+      totalBytes += entryBytes;
+    }
+    return available;
+  }
+
   async function start({ missionId, profileInstanceId, idempotencyKey, actor }) {
     if (enabled !== true) throw fail("Le moteur ECC est désactivé par configuration.", 503);
     requirePresident(actor);
@@ -111,7 +147,8 @@ export function createAgentExecutionService({
       title: instance.title,
       objective: instance.objective,
       instructions: instance.instructions ?? "",
-      priority: instance.priority
+      priority: instance.priority,
+      availableTools: await loadAvailableTools(instance.agent_id)
     };
     const runHash = requestHash({ missionId, profileInstanceId, profileId: instance.profile_id,
       profileBlobSha: instance.profile_blob_sha, model, context, limits });

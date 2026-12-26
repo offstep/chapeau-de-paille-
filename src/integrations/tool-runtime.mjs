@@ -10,7 +10,8 @@ export function validateIntegrationToolInput(providerId, toolKey, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) fail("Un objet input est obligatoire.");
   const valid = (["openai","anthropic","google-gemini","mistral"].includes(providerId) && toolKey === "generate_text") ||
     (["tavily","brave-search"].includes(providerId) && toolKey === "web_search") ||
-    (providerId === "firecrawl" && toolKey === "scrape_url");
+    (providerId === "firecrawl" && toolKey === "scrape_url") ||
+    (providerId === "mcp" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey) && input.arguments && typeof input.arguments === "object" && !Array.isArray(input.arguments));
   if (!valid) fail("Outil inconnu ou non autorisé pour ce fournisseur.");
   return input;
 }
@@ -20,19 +21,23 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
   if (!database || typeof database.unsafe !== "function") throw new TypeError("Database is required.");
   return Object.freeze({
     async executeForAgent({ agentId, toolId = null, toolKey = null, input, actorType = "agent", actorId = agentId, missionId = null, executionId = null }) {
-      if (!toolId && toolKey !== "web_search") fail("Cet outil n'est pas autorisé pour ECC.", 403);
+      const isMcpToolKey = typeof toolKey === "string" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey);
+      if (!toolId && toolKey !== "web_search" && !isMcpToolKey) fail("Cet outil n'est pas autorisé pour ECC.", 403);
       const selector = toolId
         ? "t.id=$2"
-        : "t.tool_key=$2 AND t.provider_id IN ('tavily','brave-search')";
+        : isMcpToolKey
+          ? "t.tool_key=$2 AND t.provider_id='mcp'"
+          : "t.tool_key=$2 AND t.provider_id IN ('tavily','brave-search')";
       const rows = await database.unsafe(
         `SELECT a.id AS agent_id,a.status AS agent_status,t.id AS tool_id,t.provider_id,t.tool_key,t.enabled,ip.scopes AS provider_scopes,g.granted,c.id AS connection_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag
          FROM agents a
          JOIN integration_permissions ip ON ip.agent_id=a.id AND ip.allowed=true
          JOIN integration_tools t ON t.provider_id=ip.provider_id AND ${selector}
          JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true
-         JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected'
+         LEFT JOIN integration_mcp_tool_bindings mcp ON mcp.tool_id=t.id
+         JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' AND (t.provider_id <> 'mcp' OR c.id=mcp.connection_id)
          LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref
-         WHERE a.id=$1 AND a.status='active' AND t.enabled=true
+         WHERE a.id=$1 AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
          ORDER BY c.updated_at DESC LIMIT 1`,
         [agentId, toolId ?? toolKey]
       );
@@ -42,13 +47,14 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
           !row.provider_scopes.includes(row.tool_key) && !row.provider_scopes.includes("*")) {
         fail("La portée accordée à cet agent ne couvre pas cet outil.", 403);
       }
-      if (!row.secret_ref || !row.ciphertext) fail("Aucun secret actif n'est associé à la connexion.", 409);
+      if (row.secret_ref && !row.ciphertext) fail("Le secret référencé est absent du coffre-fort.", 409);
+      if (row.provider_id !== "mcp" && !row.secret_ref) fail("Aucun secret actif n'est associé à la connexion.", 409);
       const safeInput = validateIntegrationToolInput(row.provider_id, row.tool_key, input);
       const adapter = getIntegrationAdapter(row.provider_id);
       if (typeof adapter?.execute !== "function") fail("Aucun exécuteur n'est enregistré pour ce fournisseur.", 501);
-      const secret = decryptSecret(row, env);
+      const secret = row.secret_ref ? decryptSecret(row, env) : null;
       const outcome = await adapter.execute({
-        toolKey: row.tool_key, input: safeInput, secret,
+        toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
         connection: { id: row.connection_id, providerId: row.provider_id },
         agent: { id: row.agent_id }
       });

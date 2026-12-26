@@ -33,3 +33,26 @@ test("does not accept mission or agent identity from proposal input", () => {
     tool: "web_search", input: { query: "x", agentId: "attacker" }, reason: "read"
   }, context));
 });
+
+
+test("accepts an explicitly namespaced MCP tool proposal but always requires President approval", () => {
+  const tool = "mcp_33333333333343338333333333333333_0123456789abcdef";
+  const result = validateAgentToolProposal({
+    tool, input: { arguments: { query: "quarterly report" } }, reason: "Search the approved document connector"
+  }, context);
+  assert.equal(result.tool, tool);
+  assert.equal(result.risk, "high");
+  assert.equal(result.approvalRequired, true);
+  assert.deepEqual(result.input, { arguments: { query: "quarterly report" } });
+});
+
+test("rejects unlisted-shaped MCP proposals, oversized arguments and arbitrary tools", () => {
+  const tool = "mcp_33333333333343338333333333333333_0123456789abcdef";
+  for (const proposal of [
+    { tool, input: { query: "missing arguments wrapper" }, reason: "test" },
+    { tool, input: { arguments: [], extra: true }, reason: "test" },
+    { tool, input: { arguments: { value: "x".repeat(33 * 1024) } }, reason: "test" },
+    { tool: "mcp_not-a-real-tool", input: { arguments: {} }, reason: "test" },
+    { tool: "shell_exec", input: { command: "whoami" }, reason: "test" }
+  ]) assert.throws(() => validateAgentToolProposal(proposal, context));
+});

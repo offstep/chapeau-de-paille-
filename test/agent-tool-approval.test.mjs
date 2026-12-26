@@ -10,6 +10,7 @@ const ids = {
   decisionId: "55555555-5555-4555-8555-555555555555"
 };
 const president = { role: "president", status: "active", actorId: "president-user" };
+const mcpToolKey = "mcp_77777777777747778777777777777777_0123456789abcdef";
 const limits = { maxSteps: 3, maxDurationMs: 5000, maxInputTokens: 4000, maxOutputTokens: 500, maxCostMicroUsd: 1000 };
 const instance = {
   id: ids.profileInstanceId, profile_id: "security-reviewer", profile_blob_sha: "a".repeat(40),
@@ -41,7 +42,9 @@ test("ECC tool proposals are persisted pending and only execute after President 
         decisionStatus = "approved";
         return [{ id: ids.decisionId }];
       }
-      return [instance];
+      if (query.includes("SELECT t.tool_key")) return [];
+      if (query.includes("FROM agent_profile_instances i")) return [instance];
+      return [];
     }
   };
   const repository = {
@@ -56,7 +59,7 @@ test("ECC tool proposals are persisted pending and only execute after President 
       id: ids.executionId, status: executionStatus, mission_id: ids.missionId, agent_id: ids.agentId,
       metrics_json: { steps: 1, elapsedMs: 100, inputTokens: 10, outputTokens: 5, costMicroUsd: 1 },
       limits_json: limits,
-      result_json: { proposal: { decisionId: ids.decisionId, tool: "web_search", input: { query: "official docs" }, reason: "Need a source" } }
+      result_json: { proposal: { decisionId: ids.decisionId, tool: mcpToolKey, input: { arguments: { query: "quarterly report" } }, reason: "Search the approved document server" } }
     })
   };
   const service = createAgentExecutionService({
@@ -65,7 +68,7 @@ test("ECC tool proposals are persisted pending and only execute after President 
     inferenceGateway: {
       estimateCost: () => 1,
       run: async () => ({
-        text: JSON.stringify({ type: "action_proposal", action: { tool: "web_search", input: { query: "official docs" }, reason: "Need a source" } }),
+        text: JSON.stringify({ type: "action_proposal", action: { tool: mcpToolKey, input: { arguments: { query: "quarterly report" } }, reason: "Search the approved document server" } }),
         id: "provider-response", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 }
       })
     },
@@ -73,7 +76,9 @@ test("ECC tool proposals are persisted pending and only execute after President 
       toolCalls++;
       assert.equal(decisionStatus, "approved");
       assert.equal(input.missionId, ids.missionId);
-      return { provider: "tavily", output: { results: [{ title: "Docs" }] } };
+      assert.equal(input.toolKey, mcpToolKey);
+      assert.deepEqual(input.input, { arguments: { query: "quarterly report" } });
+      return { provider: "mcp", output: { result: { content: [{ type: "text", text: "Found report" }] } } };
     } },
     limits, model: "gpt-test", enabled: true
   });

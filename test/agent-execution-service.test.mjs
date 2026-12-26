@@ -19,9 +19,9 @@ const instance = {
   mission_status: "approved", priority: "normal", agent_status: "active",
   agent_pole_id: "55555555-5555-4555-8555-555555555555"
 };
-function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}', auditFails = false } = {}) {
+function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}', auditFails = false, availableTools = [] } = {}) {
   const calls = [];
-  const database = { unsafe: async (query, values) => { calls.push({ query, values }); return [instanceRow]; } };
+  const database = { unsafe: async (query, values) => { calls.push({ query, values }); if (query.includes("FROM agent_profile_instances i")) return [instanceRow]; if (query.includes("SELECT t.tool_key")) return availableTools; if (query.includes("INSERT INTO decisions")) return [{ id: "decision-1" }]; return []; } };
   const repository = {
     createExecution: async input => { calls.push({ createExecution: input }); return { duplicate: false, execution: { id: ids.executionId, status: "queued" } }; },
     transition: async input => { calls.push({ transition: input }); return { id: ids.executionId, status: input.to }; },
@@ -33,7 +33,7 @@ function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"
   const profileRepository = { loadProfile: async () => ({ id: "security-reviewer", blobSha: "a".repeat(40), sourceRef: "b".repeat(40), content: "review" }) };
   const inferenceGateway = {
     estimateCost: () => 1,
-    run: async input => { calls.push({ providerCall: true, provider: input.provider, model: input.model, maxOutputTokens: input.maxOutputTokens }); return { text: resultText, id: "response-1", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 } }; }
+    run: async input => { calls.push({ providerCall: true, provider: input.provider, model: input.model, maxOutputTokens: input.maxOutputTokens, promptPayload: JSON.parse(input.input[1].content[0].text) }); return { text: resultText, id: "response-1", usage: { inputTokens: 10, outputTokens: 5, costMicroUsd: 1 } }; }
   };
   return {
     calls,
@@ -129,4 +129,21 @@ test("ignores client-supplied model, provider, budgets and tool grants", async (
   const dispatch = calls.find(call => call.providerCall);
   assert.equal(dispatch.provider, "openai");
   assert.equal(dispatch.model, "gpt-test");
+});
+
+
+test("reasoning receives only the MCP tools already granted and reviewed for its agent", async () => {
+  const availableTools = [{
+    tool_key: "mcp_33333333333343338333333333333333_0123456789abcdef",
+    name: "documents.search",
+    description: "Search approved documents",
+    input_schema: { type: "object", properties: { query: { type: "string" } } },
+    remote_tool_name: "documents.search",
+    server_name: "approved-docs"
+  }];
+  const { service, calls } = setup({ availableTools });
+  await service.start({ ...ids, idempotencyKey: "mission-run-006", actor: president });
+  const prompt = calls.find(call => call.providerCall)?.promptPayload;
+  assert.deepEqual(prompt.mission.context.availableTools.map(tool => tool.tool), [availableTools[0].tool_key]);
+  assert.equal(prompt.mission.context.availableTools[0].server, "approved-docs");
 });
