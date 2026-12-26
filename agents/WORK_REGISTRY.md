@@ -50,3 +50,13 @@ No new task reservations have been made by this initialisation PR. Contributors 
 - If two tasks overlap, stop and agree on ownership or split the scope explicitly.
 - If the registry itself conflicts, stop, fetch the latest version, reconcile both reservations and only then continue.
 - This ledger cannot provide an atomic lock across independent workspaces. The first committed reservation plus GitHub branch/PR inspection is the coordination checkpoint; unresolved races must be escalated rather than overwritten.
+
+
+## Authorized repair reservations — 2026-12-26
+
+| Task ID | Agent ID | Status | Repair branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---:|---|---|---|---|---|
+| CDP-2026-1226-001 | gpt6-session-2026-12-26-a | reserved | `fix/pr35-mission-types-gpt6-20261226` → `feat/missions-page-create-flow` | follow-up to #35 | starts at `a7758b338b8616ea7eed102235b767bbc9ebab80` | `dashboard-integration/overrides/src/pages/ConnectedSections.tsx` only | #35 | 2026-12-26T12:00:00Z | Fix Mission[] typing and unknown ReactNode rendering without unsafe casts; preserve original PR branch; no production changes. Validation pending. President authorized documented repair takeover; original owner branch will not be modified. |
+| CDP-2026-1226-002 | gpt6-session-2026-12-26-a | reserved | `fix/pr18-pages-production-trigger-gpt6-20261226` → `feat/command-center-ui-integration` | follow-up to #18 | starts at `bd90d5af284a8372b554171b39beaeeda84e3fcf` | `.github/workflows/pages.yml` only | #18, #17 | 2026-12-26T12:00:00Z | Remove feature-branch access to the production GitHub Pages environment; retain production deployment from main only. Original owner branch will not be modified. Validation pending. |
+
+**Authorization and rationale:** The President authorized this session to work on the two legacy PR tasks provided every action and its rationale is recorded. Repairs are isolated on new branches because the original PRs are marked owner-unidentified and may still be active. No merge, production deployment, database mutation, secret change, provider call or paid model call is authorized by this reservation.
