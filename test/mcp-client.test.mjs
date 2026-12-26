@@ -83,7 +83,8 @@ test("MCP connector supports an explicitly unauthenticated server", async () => 
     resolveConnection: async () => ({ ...connection, auth: { type: "none" } }),
     authorize: async () => ({ allowed: true }),
     audit: async () => {},
-    clientFactory: async ({ headers }) => { headersSeen = headers; return fake; }
+    clientFactory: async ({ headers }) => { headersSeen = headers; return fake; },
+    lookupHost: async () => [{ address: "93.184.216.34", family: 4 }]
   });
   const result = await connector.discover({ connectionId: "connection-1", actor: { id: "president-1" } });
   assert.equal(result.discoveredCount, 1);
