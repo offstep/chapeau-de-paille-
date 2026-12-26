@@ -1,3 +1,4 @@
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMcpConnector } from "../src/integrations/mcp-client.mjs";
@@ -124,4 +125,9 @@ test("MCP connector never accepts secrets in tool arguments", async () => {
     error => error.statusCode === 400
   );
   assert.equal(fake.calls.some(call => call[0] === "callTool"), false);
+});
+
+test("official MCP SDK exports the Streamable HTTP client used by the adapter", () => {
+  assert.equal(typeof Client, "function");
+  assert.equal(typeof StreamableHTTPClientTransport, "function");
 });
