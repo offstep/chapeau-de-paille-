@@ -254,3 +254,69 @@ test("Facebook OAuth keeps the legacy scope-based authorization flow", async()=>
   assert.equal(authorization.searchParams.has("config_id"),false);
   assert.ok(authorization.searchParams.get("scope").includes("pages_show_list"));
 });
+
+
+test("Instagram Unified Login callback fails safely when no Instagram asset is assigned", async()=> {
+  const originalFetch=globalThis.fetch;
+  const writes=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async(query)=>{
+      if(query.startsWith("SELECT s.id")) return [{id:"state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null}];
+      if(query.startsWith("INSERT")) writes.push(query);
+      return [];
+    }}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  globalThis.fetch=async url=>{
+    const parsed=new URL(url);
+    if(parsed.pathname.endsWith("/oauth/access_token")) return new Response(JSON.stringify({access_token:"unified-token"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/me")) return new Response(JSON.stringify({id:"system-user-1",client_business_id:"business-1"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({data:[]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Meta request");
+  };
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=one-time-state&code=authorization-code"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    assert.equal(new URL(response.headers.location).searchParams.get("social_oauth"),"error");
+    assert.equal(writes.some(query=>query.startsWith("INSERT INTO social_accounts")),false);
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
+
+test("Instagram callback rejects a state stored for another provider before calling Meta", async()=> {
+  const originalFetch=globalThis.fetch;
+  let networkCalls=0;
+  globalThis.fetch=async()=>{networkCalls++;throw new Error("Network must not be called");};
+  const sql={begin:async callback=>callback({unsafe:async query=>query.startsWith("SELECT s.id") ? [] : []})};
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=state-for-youtube&code=authorization-code"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    assert.equal(new URL(response.headers.location).searchParams.get("social_oauth"),"error");
+    assert.equal(networkCalls,0);
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
