@@ -11,7 +11,7 @@
 
 - [x] T003 Write acceptance criteria and technical plan — `specs/019-pages-deploy-safety/{spec.md,plan.md}` — reviewed against both constitutions.
 - [x] T004 Update the isolated Pages workflow — `.github/workflows/pages.yml` — retain PR #21 build configuration and enforce main-only deploy/verify.
-- [x] T005 Validate workflow trigger filters, job conditions, permissions and concurrency — `.github/workflows/pages.yml` — source-level checks plus PR CI.
+- [x] T005 Review workflow trigger filters, job conditions, permissions and concurrency — `.github/workflows/pages.yml` — static source review; runtime validation is tracked separately in T009.
 
 ## Phase 3 — Build verification
 
