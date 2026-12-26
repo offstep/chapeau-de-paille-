@@ -109,3 +109,31 @@ test("text generation receives a longer timeout than provider checks", async () 
     AbortSignal.timeout = originalTimeout;
   }
 });
+
+
+test("Anthropic empty successful responses preserve safe diagnostics and usage", async () => {
+  const payload = {
+    id: "msg_test_123",
+    type: "message",
+    role: "assistant",
+    model: "claude-opus-test",
+    content: [{ type: "thinking", thinking: "hidden" }],
+    stop_reason: "end_turn",
+    usage: { input_tokens: 120, output_tokens: 18 }
+  };
+  const adapter = createProviderAdapters({
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify(payload) })
+  }).anthropic;
+  const result = await adapter.execute({
+    toolKey: "generate_text",
+    input: { model: "claude-opus-test", prompt: "hello", maxOutputTokens: 20 },
+    secret: key
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.usage.input_tokens, 120);
+  assert.equal(result.diagnostic.responseId, "msg_test_123");
+  assert.equal(result.diagnostic.stopReason, "end_turn");
+  assert.deepEqual(result.diagnostic.contentBlockTypes, ["thinking"]);
+  assert.equal(JSON.stringify(result.diagnostic).includes("hidden"), false);
+});

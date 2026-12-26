@@ -875,7 +875,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           const reservation = await sql.begin(async tx => {
             await tx.unsafe("SELECT pg_advisory_xact_lock(hashtext('chapeau-direct-ai-monthly-budget'))");
             const totals = await tx.unsafe(
-              "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND status IN ('pending','completed','uncertain')",
+              "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND (status IN ('pending','completed','uncertain') OR (status='failed' AND actual_cost_micro_usd IS NOT NULL))",
               [actor.actorId]
             );
             const spent = Number(totals[0]?.spent ?? 0);
@@ -922,10 +922,25 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           if (outcome?.ok !== true || typeof outcome.output?.text !== "string") {
             const uncertain = !Number.isInteger(outcome?.statusCode) || outcome.statusCode >= 500 || outcome.statusCode === 429;
-            await sql.unsafe(
-              "UPDATE direct_ai_messages SET status=$2,error_message=$3 WHERE id=$1",
-              [reservation.messageId,uncertain ? "uncertain" : "failed",String(outcome?.message ?? "Échec fournisseur.").slice(0,500)]
-            );
+            const usage = normalizeDirectUsage(conversation.provider_id, outcome?.usage);
+            const actualCost = calculateDirectActualCost(usage, pricing.rates);
+            const diagnostic = {
+              message: String(outcome?.message ?? "Échec fournisseur.").slice(0, 300),
+              providerStatus: Number.isInteger(outcome?.statusCode) ? outcome.statusCode : null,
+              providerDiagnostic: outcome?.diagnostic ?? null
+            };
+            await sql.begin(async tx => {
+              await tx.unsafe(
+                "UPDATE direct_ai_messages SET status=$2,usage=$3::jsonb,actual_cost_micro_usd=$4,error_message=$5 WHERE id=$1",
+                [reservation.messageId,uncertain ? "uncertain" : "failed",JSON.stringify(usage ?? outcome?.diagnostic?.usage ?? {}),actualCost,JSON.stringify(diagnostic).slice(0,1800)]
+              );
+              if (actualCost !== null) {
+                await tx.unsafe(
+                  "INSERT INTO ai_usage_events(provider,model,input_tokens,output_tokens,cost_amount,currency,request_reference,metadata) VALUES($1,$2,$3,$4,$5,'USD',$6,$7::jsonb)",
+                  [conversation.provider_id,conversation.model,usage.inputTokens,usage.outputTokens,actualCost / 1_000_000,"direct-chat-" + reservation.messageId,JSON.stringify({ source: "direct_conversation", conversationId: conversation.id, responseWithoutText: true, costIsEstimate: false })]
+                );
+              }
+            });
             throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas répondu correctement.")), { statusCode: 502 });
           }
           const usage = normalizeDirectUsage(conversation.provider_id, outcome.usage);
@@ -999,7 +1014,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             });
           }
           const currentSpend = await sql.unsafe(
-            "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND status IN ('pending','completed','uncertain')",
+            "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND (status IN ('pending','completed','uncertain') OR (status='failed' AND actual_cost_micro_usd IS NOT NULL))",
             [actor.actorId]
           );
           if (Number(currentSpend[0]?.spent ?? 0) + estimateDirectCostMicroUsd({

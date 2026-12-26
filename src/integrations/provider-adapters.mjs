@@ -179,8 +179,23 @@ function createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs }
       const data = await readJsonResponse(response);
       if (toolKey === "generate_text") {
         const text = extractText(data);
-        if (!text) return { ok: false, message: "Le fournisseur n'a retourné aucun texte exploitable." };
-        return { ok: true, output: { text: text.slice(0, 50000) }, usage: data.usage ?? data.usageMetadata ?? null };
+        const usage = data.usage ?? data.usageMetadata ?? null;
+        const diagnostic = providerId === "anthropic" ? {
+          provider: "anthropic",
+          responseId: typeof data.id === "string" ? data.id.slice(0, 120) : null,
+          responseModel: typeof data.model === "string" ? data.model.slice(0, 120) : null,
+          stopReason: typeof data.stop_reason === "string" ? data.stop_reason.slice(0, 80) : null,
+          contentBlockTypes: Array.isArray(data.content) ? data.content.map(item => String(item?.type ?? "unknown").slice(0, 40)).slice(0, 12) : [],
+          usage
+        } : { provider: providerId, usage };
+        if (!text.trim()) return {
+          ok: false,
+          statusCode: response.status,
+          message: "Le fournisseur a répondu sans texte exploitable.",
+          usage,
+          diagnostic
+        };
+        return { ok: true, output: { text: text.slice(0, 50000) }, usage, diagnostic };
       }
       if (toolKey === "web_search") {
         const results = providerId === "tavily" ? data.results ?? [] : data.web?.results ?? [];
