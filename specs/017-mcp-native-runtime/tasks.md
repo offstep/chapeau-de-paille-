@@ -8,9 +8,14 @@
 - [x] Implement bounded arguments/results and secret redaction.
 - [x] Add unit tests for discovery, grants, schema validation and secret rejection.
 - [x] Document runtime boundaries and exclusions.
+- [x] Add migration for the MCP provider and per-connection discovered-tool bindings.
+- [x] Store optional bearer credentials in the existing encrypted integration vault.
+- [x] Persist discovery into the existing integration tool catalog without enabling tools.
+- [x] Add explicit President approval endpoint; schema changes revoke prior approval.
+- [x] Route agent execution through the existing integration executor, provider permissions and tool grants.
+- [x] Add adapter tests for persistent grants and rejection of unapproved tools.
+- [ ] Apply migration 017 in a non-production database and run integration tests against it.
 - [ ] Run repository CI and confirm dependency installation.
-- [ ] Integrate vault-backed connection resolution.
-- [ ] Integrate persistent agent/connection/tool grants.
 - [ ] Add OAuth lifecycle and UI.
 - [ ] Add isolated end-to-end test against a disposable MCP server.
 - [ ] Obtain security review before enabling any production connection.
