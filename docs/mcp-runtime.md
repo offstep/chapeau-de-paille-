@@ -60,12 +60,12 @@ The MCP client is now wired into the existing integration system:
 
 ## Remaining work before production
 
-1. Apply migration 018 to a disposable non-production database after confirming migrations 001–017 are applied.
-2. Run the real SDK-to-SDK Streamable HTTP protocol test in `test/mcp-protocol-e2e.test.mjs`. A disposable database-backed lifecycle test now exists in `test/mcp-database-e2e.test.mjs`; run it with `MCP_E2E_DATABASE_URL` pointing only to a disposable database with migrations 001–018 applied.
+1. The GitHub Actions workflow now starts an isolated PostgreSQL 17 service, applies the branch's migrations, and runs the database-backed lifecycle test automatically; no personal Neon URL or GitHub secret is required.
+2. The in-process SDK-to-SDK Streamable HTTP protocol test runs with the regular test suite.
 3. The MCP client now resolves DNS once per connection, rejects any non-public/reserved answer, and pins the resolved address set in a dedicated Undici dispatcher while preserving hostname TLS verification. Deployment-level outbound firewall/egress restrictions are still required as defense in depth.
 4. Add OAuth/PKCE and richer connection lifecycle only in a separate reviewed slice if required.
 5. Add a UI for connection setup, discovery, review and per-agent grants.
 
 ## Status
 
-The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. ECC receives only MCP tools granted to its agent and can submit bounded proposals for Presidential approval; approved actions dispatch through the shared executor. DNS answers are checked and pinned to mitigate rebinding and private-network SSRF. The real SDK client/server protocol test exercises Streamable HTTP in-process. An opt-in database-backed lifecycle test covers discovery persistence, approval, provider permission, tool grant, execution, revocation and schema-change invalidation; it requires a disposable database URL and has not yet been run in CI. Migration 017 has been applied and schema-checked on a disposable Neon branch; the main database remains untouched. Deployment-level egress restrictions and a security review remain required before production.
+The HTTP/API, vault, catalog, approval and shared agent-execution bridge are implemented on the feature branch. ECC receives only MCP tools granted to its agent and can submit bounded proposals for Presidential approval; approved actions dispatch through the shared executor. DNS answers are checked and pinned to mitigate rebinding and private-network SSRF. The real SDK client/server protocol test exercises Streamable HTTP in-process. The database-backed lifecycle test covers discovery persistence, approval, provider permission, tool grant, execution, revocation and schema-change invalidation. CI now provisions its own isolated PostgreSQL service and applies migrations automatically. The MCP migration is numbered 018 to avoid colliding with the Social Studio migration 017 on main. Deployment-level egress restrictions and a security review remain required before production.
