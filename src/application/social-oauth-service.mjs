@@ -74,12 +74,18 @@ async function jsonFetch(url,options={}) {
       if(typeof value==="number") return Number.isFinite(value) ? value : null;
       return typeof value==="string" ? value.slice(0,120) : null;
     };
+    const boundedString=value=>typeof value==="string" ? value.slice(0,120) : null;
+    const firstStructuredError=Array.isArray(details.errors) && details.errors[0] && typeof details.errors[0]==="object"
+      ? details.errors[0] : {};
     error.providerDetails={
       httpStatus:response.status,
       code:primitive(details.code),
       subcode:primitive(details.error_subcode ?? details.subcode),
       type:primitive(details.type),
-      traceId:primitive(details.fbtrace_id)
+      traceId:primitive(details.fbtrace_id),
+      status:boundedString(details.status),
+      reason:boundedString(firstStructuredError.reason),
+      domain:boundedString(firstStructuredError.domain)
     };
     throw error;
   }
@@ -259,7 +265,10 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
           provider_error_code:details.code ?? null,
           provider_error_subcode:details.subcode ?? null,
           provider_error_type:details.type ?? null,
-          provider_trace_id:details.traceId ?? null
+          provider_trace_id:details.traceId ?? null,
+          provider_error_status:details.status ?? null,
+          provider_error_reason:details.reason ?? null,
+          provider_error_domain:details.domain ?? null
         };
         console.error(JSON.stringify(event));
       } catch {}
