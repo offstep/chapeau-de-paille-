@@ -18,11 +18,11 @@
 - [x] T006 Execute diagnostic test command when the script exists — `city-3d` — `npm run test --if-present` succeeded; skipped because PR #18's package manifest has no test script.
 - [x] T007 Execute syntax-check command when the script exists — `city-3d` — `npm run check --if-present` succeeded; skipped because PR #18's package manifest has no check script.
 - [x] T008 Run city production build with existing public Vite variables — `city-3d` — `npm run build` succeeded in Pages workflow run `51994872235`.
-- [x] T009 Verify GitHub Actions CI for workflow commit `0f8ee4e7c6f28e768c830d9615c6243b279920df` — Pages build run `51994872235` succeeded; deploy and verify were skipped as required for a PR; general CI run `51994872220` succeeded.
+- [x] T009 Verify GitHub Actions CI on the combined workflow head — Pages build run `51995158828` succeeded; deploy and verify were skipped as required for a PR; general CI run `51995158824` succeeded.
 
 ## Phase 4 — Handoff and governance
 
-- [ ] T010 Update registry and PR #21 coordination note with final head SHA, test evidence and remaining review requirements — `agents/WORK_REGISTRY.md` and PR comments.
+- [x] T010 Update registry and PR #18/#21 coordination comments with the final head SHA, test evidence and remaining review requirements — `agents/WORK_REGISTRY.md` and PR comments.
 - [x] T011 Keep the PR in draft; no merge or production deployment performed — human review/approval boundary.
 
 ## Dependencies and completion
