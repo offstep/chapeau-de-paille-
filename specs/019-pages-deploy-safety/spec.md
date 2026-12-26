@@ -15,7 +15,7 @@ The desired outcome is one compatible workflow that preserves the Supabase-enabl
 
 ### In scope
 - Build and validate pull requests targeting `main`, `feat/mvp-operational-core`, or `feat/command-center-ui-integration`.
-- Preserve Node.js 22, diagnostic tests, syntax checks, Supabase publishable Vite configuration, API base URL and generated-homepage verification from PR #21.
+- Preserve Node.js 22, run diagnostic test/check scripts when the checked-out branch defines them, and retain the Supabase publishable Vite configuration, API base URL and generated-homepage verification from PR #21.
 - Permit the production Pages deployment and live-site verification only for a push or manual dispatch on `main`.
 - Isolate concurrency groups so pull-request builds cannot cancel a production Pages run.
 - Record the combined workflow contract and verification tasks.
@@ -55,6 +55,8 @@ As a maintainer, I want the Supabase Auth PR's build configuration retained in t
 
 **Independent test:** Inspect the workflow and confirm Node 22, `npm test`, `npm run check`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL`, and generated homepage checks remain present.
 
+- Given a PR build with diagnostic scripts present, when the workflow runs, then tests and syntax checks execute before the frontend build.
+- Given a legacy branch without those scripts, when the workflow runs, then the optional checks skip cleanly and the frontend build still runs.
 - Given a PR build, when the frontend is built, then the existing public Vite configuration is available to the build.
 - Given the workflow runs, when a PR and main build execute concurrently, then the PR concurrency group cannot cancel the main deployment run.
 
@@ -65,7 +67,7 @@ As a maintainer, I want the Supabase Auth PR's build configuration retained in t
 - **FR-003**: The deploy job MUST require `github.ref == 'refs/heads/main'` and a non-pull-request event.
 - **FR-004**: The live-site verification job MUST use the same main-only event guard and depend on successful deployment.
 - **FR-005**: Pull-request builds MUST NOT receive deployment-environment access or write/id-token permissions.
-- **FR-006**: The build MUST retain Node.js 22, dependency installation, diagnostic tests, syntax checks, Supabase public Vite config, API base URL, static build, homepage verification and Pages artifact upload.
+- **FR-006**: The build MUST retain Node.js 22, dependency installation, run diagnostic test/check scripts when defined, Supabase public Vite config, API base URL, static build, homepage verification and Pages artifact upload.
 - **FR-007**: Pull-request concurrency groups MUST be isolated from the main deployment concurrency group.
 - **FR-008**: A manual dispatch on a non-main ref MUST be build-only.
 - **FR-009**: No private key, server secret, or credential may be introduced into the workflow. The Supabase publishable key is public client configuration already present in PR #21.
