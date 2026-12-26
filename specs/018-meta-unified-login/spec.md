@@ -59,7 +59,7 @@ As the operator, I want the existing Facebook and other OAuth providers to keep 
 **Independent test:** Existing OAuth regression tests pass unchanged or with only necessary test-fixture updates.
 
 - Given Facebook, TikTok, YouTube, or LinkedIn configuration, when their existing OAuth flow starts, then their current scopes, PKCE rules, and callback handling remain unchanged.
-- Given an Instagram deployment without a Unified Login configuration ID, when it starts, then the legacy flow remains available for older Meta app configurations.
+- Given an Instagram deployment without a Unified Login configuration ID, when it starts without explicit legacy opt-in, then the server rejects the request; older Meta apps may opt in with `SOCIAL_META_INSTAGRAM_LEGACY_ENABLED=true`.
 
 ## Functional requirements
 
@@ -82,7 +82,7 @@ As the operator, I want the existing Facebook and other OAuth providers to keep 
 - Approval boundary: This change only implements the integration. Meta app publication, App Review, production secrets, deployment, and live account authorization remain separate explicit approval steps.
 - Sensitive data and secrets: App ID, App Secret, config ID, access tokens, and state verifiers stay server-side. Tokens and PKCE verifiers use the existing AES-256-GCM vault. State values are stored as hashes.
 - Audit evidence: Successful account persistence uses the existing `social.oauth.connected` audit event; failures must not create a connected account.
-- Stop / rollback behavior: Disable Unified Login by removing the config ID and returning to the documented legacy path only for legacy Meta apps. No production state or schema change is required.
+- Stop / rollback behavior: Disable Unified Login by removing the config ID; the legacy path remains unavailable unless `SOCIAL_META_INSTAGRAM_LEGACY_ENABLED=true` is explicitly set. No production state or schema change is required.
 
 ## Data and integrations
 
