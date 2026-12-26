@@ -74,6 +74,20 @@ test("MCP call rechecks authorization and validates arguments against the discov
   });
 });
 
+test("MCP connector supports an explicitly unauthenticated server", async () => {
+  let headersSeen;
+  const fake = fakeClient();
+  const connector = createMcpConnector({
+    resolveConnection: async () => ({ ...connection, auth: { type: "none" } }),
+    authorize: async () => ({ allowed: true }),
+    audit: async () => {},
+    clientFactory: async ({ headers }) => { headersSeen = headers; return fake; }
+  });
+  const result = await connector.discover({ connectionId: "connection-1", actor: { id: "president-1" } });
+  assert.equal(result.discoveredCount, 1);
+  assert.deepEqual(headersSeen, {});
+});
+
 test("MCP connector fails closed when authorization is denied", async () => {
   let resolved = false;
   const connector = createMcpConnector({
