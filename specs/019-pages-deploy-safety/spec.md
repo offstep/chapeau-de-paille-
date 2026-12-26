@@ -14,7 +14,7 @@ The desired outcome is one compatible workflow that preserves the Supabase-enabl
 ## Scope
 
 ### In scope
-- Build and validate pull requests targeting `main`, `feat/mvp-operational-core`, or `feat/command-center-ui-integration` or `feat/supabase-auth`.
+- Build and validate pull requests targeting any of these base branches: `main`, `feat/mvp-operational-core`, `feat/command-center-ui-integration`, and `feat/supabase-auth`.
 - Preserve Node.js 22, run diagnostic test/check scripts when the checked-out branch defines them, and retain the Supabase publishable Vite configuration, API base URL and generated-homepage verification from PR #21.
 - Permit the production Pages deployment and live-site verification only for a push or manual dispatch on `main`.
 - Isolate concurrency groups so pull-request builds cannot cancel a production Pages run.
