@@ -38,6 +38,7 @@ test("real MCP v2 client discovers and invokes a real SDK server over Streamable
     authorize: async () => ({ allowed: true }),
     audit: async event => { auditEvents.push(event); },
     fetchImpl,
+    lookupHost: async () => [{ address: "93.184.216.34", family: 4 }],
     timeoutMs: 5_000
   });
 
