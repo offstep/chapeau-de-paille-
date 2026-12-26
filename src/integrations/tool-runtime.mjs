@@ -21,10 +21,13 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
   if (!database || typeof database.unsafe !== "function") throw new TypeError("Database is required.");
   return Object.freeze({
     async executeForAgent({ agentId, toolId = null, toolKey = null, input, actorType = "agent", actorId = agentId, missionId = null, executionId = null }) {
-      if (!toolId && toolKey !== "web_search") fail("Cet outil n'est pas autorisé pour ECC.", 403);
+      const isMcpToolKey = typeof toolKey === "string" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey);
+      if (!toolId && toolKey !== "web_search" && !isMcpToolKey) fail("Cet outil n'est pas autorisé pour ECC.", 403);
       const selector = toolId
         ? "t.id=$2"
-        : "t.tool_key=$2 AND t.provider_id IN ('tavily','brave-search')";
+        : isMcpToolKey
+          ? "t.tool_key=$2 AND t.provider_id='mcp'"
+          : "t.tool_key=$2 AND t.provider_id IN ('tavily','brave-search')";
       const rows = await database.unsafe(
         `SELECT a.id AS agent_id,a.status AS agent_status,t.id AS tool_id,t.provider_id,t.tool_key,t.enabled,ip.scopes AS provider_scopes,g.granted,c.id AS connection_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag
          FROM agents a
