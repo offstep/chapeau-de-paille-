@@ -130,3 +130,10 @@ No new task reservations have been made by this initialisation PR. Contributors 
 | Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
 |---|---|---|---|---:|---|---|---|---|---|
 | CDP-2026-1227-001 | gpt6-session-2026-12-27-a | in_review | `fix/youtube-google-oauth-diagnostics-gpt6-20261227` → `main` | [#54](https://github.com/offstep/chapeau-de-paille-/pull/54) draft | `53e8bd24be74926f0f6cd9d5f62905c7727ea1f2` tested; final docs commit pending | `src/application/social-oauth-service.mjs`, `test/social-oauth.test.mjs`, `docs/social-studio-backend.md`, `specs/021-youtube-google-oauth-diagnostics/{spec.md,plan.md,tasks.md}` | none | 2026-12-27T00:22:00Z | CI run 52023687342 succeeded on tested code SHA 53e8bd24be74926f0f6cd9d5f62905c7727ea1f2: 148/148 tests passed, syntax check and city dashboard build passed. Convergence review found no gaps. All 14 open PR changed-file lists inspected; no scope overlap. No merge, deployment, live Google OAuth, secrets, DB or provider configuration changes. |
+
+
+## YouTube AI Studio — reservation — 2026-12-27
+
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---|---|---|---|---|---|
+| CDP-2026-1227-002 | gpt6-session-2026-12-27-b | reserved | `feat/youtube-ai-studio-gpt6-20261227` → `main` | pending | reservation commit pending | `agents/WORK_REGISTRY.md`, `specs/022-youtube-ai-studio/{spec.md,plan.md,tasks.md}` (Spec-Kit discovery/planning only; no source implementation, provider credentials, paid inference, merge or deployment) | none | 2026-12-26T23:56:55.032Z | Open PR changed-file lists for all 14 current open PRs inspected; no path overlap. PR #54 YouTube OAuth diagnostics is already merged and is not part of this feature. Existing YouTube OAuth/account connection is reused. |
