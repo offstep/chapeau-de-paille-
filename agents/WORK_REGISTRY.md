@@ -123,3 +123,10 @@ No new task reservations have been made by this initialisation PR. Contributors 
 - Both branches contain byte-for-byte identical `.github/workflows/pages.yml`: PR build-only path, main-only deploy and live verify, manual dispatch on non-main build-only, PR-specific concurrency, and Pages write/OIDC permissions limited to deploy.
 - Both original PR heads remain unchanged: #18 `bd90d5af284a8372b554171b39beaeeda84e3fcf`; #21 `a377c50ac727776c9b9d3577c2347248c68c4125`. Both follow-ups remain draft and no merge, production deploy, Pages settings change, secret change or database mutation occurred.
 - Residual independent blocker: PR #18 still targets `feat/mvp-operational-core` and remains behind current `main`; PR #51 repairs the Pages workflow only and does not resolve that branch divergence.
+
+
+## YouTube Google OAuth diagnostics — reservation — 2026-12-27
+
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---:|---|---|---|---|---|
+| CDP-2026-1227-001 | gpt6-session-2026-12-27-a | reserved | `fix/youtube-google-oauth-diagnostics-gpt6-20261227` → `main` | pending | base `2810f3c8cf737be3f6e74c85eeb749b6e4f9d553` | `src/application/social-oauth-service.mjs`, `test/social-oauth.test.mjs`, `docs/social-studio-backend.md`, `specs/021-youtube-google-oauth-diagnostics/{spec.md,plan.md,tasks.md,analysis.md}` | none | 2026-12-27T09:30:00Z | Extend the existing privacy-safe OAuth callback diagnostics with allowlisted Google API error metadata (Google error reason/domain/status, bounded only). Add YouTube account-discovery regression coverage and document log fields. No changes to scopes, OAuth consent, token handling, persistence, secrets, merge or deployment. Preflight found no open PR touching the exact source/test/docs/spec scope; PR #53 is merged and supplies the existing generic diagnostic foundation. |
