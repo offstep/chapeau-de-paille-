@@ -10,7 +10,8 @@ export function validateIntegrationToolInput(providerId, toolKey, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) fail("Un objet input est obligatoire.");
   const valid = (["openai","anthropic","google-gemini","mistral"].includes(providerId) && toolKey === "generate_text") ||
     (["tavily","brave-search"].includes(providerId) && toolKey === "web_search") ||
-    (providerId === "firecrawl" && toolKey === "scrape_url");
+    (providerId === "firecrawl" && toolKey === "scrape_url") ||
+    (providerId === "mcp" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey) && input.arguments && typeof input.arguments === "object" && !Array.isArray(input.arguments));
   if (!valid) fail("Outil inconnu ou non autorisé pour ce fournisseur.");
   return input;
 }
@@ -30,9 +31,10 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
          JOIN integration_permissions ip ON ip.agent_id=a.id AND ip.allowed=true
          JOIN integration_tools t ON t.provider_id=ip.provider_id AND ${selector}
          JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true
-         JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected'
+         LEFT JOIN integration_mcp_tool_bindings mcp ON mcp.tool_id=t.id
+         JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' AND (t.provider_id <> 'mcp' OR c.id=mcp.connection_id)
          LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref
-         WHERE a.id=$1 AND a.status='active' AND t.enabled=true
+         WHERE a.id=$1 AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
          ORDER BY c.updated_at DESC LIMIT 1`,
         [agentId, toolId ?? toolKey]
       );
@@ -48,7 +50,7 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
       if (typeof adapter?.execute !== "function") fail("Aucun exécuteur n'est enregistré pour ce fournisseur.", 501);
       const secret = decryptSecret(row, env);
       const outcome = await adapter.execute({
-        toolKey: row.tool_key, input: safeInput, secret,
+        toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
         connection: { id: row.connection_id, providerId: row.provider_id },
         agent: { id: row.agent_id }
       });
