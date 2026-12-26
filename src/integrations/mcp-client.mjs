@@ -1,4 +1,4 @@
-import Ajv from "ajv";
+import Ajv2020 from "ajv/dist/2020.js";
 
 const MAX_TOOL_ARGUMENT_BYTES = 32 * 1024;
 const MAX_TOOL_RESULT_BYTES = 256 * 1024;
@@ -204,7 +204,7 @@ export function createMcpConnector({
         const response = await client.listTools();
         const tool = response?.tools?.map(safeTool).find(item => item?.name === toolName);
         if (!tool) fail("Outil absent du catalogue actuel du serveur MCP.", 404);
-        const ajv = new Ajv({ allErrors: false, strict: false, validateFormats: false, addUsedSchema: false });
+        const ajv = new Ajv2020({ allErrors: false, strict: false, validateFormats: false, addUsedSchema: false });
         let validate;
         try { validate = ajv.compile(tool.inputSchema); }
         catch { fail("Schéma JSON distant invalide ou non pris en charge.", 502); }
