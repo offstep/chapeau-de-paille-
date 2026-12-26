@@ -2,7 +2,7 @@
 
 ## Summary
 
-Add a narrowly scoped Unified Login variant to the existing Instagram OAuth provider. The legacy Instagram and Facebook flows remain intact when no Unified Login configuration ID is set. No schema, migration, deployment, or production secret changes are needed.
+Add a narrowly scoped Unified Login variant to the existing Instagram OAuth provider. The legacy Instagram flow remains available only through explicit opt-in; the Facebook flow remains unchanged. No schema, migration, deployment, or production secret changes are needed.
 
 ## Research and decisions
 
@@ -56,6 +56,6 @@ Add a narrowly scoped Unified Login variant to the existing Instagram OAuth prov
 
 ## Risks and rollback
 
-- If the configuration ID is absent, the old Instagram flow remains active. This preserves compatibility but does not make a newly created Unified Login-only Meta app work until the variable is configured.
+- If the configuration ID is absent and legacy opt-in is not set, Instagram OAuth fails closed. Older Meta apps can explicitly enable the legacy path.
 - If Meta's assigned-account response differs from the documented edge, the callback fails closed and no account is saved; inspect the exact provider error in server-side logs without exposing tokens.
 - Rollback is a revert of this isolated branch/PR. No production database or environment change is part of this implementation.
