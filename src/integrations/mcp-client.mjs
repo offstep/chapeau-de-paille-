@@ -57,7 +57,8 @@ function safeTool(tool) {
     description: typeof tool.description === "string" ? tool.description.slice(0, 2000) : "",
     inputSchema: structuredClone(schema),
     annotations: tool.annotations && typeof tool.annotations === "object"
-      ? structuredClone(tool.annotations) : null
+      ? structuredClone(tool.annotations) : null,
+    trust: "untrusted_remote_metadata"
   });
 }
 
