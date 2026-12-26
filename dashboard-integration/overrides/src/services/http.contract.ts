@@ -79,3 +79,28 @@ test("teste une connexion fournisseur sur la route dédiée et retourne le messa
   assert.deepEqual(request, { url: "https://api.example.com/api/connections/connection-123/test", method: "POST" });
   assert.equal(result, "Anthropic répond correctement.");
 });
+
+test("Social Studio calls authenticated platform, account, OAuth-start and disconnect routes", async () => {
+  const requests: Array<{ url: string; method: string }> = [];
+  setTokenProvider(async () => "social-jwt-test");
+  globalThis.fetch = async (input, init) => {
+    requests.push({ url: String(input), method: String(init?.method) });
+    const url = String(input);
+    if (url.endsWith("/api/social/platforms")) return json({ platforms: [] });
+    if (url.endsWith("/api/social/accounts")) return json({ accounts: [] });
+    if (url.endsWith("/api/social/oauth/tiktok/start")) return json({ provider: "tiktok", authorizationUrl: "https://www.tiktok.com/oauth", expiresInSeconds: 600 });
+    return json({ account: { id: "account-1", platform: "tiktok", status: "disconnected" } });
+  };
+  const social = createHttpApi("https://api.example.com").social;
+  await social.platforms();
+  await social.accounts();
+  const start = await social.startOAuth("tiktok");
+  await social.disconnect("account-1");
+  assert.equal(start.authorizationUrl, "https://www.tiktok.com/oauth");
+  assert.deepEqual(requests, [
+    { url: "https://api.example.com/api/social/platforms", method: "GET" },
+    { url: "https://api.example.com/api/social/accounts", method: "GET" },
+    { url: "https://api.example.com/api/social/oauth/tiktok/start", method: "POST" },
+    { url: "https://api.example.com/api/social/accounts/account-1", method: "DELETE" }
+  ]);
+});

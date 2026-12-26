@@ -122,13 +122,14 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         "https://chapeau-de-paille-city-4wybvwrk1-offstep-5231.vercel.app",
         "https://chapeau-de-paille-city-977wmmbco-offstep-5231.vercel.app",
         "https://offstep.github.io",
-        "https://chapeau-de-paille-dashboard.vercel.app"
+        "https://chapeau-de-paille-dashboard.vercel.app",
+        "https://chapeau-de-paille.vercel.app"
       ]);
       if (origin && allowedOrigins.has(origin)) {
         response.setHeader("access-control-allow-origin", origin);
         response.setHeader("vary", "Origin");
         response.setHeader("access-control-allow-headers", "Authorization, Content-Type, Idempotency-Key");
-        response.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+        response.setHeader("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
       }
       if (request.method === "OPTIONS") {
         response.writeHead(204);
@@ -140,6 +141,12 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
       }
 
+      if (request.method === "GET" && /^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/callback$/.test(url.pathname)) {
+        const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
+        await handleSocialOAuthRequest({ request, response, url, actor: null, env, databaseFactory });
+        return;
+      }
+
       let actor;
       try {
         actor = await authenticateBearer(request.headers.authorization, env, { getDatabase: databaseFactory });
@@ -148,6 +155,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+      const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
+      const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory });
+      if (socialHandled) return;
 
 
       const commandCenterResponse = await handleCommandCenterRequest({ method: request.method, pathname: url.pathname, actor, readBody: () => readJsonBody(request) });

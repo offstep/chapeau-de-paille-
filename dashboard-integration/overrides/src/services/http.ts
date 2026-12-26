@@ -34,13 +34,20 @@ type DirectAiApi = {
   createConversation: (input: { connectionId: string; model: string; message: string }, idempotencyKey: string) => Promise<Record<string, unknown>>;
   sendMessage: (id: string, message: string, idempotencyKey: string) => Promise<Record<string, unknown>>;
 };
-type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi; directAi: DirectAiApi };
+type SocialProvider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin";
+type SocialApi = {
+  platforms: () => Promise<{ platforms: Array<{ id: SocialProvider; name: string; configured: boolean; requestedScopes: string[] }> }>;
+  accounts: () => Promise<{ accounts: Array<{ id: string; platform: SocialProvider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> }> }>;
+  startOAuth: (provider: SocialProvider) => Promise<{ provider: SocialProvider; authorizationUrl: string; expiresInSeconds: number }>;
+  disconnect: (accountId: string) => Promise<{ account: { id: string; platform: SocialProvider; status: string } }>;
+};
+type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi; directAi: DirectAiApi; social: SocialApi };
 
 
 export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
 
 export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi {
-  async function call<R>(method: "GET" | "POST" | "PUT", path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<R> {
+  async function call<R>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<R> {
     let token: string | null;
     try {
       token = await tokenProvider();
@@ -94,6 +101,12 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
 
   return {
     mode: "http",
+    social: {
+      platforms: () => call<{ platforms: Array<{ id: SocialProvider; name: string; configured: boolean; requestedScopes: string[] }> }>("GET", "/api/social/platforms"),
+      accounts: () => call<{ accounts: Array<{ id: string; platform: SocialProvider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> }> }>("GET", "/api/social/accounts"),
+      startOAuth: provider => call<{ provider: SocialProvider; authorizationUrl: string; expiresInSeconds: number }>("POST", "/api/social/oauth/" + e(provider) + "/start", {}),
+      disconnect: accountId => call<{ account: { id: string; platform: SocialProvider; status: string } }>("DELETE", "/api/social/accounts/" + e(accountId))
+    },
     workspace: {
       overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),
       projects: () => get<any[]>("/api/projects", "projects"),
