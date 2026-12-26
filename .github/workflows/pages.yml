@@ -2,7 +2,7 @@ name: Deploy city frontend to GitHub Pages
 
 on:
   pull_request:
-    branches: [main, feat/mvp-operational-core, feat/command-center-ui-integration]
+    branches: [main, feat/mvp-operational-core, feat/command-center-ui-integration, feat/supabase-auth]
     paths:
       - "city-3d/**"
       - ".github/workflows/pages.yml"
