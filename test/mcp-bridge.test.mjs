@@ -10,7 +10,8 @@ const agentId = "11111111-1111-4111-8111-111111111111";
 const connectionRow = {
   id: connectionId,
   status: "connected",
-  metadata: { endpoint: "https://mcp.example.com/mcp", allowedHosts: ["mcp.example.com"] }
+  // Exercise the serialized JSONB representation returned by some DB adapters.
+  metadata: JSON.stringify({ endpoint: "https://mcp.example.com/mcp", allowedHosts: ["mcp.example.com"] })
 };
 
 function fakeClientFactory() {
