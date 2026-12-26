@@ -108,12 +108,12 @@ export function createMcpToolKey(connectionId, remoteToolName) {
 export async function discoverMcpConnection({ database, connectionId, actorId, env = process.env, clientFactory } = {}) {
   if (!database || typeof database.unsafe !== "function") throw new TypeError("database is required.");
   const rows = await database.unsafe(
-    "SELECT c.id,c.status,c.metadata,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE c.id=$1 AND c.provider_id='mcp' LIMIT 1",
+    "SELECT c.id,c.status,c.metadata,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref WHERE c.id=$1 AND c.provider_id='mcp' LIMIT 1",
     [connectionId]
   );
   const row = rows[0];
   if (!row) fail("Connexion MCP introuvable ou credential absent.", 404);
-  const secret = decryptSecret(row, env);
+  const secret = row.ciphertext && row.iv && row.auth_tag ? decryptSecret(row, env) : null;
   const connector = makeConnector({
     database,
     connection: row,
