@@ -11,8 +11,8 @@
 
 ## P2 — Verification and delivery
 
-- [ ] T007 Run focused OAuth tests, syntax checks, and full test suite; record exact results.
-- [ ] T008 Review diff for secret leakage, generic redirect preservation, and unrelated changes.
+- [x] T007 Run focused OAuth tests, syntax checks, and full test suite; record exact results.
+- [x] T008 Review diff for secret leakage, generic redirect preservation, and unrelated changes.
 - [x] T009 Open an isolated draft PR against `main`; do not merge or deploy.
 
 ## Approval boundary
