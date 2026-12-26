@@ -151,11 +151,11 @@ export async function discoverMcpConnection({ database, connectionId, actorId, e
     const schemaHash = createHash("sha256").update(schemaJson).digest("hex");
     const toolRows = await database.unsafe(
       "INSERT INTO integration_tools (provider_id,tool_key,name,description,enabled,input_schema) VALUES ('mcp',$1,$2,$3,false,$4::jsonb) ON CONFLICT (provider_id,tool_key) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,enabled=CASE WHEN integration_tools.input_schema=EXCLUDED.input_schema THEN integration_tools.enabled ELSE false END,input_schema=EXCLUDED.input_schema,updated_at=now() RETURNING id",
-      [toolKey, tool.name, tool.description, schemaJson]
+      [toolKey, tool.name, tool.description, tool.inputSchema]
     );
     const bindingRows = await database.unsafe(
       "INSERT INTO integration_mcp_tool_bindings (connection_id,tool_id,remote_tool_name,server_name,server_version,input_schema,schema_sha256) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT (connection_id,remote_tool_name) DO UPDATE SET tool_id=EXCLUDED.tool_id,server_name=EXCLUDED.server_name,server_version=EXCLUDED.server_version,input_schema=EXCLUDED.input_schema,trust_status=CASE WHEN integration_mcp_tool_bindings.schema_sha256=EXCLUDED.schema_sha256 THEN integration_mcp_tool_bindings.trust_status ELSE 'untrusted' END,approved_by=CASE WHEN integration_mcp_tool_bindings.schema_sha256=EXCLUDED.schema_sha256 THEN integration_mcp_tool_bindings.approved_by ELSE NULL END,approved_at=CASE WHEN integration_mcp_tool_bindings.schema_sha256=EXCLUDED.schema_sha256 THEN integration_mcp_tool_bindings.approved_at ELSE NULL END,schema_sha256=EXCLUDED.schema_sha256,discovered_at=now(),updated_at=now() RETURNING id,tool_id,trust_status,approved_at",
-      [connectionId, toolRows[0].id, tool.name, discovered.server?.name ?? null, discovered.server?.version ?? null, schemaJson, schemaHash]
+      [connectionId, toolRows[0].id, tool.name, discovered.server?.name ?? null, discovered.server?.version ?? null, tool.inputSchema, schemaHash]
     );
     saved.push({ id: toolRows[0].id, name: tool.name, toolKey, trustStatus: bindingRows[0].trust_status, approved: Boolean(bindingRows[0].approved_at) });
   }
