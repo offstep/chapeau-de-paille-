@@ -8,7 +8,8 @@ function fail(message, statusCode = 400) {
 
 function tokenFrom(secret) {
   const token = secret?.token ?? secret?.accessToken ?? secret?.apiKey;
-  if (typeof token !== "string" || token.trim().length < 8) fail("Credential bearer MCP absent du coffre-fort.", 409);
+  if (token === undefined || token === null || token === "") return null;
+  if (typeof token !== "string" || token.trim().length < 8) fail("Credential bearer MCP invalide dans le coffre-fort.", 409);
   return token;
 }
 
@@ -35,7 +36,7 @@ function makeConnector({ database, connection, secret, actor, toolId = null }) {
         status: current.status === "pending" && actor?.role === "president" ? "connected" : current.status,
         endpoint: current.metadata.endpoint,
         allowedHosts: current.metadata.allowedHosts,
-        auth: { type: "bearer", token: tokenFrom(secret) }
+        auth: tokenFrom(secret) ? { type: "bearer", token: tokenFrom(secret) } : { type: "none" }
       };
     },
     authorize: async ({ connectionId, operation, toolName }) => {
