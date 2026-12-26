@@ -55,10 +55,34 @@ function successUrl(env,provider,outcome,reason) {
 }
 async function jsonFetch(url,options={}) {
   const response=await fetch(url,{...options,signal:AbortSignal.timeout(15000),redirect:"error"});
-  let data; try { data=await response.json(); } catch { throw fail("Réponse invalide du fournisseur.",502); }
+  let data;
+  try { data=await response.json(); }
+  catch {
+    const error=fail("Réponse invalide du fournisseur.",502);
+    error.providerDetails={httpStatus:response.status};
+    throw error;
+  }
   const providerError=data.error;
-  const hasProviderError=typeof providerError==="string" ? Boolean(providerError) : Boolean(providerError && typeof providerError==="object" && providerError.code && providerError.code!=="ok");
-  if(!response.ok || hasProviderError || data.error_description || data.data?.error) throw fail("Le fournisseur a refusé OAuth. Vérifie les scopes et l'application.",502);
+  const nestedError=data.data?.error;
+  const details=providerError && typeof providerError==="object" ? providerError
+    : nestedError && typeof nestedError==="object" ? nestedError : {};
+  const hasProviderError=typeof providerError==="string" ? Boolean(providerError)
+    : Boolean(providerError && typeof providerError==="object" && providerError.code && providerError.code!=="ok");
+  if(!response.ok || hasProviderError || data.error_description || nestedError) {
+    const error=fail("Le fournisseur a refusé OAuth. Vérifie les scopes et l'application.",502);
+    const primitive=value=>{
+      if(typeof value==="number") return Number.isFinite(value) ? value : null;
+      return typeof value==="string" ? value.slice(0,120) : null;
+    };
+    error.providerDetails={
+      httpStatus:response.status,
+      code:primitive(details.code),
+      subcode:primitive(details.error_subcode ?? details.subcode),
+      type:primitive(details.type),
+      traceId:primitive(details.fbtrace_id)
+    };
+    throw error;
+  }
   return data;
 }
 function pkcePair() {
@@ -103,12 +127,14 @@ async function graphCollection(url,token,graphVersion) {
   }
   return items;
 }
-async function discover(provider,token,env) {
+async function discover(provider,token,env,setStage=()=>{}) {
   const graphVersion=String(env.SOCIAL_META_GRAPH_VERSION || "");
   if(provider==="instagram" && String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim()) {
     const graph="https://graph.facebook.com/" + graphVersion;
+    setStage("identity");
     const me=await bearer(graph + "/me",token,"id,client_business_id");
     if(!me.id) throw fail("Identité de l'intégration Meta introuvable.",502);
+    setStage("account_discovery");
     const assigned=await graphCollection(graph + "/" + encodeURIComponent(me.id) + "/assigned_instagram_accounts?fields=id,username",token,graphVersion);
     return assigned.filter(account=>account?.id).map(account=>({
       id:account.id,
@@ -119,7 +145,9 @@ async function discover(provider,token,env) {
     }));
   }
   if(provider==="facebook" || provider==="instagram") {
+    setStage("identity");
     const me=await bearer("https://graph.facebook.com/" + graphVersion + "/me",token,"id,name");
+    setStage("account_discovery");
     const pages=await bearer("https://graph.facebook.com/" + graphVersion + "/me/accounts",token,"id,name,access_token,instagram_business_account{id,username}");
     const result=[];
     for(const page of (pages.data || [])) {
@@ -130,16 +158,19 @@ async function discover(provider,token,env) {
     return result;
   }
   if(provider==="tiktok") {
+    setStage("identity");
     const r=await bearer("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url",token);
     const u=r.data?.user; if(!u?.open_id) throw fail("Identité TikTok introuvable.",502);
     return [{id:u.open_id,name:u.display_name || "TikTok",username:null,token,metadata:{avatarUrl:u.avatar_url || null}}];
   }
   if(provider==="youtube") {
+    setStage("account_discovery");
     const r=await bearer("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",token);
     const items=r.items || []; if(!items.length) throw fail("Aucune chaîne YouTube accessible.",409);
     return items.map(c=>({id:c.id,name:c.snippet?.title || "YouTube",username:c.snippet?.customUrl || null,token,metadata:{channelId:c.id}}));
   }
   if(provider==="linkedin") {
+    setStage("identity");
     const r=await jsonFetch("https://api.linkedin.com/v2/userinfo",{headers:{authorization:"Bearer "+token}});
     if(!r.sub) throw fail("Identité LinkedIn introuvable.",502);
     return [{id:r.sub,name:r.name || "LinkedIn",username:null,token,metadata:{picture:r.picture || null}}];
@@ -174,6 +205,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
 
   if(cb && request.method==="GET") {
     const provider=cb[1];
+    let stage="state_validation";
     try {
       const state=String(url.searchParams.get("state") || ""), code=String(url.searchParams.get("code") || "");
       const providerError=String(url.searchParams.get("error") || "");
@@ -184,13 +216,16 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
         if(!found[0]) throw fail("État OAuth expiré ou invalide. Relance la connexion.");
         await tx.unsafe("UPDATE social_oauth_states SET consumed_at=now() WHERE id=$1",[found[0].id]); return found;
       });
+      stage="configuration";
       const cfg=configFor(provider,env), row=rows[0];
       if(providerError || !code) {
+        stage="provider_callback";
         if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);
         redirect(response,successUrl(env,provider,"error","authorization_denied"));
         return true;
       }
       const verifier=row.verifier_secret_ref && row.ciphertext ? decryptSecret(row,env).codeVerifier : null;
+      stage="token_exchange";
       let tokenData=await exchange(provider,cfg,code,verifier);
       if(provider==="facebook" || (provider==="instagram" && !cfg.unifiedLogin)) {
         const shortLivedToken=tokenData.access_token;
@@ -201,15 +236,33 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
         extendedUrl.searchParams.set("fb_exchange_token",shortLivedToken);
         tokenData=await jsonFetch(extendedUrl.toString());
       }
+      stage="token_validation";
       const token=tokenData.access_token || tokenData.data?.access_token;
       if(!token) throw fail("Jeton d'accès absent dans la réponse OAuth.",502);
       if(row.verifier_secret_ref) await sql.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[row.verifier_secret_ref]);
-      const found=await discover(provider,token,env);
+      const found=await discover(provider,token,env,nextStage=>{stage=nextStage;});
       if(!found.length) throw fail("Aucun compte autorisé retourné par le fournisseur.",409);
       const scopes=String(tokenData.scope || tokenData.scopes || "").split(/[ ,]+/).filter(Boolean);
+      stage="persistence";
       await persistAccounts(sql,row.actor_id,provider,found,tokenData,scopes,env);
       redirect(response,successUrl(env,provider,"success")); return true;
     } catch(error) {
+      try {
+        const details=error?.providerDetails || {};
+        const event={
+          event:"social.oauth.callback.failed",
+          provider,
+          stage,
+          error_name:typeof error?.name==="string" ? error.name.slice(0,80) : "Error",
+          status_code:Number.isInteger(error?.statusCode) ? error.statusCode : null,
+          http_status:Number.isInteger(details.httpStatus) ? details.httpStatus : null,
+          provider_error_code:details.code ?? null,
+          provider_error_subcode:details.subcode ?? null,
+          provider_error_type:details.type ?? null,
+          provider_trace_id:details.traceId ?? null
+        };
+        console.error(JSON.stringify(event));
+      } catch {}
       try { redirect(response,successUrl(env,provider,"error",error.statusCode===503?"configuration":"authorization")); }
       catch { sendJson(response,error.statusCode || 400,{error:error.message || "Échec OAuth."}); }
       return true;
