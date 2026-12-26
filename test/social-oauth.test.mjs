@@ -361,3 +361,152 @@ test("Instagram Unified Login rejects untrusted pagination URLs", async()=> {
     globalThis.fetch=originalFetch;
   }
 });
+
+
+test("Instagram OAuth diagnostics identify token exchange failures without logging secrets", async()=>{
+  const originalFetch=globalThis.fetch;
+  const originalError=console.error;
+  const logs=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async query=>query.startsWith("SELECT s.id") ? [{
+      id:"state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null
+    }] : []}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-client-id-secret",
+    SOCIAL_META_CLIENT_SECRET:"meta-client-secret-value",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",
+    SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  globalThis.fetch=async()=>new Response(JSON.stringify({
+    error:{message:"provider message must never be logged",type:"OAuthException",code:190,error_subcode:123456,fbtrace_id:"safe-trace-123"}
+  }),{status:400,headers:{"content-type":"application/json"}});
+  console.error=(...args)=>logs.push(args.join(" "));
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=state-secret-value&code=authorization-code-secret"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    const target=new URL(response.headers.location);
+    assert.equal(target.searchParams.get("social_oauth"),"error");
+    assert.equal(target.searchParams.get("reason"),"authorization");
+    assert.equal(logs.length,1);
+    const event=JSON.parse(logs[0]);
+    assert.equal(event.event,"social.oauth.callback.failed");
+    assert.equal(event.provider,"instagram");
+    assert.equal(event.stage,"token_exchange");
+    assert.equal(event.http_status,400);
+    assert.equal(event.provider_error_code,190);
+    assert.equal(event.provider_error_subcode,123456);
+    assert.equal(event.provider_error_type,"OAuthException");
+    assert.equal(event.provider_trace_id,"safe-trace-123");
+    const serialized=JSON.stringify(event);
+    for(const secret of ["state-secret-value","authorization-code-secret","meta-client-secret-value","provider message must never be logged","https://graph.facebook.com"]) {
+      assert.equal(serialized.includes(secret),false);
+    }
+  } finally {
+    globalThis.fetch=originalFetch;
+    console.error=originalError;
+  }
+});
+
+test("Instagram OAuth diagnostics identify assigned-account discovery failures", async()=>{
+  const originalFetch=globalThis.fetch;
+  const originalError=console.error;
+  const logs=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async query=>query.startsWith("SELECT s.id") ? [{
+      id:"state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null
+    }] : []}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  globalThis.fetch=async url=>{
+    const parsed=new URL(url);
+    if(parsed.pathname.endsWith("/oauth/access_token")) return new Response(JSON.stringify({access_token:"access-token-secret"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/me")) return new Response(JSON.stringify({id:"system-user-1"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({
+      error:{message:"assigned assets denied",type:"OAuthException",code:200,error_subcode:10,fbtrace_id:"asset-trace"}
+    }),{status:403,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Meta request");
+  };
+  console.error=(...args)=>logs.push(args.join(" "));
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=state-secret&code=code-secret"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    assert.equal(logs.length,1);
+    const event=JSON.parse(logs[0]);
+    assert.equal(event.stage,"account_discovery");
+    assert.equal(event.http_status,403);
+    assert.equal(event.provider_error_code,200);
+    assert.equal(event.provider_error_subcode,10);
+    const serialized=JSON.stringify(event);
+    for(const secret of ["access-token-secret","state-secret","code-secret","assigned assets denied"]) {
+      assert.equal(serialized.includes(secret),false);
+    }
+  } finally {
+    globalThis.fetch=originalFetch;
+    console.error=originalError;
+  }
+});
+
+test("Instagram OAuth diagnostics identify secret-vault persistence failures", async()=>{
+  const originalFetch=globalThis.fetch;
+  const originalError=console.error;
+  const logs=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async query=>query.startsWith("SELECT s.id") ? [{
+      id:"state-1",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null
+    }] : []}),
+    unsafe:async()=>[]
+  };
+  const env={
+    SOCIAL_META_CLIENT_ID:"meta-id",SOCIAL_META_CLIENT_SECRET:"meta-secret",
+    SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",SOCIAL_META_GRAPH_VERSION:"v27.0",
+    SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
+    SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/?social_oauth=success#/social"
+  };
+  globalThis.fetch=async url=>{
+    const parsed=new URL(url);
+    if(parsed.pathname.endsWith("/oauth/access_token")) return new Response(JSON.stringify({access_token:"access-token-secret"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/me")) return new Response(JSON.stringify({id:"system-user-1"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname.endsWith("/assigned_instagram_accounts")) return new Response(JSON.stringify({data:[{id:"ig-1",username:"brand_one"}]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Meta request");
+  };
+  console.error=(...args)=>logs.push(args.join(" "));
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({
+      request:{method:"GET"},response,
+      url:new URL("https://api.example.com/api/social/oauth/instagram/callback?state=state-secret&code=code-secret"),
+      actor:null,env,databaseFactory:()=>sql
+    });
+    assert.equal(response.status,302);
+    assert.equal(logs.length,1);
+    const event=JSON.parse(logs[0]);
+    assert.equal(event.stage,"persistence");
+    const serialized=JSON.stringify(event);
+    for(const secret of ["access-token-secret","state-secret","code-secret","meta-secret"]) {
+      assert.equal(serialized.includes(secret),false);
+    }
+  } finally {
+    globalThis.fetch=originalFetch;
+    console.error=originalError;
+  }
+});
