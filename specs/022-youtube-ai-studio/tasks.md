@@ -57,3 +57,11 @@
 - La PR #47 contient déjà une migration 018 sur sa branche ; vérifier le numéro et l'ordre de migration juste avant implémentation.
 - Les PR #21, #34 et #47 modifient `src/server.mjs` ; réexaminer leurs changements avant d'intégrer les nouvelles routes.
 - Les uploads YouTube privés et les publications publiques sont deux actions distinctes. L'approbation d'une génération ne vaut pas approbation d'upload ni de publication.
+
+
+## Phase 6 — Convergence post-implémentation (à exécuter après les phases 1–5)
+
+- [ ] T028 Comparer chaque FR/US de `spec.md` au code et aux tests réels — rapport de convergence avec gaps classés missing/partial/contradictory/unrequested.
+- [ ] T029 Vérifier un job réel de bout en bout après autorisation : coût réel, URL média, rendu 9:16, voix française, upload privé et statut YouTube.
+- [ ] T030 Vérifier qu'aucune publication publique, dépense hors plafond, fuite de secret ou diffusion vers un autre réseau n'a eu lieu ; archiver les preuves de validation.
+
