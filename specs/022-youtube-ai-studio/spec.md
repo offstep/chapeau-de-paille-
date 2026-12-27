@@ -16,13 +16,13 @@ Le pipeline doit être observable, réversible avant publication et soumis à de
 ### Inclus
 
 - YouTube est l'unique destination de publication de cette fonctionnalité.
-- Saisie d'un sujet, d'un angle, d'une durée cible et d'une langue (français par défaut).
+- Saisie d'un sujet, d'un angle, d'une durée cible et d'une langue (français par défaut), avec une audience initiale francophone curieuse d'IA (débutants à intermédiaires), modifiable.
 - Recherche documentaire avec sources vérifiables, script, titre, description, appel à l'action et storyboard.
 - Création d'images-clés, animation des scènes avec Wan 2.2 Image-to-Video, narration française par synthèse vocale, sous-titres et assemblage MP4 vertical.
 - Appels de génération via API hébergées : aucun GPU local ni serveur GPU permanent.
 - Aperçu du résultat, téléchargement et historique des projets.
 - Téléversement YouTube en mode privé par défaut ; passage en public uniquement après une action distincte et une confirmation explicite.
-- Estimation du coût avant génération, réservation budgétaire, suivi du coût réel et arrêt si le plafond autorisé serait dépassé.
+- Contrôle des faits, des droits médias et de la cohérence éditoriale avant diffusion.\n- Estimation du coût avant génération, réservation budgétaire, suivi du coût réel et arrêt si le plafond autorisé serait dépassé.
 - Journaux d'audit sans secrets ni URL temporaires sensibles.
 
 ### Exclus
@@ -108,7 +108,7 @@ En tant que Président, je veux consulter les coûts par étape et l'état des j
 - **FR-012** : la publication publique doit être une opération distincte, avec confirmation explicite et audit.
 - **FR-013** : les logs ne doivent contenir ni clés API, ni jetons OAuth, ni URL signées de médias, ni scripts complets privés.
 - **FR-014** : l'utilisateur doit pouvoir annuler un job avant soumission au fournisseur ; après soumission, l'annulation doit être présentée comme best-effort et le coût réel doit être rapproché.
-- **FR-015** : les URL temporaires et médias intermédiaires doivent avoir une politique de rétention et d'effacement documentée.
+- **FR-015** : les URL temporaires et médias intermédiaires doivent avoir une politique de rétention et d'effacement documentée.\n- **FR-016** : chaque affirmation factuelle du script doit être liée à une source ; une affirmation sans source doit être retirée, nuancée ou marquée comme non vérifiée.\n- **FR-017** : chaque média doit avoir une provenance et des droits suffisants ; bloquer la publication si les droits sur images, vidéos, musique, voix ou témoignages ne sont pas établis. Ne jamais cloner une voix sans consentement explicite ni fabriquer de témoignage.
 
 ## Sécurité, permissions et gouvernance
 
@@ -116,7 +116,7 @@ En tant que Président, je veux consulter les coûts par étape et l'état des j
 - **Approbation** : approbation du script avant génération ; confirmation du devis avant appels payants ; validation du MP4 avant téléversement privé ; confirmation distincte avant publication publique.
 - **Secrets** : `RUNPOD_API_KEY` et `BLOB_READ_WRITE_TOKEN` côté serveur uniquement. Aucun secret dans Git, logs ou réponses API.
 - **Données** : jetons YouTube restent dans le coffre AES-256-GCM existant. Le service de publication doit renouveler l'accès avec le refresh token stocké, sans l'exposer.
-- **Audit** : enregistrer acteur, projet, modèle, fournisseur, estimation, coût réel, références de requête, approbations et identifiant vidéo YouTube.
+- **Droits et sécurité éditoriale** : ne pas utiliser de musique, image, vidéo, voix, marque ou témoignage sans droits/autorisation suffisants ; éviter les contenus trompeurs et faux témoignages.\n- **Audit** : enregistrer acteur, projet, modèle, fournisseur, estimation, coût réel, références de requête, approbations et identifiant vidéo YouTube.
 - **Arrêt** : le Président peut suspendre la génération et la publication ; les jobs non soumis sont annulés et les jobs déjà soumis sont réconciliés sans relance automatique.
 
 ## Données et intégrations
@@ -155,4 +155,4 @@ En tant que Président, je veux consulter les coûts par étape et l'état des j
 - [NEEDS CLARIFICATION] Confirmer Vercel Blob comme stockage permanent des MP4 finaux ; aucune variable Blob n'est actuellement configurée.
 - [NEEDS CLARIFICATION] Confirmer le rendu vocal français MiniMax Speech 02 HD après un échantillon court.
 - [NEEDS CLARIFICATION] Valider le support effectif du ratio 9:16 par l'endpoint Wan 2.2 I2V hébergé ; sinon prévoir recadrage contrôlé.
-- Les URL de sortie RunPod sont temporaires (7 jours selon la documentation) : les fichiers doivent être copiés immédiatement dans le stockage durable retenu.
+- Les URL de sortie RunPod sont temporaires (7 jours selon la documentation) : les fichiers doivent être copiés immédiatement dans le stockage durable retenu.\n- Le skill `content-production` (PR #45 en attente, utilisé comme référence sans modifier cette PR) définit les contrôles éditoriaux, de droits et d'approbation humaine à respecter.
