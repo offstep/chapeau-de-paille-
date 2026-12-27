@@ -181,3 +181,14 @@ Analyse croisée de `spec.md`, `plan.md`, `tasks.md`, `docs/constitution.md`, `.
 - Open Agent Skills : compétence GitHub pertinente consultée pour les opérations de dépôt.
 - Skill `content-production` de PR #45 consulté comme référence éditoriale ; PR #45 laissée intacte.
 - Aucun skill sans rapport avec la génération vidéo/YouTube n'a été forcé dans le workflow.
+
+
+## Spec-Kit Converge — 2026-12-27
+
+La convergence code-versus-spec est **différée volontairement** : ce PR ne contient aucun code applicatif ni migration, conformément à la phase de spécification. Il serait incorrect de déclarer les critères fonctionnels réalisés ou de revendiquer des tests d'intégration.
+
+- État observé : spécification, plan et tâches présents ; aucune implémentation des US1–US5.
+- Gaps : toutes les tâches d'implémentation des phases 1–5 restent ouvertes ; les bloqueurs budgétaires et secrets sont listés dans l'analyse.
+- Actions de convergence ajoutées : T028–T030 dans `tasks.md`, à exécuter après implémentation et après autorisation des tests réels.
+- Tests applicatifs/CI : non exécutés, car seuls des fichiers Markdown sont modifiés.
+- Statut : draft PR #55 pour revue ; aucune fusion ni publication.
