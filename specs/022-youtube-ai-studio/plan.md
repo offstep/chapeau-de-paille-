@@ -146,3 +146,38 @@ Toutes les routes sont Président-only, authentifiées côté serveur, bornées 
 - YouTube videos.insert : https://developers.google.com/youtube/data/reference/rest/v3/videos/insert
 - YouTube resumable upload : https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol
 - fal Wan2.2 endpoint (retrait annoncé le 4 janvier 2027) : https://fal.ai/models/fal-ai/wan/v2.2-5b/text-to-video/api
+
+
+## Spec-Kit Analyze — 2026-12-27
+
+Analyse croisée de `spec.md`, `plan.md`, `tasks.md`, `docs/constitution.md`, `.specify/memory/constitution.md`, du registre et des compétences de production disponibles.
+
+| Sévérité | Constat | Preuve / conséquence | Action |
+|---|---|---|---|
+| **Bloquant** | Le plafond de 3 USD n'est pas un plafond global. | L'environnement production expose `DIRECT_AI_MONTHLY_BUDGET_MICRO_USD=3000000`, décrit comme limité aux conversations IA directes. Les coûts RunPod image/vidéo/voix ne sont pas couverts. | Implémenter une réservation budgétaire mensuelle partagée ou obtenir une allocation vidéo distincte avant tout appel payant. |
+| **Bloquant** | Les secrets fournisseurs ne sont pas configurés. | Aucun `RUNPOD_API_KEY` ni `BLOB_READ_WRITE_TOKEN` n'a été trouvé dans les métadonnées d'environnement du backend. | Configuration par le propriétaire après approbation ; aucun secret dans le dépôt. |
+| **Élevé** | Le stockage durable reste à configurer. | Les URLs de sortie RunPod expirent après sept jours ; Vercel Blob n'est pas encore configuré. | Valider Vercel Blob, la rétention et le nettoyage avant d'activer la génération. |
+| **Élevé** | Le format 9:16 n'est pas confirmé sur l'endpoint Wan2.2 I2V hébergé. | La documentation expose un champ de taille mais ne garantit pas clairement le format vertical sur cet endpoint. | Ajouter un test de format ; recadrage FFmpeg contrôlé si nécessaire. |
+| **Élevé** | Le coût du rendu FFmpeg et le mode de sortie du worker ne sont pas mesurés. | Aucun worker de rendu ni bucket n'existe dans le dépôt. | Tester le worker CPU et inclure son coût réel dans le devis. |
+| **Moyen** | La qualité de la voix française n'a pas été écoutée. | MiniMax Speech 02 HD annonce le français, mais la voix RunPod retenue et son rendu ne sont pas encore validés. | Générer un échantillon court après autorisation et le faire approuver. |
+| **Moyen** | La portée 30 s est une contrainte de coût, pas encore une préférence éditoriale confirmée. | Six clips Wan2.2 de 5 s coûtent environ 1,80 USD, avant voix, images, LLM, rendu et stockage ; 60 s dépasseraient 3 USD pour les seuls clips. | Conserver 20–30 s pour le prototype, revoir si le budget évolue. |
+| **Moyen** | Le routeur serveur est partagé avec des PR concurrentes. | PR #21, #34 et #47 touchent `src/server.mjs`. | Revalider les branches et intégrer les routes avec un diff minimal après convergence. |
+| **Moyen** | La règle éditoriale et les droits médias doivent être systématiques. | Le skill `content-production` sur la branche de PR #45 exige sources, droits médias et approbation humaine. | FR-016/FR-017 ont été ajoutées à la spec ; réutiliser ce skill sans modifier PR #45. |
+| **Faible** | Les coûts exacts peuvent changer. | Les tarifs API sont variables et les endpoints peuvent être retirés. | Recalculer un devis juste avant chaque job ; ne jamais figer les prix dans le code. |
+
+### Résultat de l'analyse
+
+- Couverture des histoires US1–US5 : présente dans les exigences et les tâches.
+- Couverture des contrôles de publication privée/publique : présente.
+- Couverture de l'idempotence et de la réconciliation des timeouts : présente.
+- Garde-fous de faits et de droits : ajoutés à la spec après lecture du skill `content-production`.
+- Gaps bloquants : plafond budgétaire partagé, secrets RunPod/Blob et stockage durable.
+- Aucun changement de périmètre ou de gouvernance n'a été appliqué silencieusement.
+- Aucun appel fournisseur payant, aucune mutation de production, aucun changement de secret, aucun déploiement.
+
+### Skills et méthode utilisés
+
+- Spec-Kit : constitution, specify, plan, tasks, analyze et converge.
+- Open Agent Skills : compétence GitHub pertinente consultée pour les opérations de dépôt.
+- Skill `content-production` de PR #45 consulté comme référence éditoriale ; PR #45 laissée intacte.
+- Aucun skill sans rapport avec la génération vidéo/YouTube n'a été forcé dans le workflow.
