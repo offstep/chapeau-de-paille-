@@ -130,3 +130,10 @@ No new task reservations have been made by this initialisation PR. Contributors 
 | Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
 |---|---|---|---|---:|---|---|---|---|---|
 | CDP-2026-1227-001 | gpt6-session-2026-12-27-a | in_review | `fix/youtube-google-oauth-diagnostics-gpt6-20261227` → `main` | [#54](https://github.com/offstep/chapeau-de-paille-/pull/54) draft | `53e8bd24be74926f0f6cd9d5f62905c7727ea1f2` tested; final docs commit pending | `src/application/social-oauth-service.mjs`, `test/social-oauth.test.mjs`, `docs/social-studio-backend.md`, `specs/021-youtube-google-oauth-diagnostics/{spec.md,plan.md,tasks.md}` | none | 2026-12-27T00:22:00Z | CI run 52023687342 succeeded on tested code SHA 53e8bd24be74926f0f6cd9d5f62905c7727ea1f2: 148/148 tests passed, syntax check and city dashboard build passed. Convergence review found no gaps. All 14 open PR changed-file lists inspected; no scope overlap. No merge, deployment, live Google OAuth, secrets, DB or provider configuration changes. |
+
+
+## Global task freeze — DEV-01 mission setup — 2026-12-27
+
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---:|---|---|---|---|---|
+| CDP-2026-1227-002 | gpt6-session-2026-12-27-freeze | in_progress | `docs/dev-01-global-task-freeze-20261227` → `main` | pending | base `e26028a179842de1a17b2dcb15438d7c27dcd844` | `agents/WORK_REGISTRY.md`, `docs/agents/DEV-01-SUSPENSION-REGISTER.md` | none | 2026-12-27T11:05:00Z | Create a single authoritative register that places all known pending Chapeau de Paille work on hold at the President's request. Documentation-only; do not modify or close existing PRs, branches, workflows, production services, or external automations. |
