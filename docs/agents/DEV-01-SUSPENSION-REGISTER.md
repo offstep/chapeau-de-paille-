@@ -85,3 +85,19 @@ Une simple modification de statut GitHub, un commit automatique, une CI verte ou
 
 - **2026-12-27 :** suspension globale demandée par le Président pendant la conception du dispositif DEV-01. Registre créé pour préserver la liste des travaux et empêcher toute reprise implicite.
 - Ce document est un registre de gouvernance. Il ne prétend pas avoir arrêté des processus externes ni modifié les états natifs des PR.
+
+
+## 7. Passation et audit du dépôt — 2026-12-27
+
+Un instantané consolidé de la progression, de l'état GitHub, des lacunes, des risques, de l'estimation de reconstruction et du potentiel stratégique a été sauvegardé dans :
+
+- [État du projet, passation et audit du dépôt](../PROJECT-HANDOFF-AND-AUDIT-2026-12-27.md)
+
+Constats GitHub à cette date :
+- 15 PR toujours ouvertes (14 en draft, #11 ouverte sans draft) ;
+- commit `main` observé : `e26028a179842de1a17b2dcb15438d7c27dcd844` ;
+- les deux exécutions CI consultées sur ce commit sont vertes ;
+- workflows GitHub Actions et intégrations externes non désactivés par cet audit ;
+- aucune fusion, aucun déploiement, aucune migration et aucune modification de `main` réalisés dans le cadre de cette passation.
+
+La documentation de passation est ajoutée à cette branche de suspension uniquement. Elle ne lève pas la suspension.
