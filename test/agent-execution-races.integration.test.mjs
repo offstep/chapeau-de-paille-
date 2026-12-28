@@ -23,6 +23,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   const profileInstanceId = randomUUID();
   const stopExecutionId = randomUUID();
   const revokeExecutionId = randomUUID();
+  const approvalRevokedExecutionId = randomUUID();
   const raceExecutionId = randomUUID();
   const repository = createAgentExecutionRepository(sql);
 
@@ -73,6 +74,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     );
     await insertExecution(stopExecutionId,"t037-stop-first");
     await insertExecution(revokeExecutionId,"t037-revoke-first");
+    await insertExecution(approvalRevokedExecutionId,"t037-approval-revoked");
     await insertExecution(raceExecutionId,"t037-dispatch-first");
 
     // Stop wins and commits first: the adapter callback must never run.
@@ -98,6 +100,20 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       error => error.statusCode === 403
     );
     assert.equal(revokedDispatchCount, 0, "a committed profile revocation must prevent adapter dispatch");
+
+    // Revoking the Presidential approval decision also wins over dispatch.
+    await sql.unsafe("UPDATE agent_profile_instances SET status='active',updated_at=now() WHERE id=$1", [profileInstanceId]);
+    await sql.unsafe("UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1", [approvalId]);
+    let approvalRevokedDispatchCount = 0;
+    await assert.rejects(
+      repository.withAuthorizedDispatch({
+        executionId: approvalRevokedExecutionId, missionId, agentId, profileInstanceId,
+        dispatch: async () => { approvalRevokedDispatchCount++; }
+      }),
+      error => error.statusCode === 403
+    );
+    assert.equal(approvalRevokedDispatchCount, 0, "a cancelled Presidential approval must prevent adapter dispatch");
+    await sql.unsafe("UPDATE decisions SET status='approved',decided_at=now(),updated_at=now() WHERE id=$1", [approvalId]);
 
     // Reset only the fixture instance. The dispatch transaction now wins the
     // row-lock race; stop cannot commit until the external dispatch has returned.
@@ -141,7 +157,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     );
     assert.equal(afterStopDispatchCount, 0);
   } finally {
-    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,raceExecutionId]]);
+    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,approvalRevokedExecutionId,raceExecutionId]]);
     await sql.unsafe("DELETE FROM agent_profile_instances WHERE id=$1", [profileInstanceId]);
     await sql.unsafe("DELETE FROM missions WHERE id=$1", [missionId]);
     await sql.unsafe("DELETE FROM decisions WHERE id=$1", [approvalId]);
