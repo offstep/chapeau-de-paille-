@@ -55,12 +55,14 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   }, 30_000);
 
   async function insertExecution(key) {
+    const limits = { maxSteps: 3, maxDurationMs: 5000, maxInputTokens: 4000, maxOutputTokens: 500, maxCostMicroUsd: 1000 };
     const created = await repository.createExecution({
       profileInstanceId, missionId, agentId, idempotencyKey: key,
       requestHash: "a".repeat(64),
-      limits: { maxSteps: 3, maxDurationMs: 5000, maxInputTokens: 4000, maxOutputTokens: 500, maxCostMicroUsd: 1000 },
+      limits,
       createdBy: "t037-integration"
     });
+    assert.deepEqual(created.execution.limits_json, limits, "limits_json must round-trip as a JSON object, not a JSON-encoded string");
     const executionId = created.execution.id;
     await repository.transition({
       executionId, from: "queued", to: "running",
