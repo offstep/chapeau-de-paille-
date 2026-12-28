@@ -1,5 +1,9 @@
 name: Chapeau de Paille CI
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, feature/phase-1-central-wallet, feat/dashboard-backend-speckit, 'feat/**', 'feature/**']
