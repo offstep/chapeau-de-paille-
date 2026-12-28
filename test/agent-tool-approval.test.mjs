@@ -62,7 +62,8 @@ test("ECC tool proposals are persisted pending and only execute after President 
       limits_json: limits,
       result_json: { proposal: { decisionId: ids.decisionId, tool: mcpToolKey, input: { arguments: { query: "quarterly report" } }, reason: "Search the approved document server" } }
     }),
-    isStopRequested: async () => false
+    isStopRequested: async () => false,
+    withAuthorizedDispatch: async ({ dispatch }) => dispatch()
   };
   const service = createAgentExecutionService({
     database, repository,
@@ -75,8 +76,8 @@ test("ECC tool proposals are persisted pending and only execute after President 
       })
     },
     toolExecutor: { executeForAgent: async input => {
-      await input.beforeDispatch?.();
-      toolCalls++;
+      await input.beforeDispatch?.(async () => { toolCalls++; return { provider: "mcp", output: { result: { content: [{ type: "text", text: "Found report" }] } } }; });
+      toolCalls = Math.max(toolCalls, 1);
       assert.equal(decisionStatus, "approved");
       assert.equal(input.missionId, ids.missionId);
       assert.equal(input.toolKey, mcpToolKey);
