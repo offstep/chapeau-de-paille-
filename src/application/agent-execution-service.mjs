@@ -188,11 +188,12 @@ export function createAgentExecutionService({
         inferenceGateway,
         now,
         signal: controller.signal,
+        shouldStop: () => repository.isStopRequested(executionId),
         beforeStep: step => repository.recordAudit({
           actorId: actor.actorId,
           action: "ecc_execution.inference_dispatch_requested",
           executionId,
-          metadata: { stepNo: step.stepNo, model: step.model, estimatedInputTokens: step.estimatedInputTokens, estimatedCostMicroUsd: step.estimatedCostMicroUsd }
+          metadata: { stepNo: step.stepNo, model: step.model, inputTokenUpperBound: step.inputTokenUpperBound, estimatedCostMicroUsd: step.estimatedCostMicroUsd }
         }),
         onStep: async step => {
           await repository.appendStep({
@@ -284,6 +285,7 @@ export function createAgentExecutionService({
     if (!execution || execution.mission_id !== payload.missionId || execution.agent_id !== payload.agentId) {
       throw fail("L'exécution liée à cette proposition est introuvable.", 404);
     }
+    await loadApprovedInstance(payload.missionId, execution.profile_instance_id);
     const persistedProposal = execution.result_json?.proposal;
     if (!persistedProposal || persistedProposal.decisionId !== decisionId) {
       throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
@@ -296,7 +298,7 @@ export function createAgentExecutionService({
         storedProposal.reason !== proposal.reason) {
       throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
     }
-    if (execution.stop_requested_at) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
+    if (execution.stop_requested_at || await repository.isStopRequested(execution.id)) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
     if (execution.status === "completed") return Object.freeze({ decisionId, execution: safeExecution(execution), duplicate: true });
     if (execution.status !== "awaiting_approval") throw fail("L'exécution n'attend plus cette approbation.", 409);
     if (!toolExecutor) throw fail("Le runtime d'outils ECC n'est pas configuré.", 503);
@@ -309,7 +311,15 @@ export function createAgentExecutionService({
       await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool.dispatch_requested", executionId: execution.id, metadata: { decisionId, tool: proposal.tool } });
       const outcome = await toolExecutor.executeForAgent({
         agentId: payload.agentId, toolKey: proposal.tool, input: proposal.input,
-        actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id
+        actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id,
+        beforeDispatch: async () => {
+          const latest = await repository.getExecution(execution.id);
+          if (!latest || latest.status !== "running" || latest.stop_requested_at ||
+              await repository.isStopRequested(execution.id)) {
+            throw fail("Cette exécution a été arrêtée avant le dispatch de l'outil.", 409);
+          }
+          await loadApprovedInstance(payload.missionId, latest.profile_instance_id);
+        }
       });
       const safeOutput = sanitizeAgentToolResult(outcome.output);
       await repository.appendStep({
