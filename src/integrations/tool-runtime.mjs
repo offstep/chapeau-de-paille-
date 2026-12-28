@@ -63,11 +63,12 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
         if (typeof beforeDispatch !== "function") fail("Le contrôle pré-dispatch est invalide.", 400);
         await beforeDispatch();
       }
-      const outcome = await adapter.execute({
+      const dispatch = () => adapter.execute({
         toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
         connection: { id: row.connection_id, providerId: row.provider_id },
         agent: { id: row.agent_id }
       });
+      const outcome = beforeDispatch ? await beforeDispatch(dispatch) : await dispatch();
       await database.unsafe(
         "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.executed','integration_tool',$3,$4::jsonb,$5::jsonb)",
         [actorType, actorId, row.tool_id,
