@@ -192,11 +192,12 @@ CI evidence for commit `23fa875a60647dba365ca58e4c7ecd40c53926ea`: GitHub Action
 - [x] T036 Treat byte-based input sizing as a conservative token upper-bound reservation with provider-framing headroom; keep provider-reported usage authoritative for persisted metrics and settlement.
   - Paths: `src/ai/token-estimate.mjs`, `src/ai/agent-reasoning-engine.mjs`, `src/ai/inference-gateway.mjs`.
   - Verify: preflight limits/cost use the upper bound; actual usage is still validated from the provider response.
-- [x] T037 Add PostgreSQL race tests for stop-vs-dispatch and approval-vs-revocation; unit tests alone do not prove cross-instance transactional ordering.
+- [ ] T037 Add PostgreSQL race tests for stop-vs-dispatch and approval-vs-revocation; unit tests alone do not prove cross-instance transactional ordering.
   - Paths: `src/repositories/agent-execution-repository.mjs`, `src/application/agent-execution-service.mjs`, `src/integrations/tool-runtime.mjs`, `test/agent-execution-races.integration.test.mjs`.
   - Depends on: T033–T035.
-  - Implementation: the repository locks the execution, approved profile instance, mission, agent and Presidential approval rows in one transaction and keeps those locks until the adapter dispatch returns. Stop, profile revocation or approval cancellation either commits first and blocks dispatch, or waits until a dispatch that acquired the locks first has finished.
-  - Verify: the isolated PostgreSQL integration test proves a committed stop, paused profile instance or cancelled approval prevents adapter invocation; it also proves a concurrent stop cannot commit while an already-authorized dispatch holds the row lock, and that no later dispatch is possible after the stop commits.
+  - Implementation: the repository locks the execution, approved profile instance, mission, agent, profile-activation decision and tool-proposal approval decision in one transaction and keeps those locks until the adapter dispatch returns. Stop, profile revocation or cancellation of either approval either commits first and blocks dispatch, or waits until a dispatch that acquired the locks first has finished. Lock acquisition is bounded to five seconds.
+  - Verify: the isolated PostgreSQL integration test proves a committed stop, paused profile instance or cancelled tool approval prevents adapter invocation; it also proves that concurrent stop and tool-approval revocation cannot commit while an already-authorized dispatch holds the corresponding row locks, and that no later dispatch is possible after either revocation commits.
+  - Status: implementation and integration test are committed on this stacked PR branch; final CI verification is still pending. Keep this task unchecked until the PostgreSQL race test and full CI pass.
 
 ## Verification evidence recorded
 
