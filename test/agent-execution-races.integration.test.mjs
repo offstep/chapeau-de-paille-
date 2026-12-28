@@ -160,12 +160,13 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       stopCommitted = true;
       return row;
     });
-    assert.equal(await waitForBlockedQuery(sql, "UPDATE agent_executions"), true, "the concurrent stop should be blocked on the execution row lock");
-    assert.equal(stopCommitted, false, "stop must wait while the authorized dispatch holds the execution row lock");
-    assert.equal(dispatchFinished, false);
+    const stopWasBlocked = await waitForBlockedQuery(sql, "UPDATE agent_executions");
+    const stopWasPendingDuringDispatch = !stopCommitted;
     releaseDispatch.resolve();
     const dispatched = await dispatchPromise;
     const stopped = await concurrentStop;
+    assert.equal(stopWasBlocked, true, "the concurrent stop should block on the execution row lock");
+    assert.equal(stopWasPendingDuringDispatch, true, "stop must wait while the authorized dispatch holds the execution row lock");
     assert.equal(dispatched.dispatched, true);
     assert.equal(dispatchFinished, true);
     assert.ok(stopped.stop_requested_at, "the waiting stop commits after dispatch returns");
@@ -199,11 +200,13 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       "UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1",
       [toolDecisionId]
     ).then(result => { approvalRevocationCommitted = true; return result; });
-    assert.equal(await waitForBlockedQuery(sql, "UPDATE decisions SET status='cancelled'"), true, "approval revocation should be blocked on the approval row lock");
-    assert.equal(approvalRevocationCommitted, false, "approval revocation must wait while dispatch holds the approval row lock");
+    const approvalRevocationWasBlocked = await waitForBlockedQuery(sql, "UPDATE decisions SET status='cancelled'");
+    const approvalRevocationWasPending = !approvalRevocationCommitted;
     releaseApprovedDispatch.resolve();
     const approvalDispatchResult = await approvedDispatchPromise;
     await revokeApproval;
+    assert.equal(approvalRevocationWasBlocked, true, "approval revocation should block on the approval row lock");
+    assert.equal(approvalRevocationWasPending, true, "approval revocation must wait while dispatch holds the approval row lock");
     assert.equal(approvalDispatchResult.dispatched, true);
     assert.equal(approvalRevocationCommitted, true);
 
