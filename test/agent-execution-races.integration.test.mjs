@@ -20,11 +20,13 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   const agentId = randomUUID();
   const missionId = randomUUID();
   const approvalId = randomUUID();
+  const toolDecisionId = randomUUID();
   const profileInstanceId = randomUUID();
   const stopExecutionId = randomUUID();
   const revokeExecutionId = randomUUID();
   const approvalRevokedExecutionId = randomUUID();
   const raceExecutionId = randomUUID();
+  const approvalRaceExecutionId = randomUUID();
   const repository = createAgentExecutionRepository(sql);
 
   async function insertExecution(id, key) {
@@ -40,7 +42,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
 
   async function dispatch(id) {
     return repository.withAuthorizedDispatch({
-      executionId: id, missionId, agentId, profileInstanceId,
+      executionId: id, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
       dispatch: async () => ({ dispatched: true })
     });
   }
@@ -60,6 +62,11 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       [approvalId]
     );
     await sql.unsafe(
+      `INSERT INTO decisions(id,title,description,decision_type,status,decided_by,decided_at,payload)
+       VALUES ($1,'T037 tool approval','Isolated approved tool proposal','ecc_tool_execution','approved','t037-president',now(),'{}'::jsonb)`,
+      [toolDecisionId]
+    );
+    await sql.unsafe(
       `INSERT INTO missions(id,title,objective,instructions,status,unit_id,lead_agent_id)
        VALUES ($1,'T037 mission','Race testing','Isolated PostgreSQL race fixture','approved',$2,$3)`,
       [missionId,unitId,agentId]
@@ -76,13 +83,14 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await insertExecution(revokeExecutionId,"t037-revoke-first");
     await insertExecution(approvalRevokedExecutionId,"t037-approval-revoked");
     await insertExecution(raceExecutionId,"t037-dispatch-first");
+    await insertExecution(approvalRaceExecutionId,"t037-approval-race");
 
     // Stop wins and commits first: the adapter callback must never run.
     await repository.requestStop(stopExecutionId);
     let stopDispatchCount = 0;
     await assert.rejects(
       repository.withAuthorizedDispatch({
-        executionId: stopExecutionId, missionId, agentId, profileInstanceId,
+        executionId: stopExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
         dispatch: async () => { stopDispatchCount++; }
       }),
       error => error.statusCode === 409
@@ -94,7 +102,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     let revokedDispatchCount = 0;
     await assert.rejects(
       repository.withAuthorizedDispatch({
-        executionId: revokeExecutionId, missionId, agentId, profileInstanceId,
+        executionId: revokeExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
         dispatch: async () => { revokedDispatchCount++; }
       }),
       error => error.statusCode === 403
@@ -103,17 +111,17 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
 
     // Revoking the Presidential approval decision also wins over dispatch.
     await sql.unsafe("UPDATE agent_profile_instances SET status='active',updated_at=now() WHERE id=$1", [profileInstanceId]);
-    await sql.unsafe("UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1", [approvalId]);
+    await sql.unsafe("UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1", [toolDecisionId]);
     let approvalRevokedDispatchCount = 0;
     await assert.rejects(
       repository.withAuthorizedDispatch({
-        executionId: approvalRevokedExecutionId, missionId, agentId, profileInstanceId,
+        executionId: approvalRevokedExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
         dispatch: async () => { approvalRevokedDispatchCount++; }
       }),
       error => error.statusCode === 403
     );
     assert.equal(approvalRevokedDispatchCount, 0, "a cancelled Presidential approval must prevent adapter dispatch");
-    await sql.unsafe("UPDATE decisions SET status='approved',decided_at=now(),updated_at=now() WHERE id=$1", [approvalId]);
+    await sql.unsafe("UPDATE decisions SET status='approved',decided_at=now(),updated_at=now() WHERE id=$1", [toolDecisionId]);
 
     // Reset only the fixture instance. The dispatch transaction now wins the
     // row-lock race; stop cannot commit until the external dispatch has returned.
@@ -122,7 +130,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     const releaseDispatch = deferred();
     let dispatchFinished = false;
     const dispatchPromise = repository.withAuthorizedDispatch({
-      executionId: raceExecutionId, missionId, agentId, profileInstanceId,
+      executionId: raceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
       dispatch: async () => {
         enteredDispatch.resolve();
         await releaseDispatch.promise;
@@ -150,17 +158,53 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     let afterStopDispatchCount = 0;
     await assert.rejects(
       repository.withAuthorizedDispatch({
-        executionId: raceExecutionId, missionId, agentId, profileInstanceId,
+        executionId: raceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
         dispatch: async () => { afterStopDispatchCount++; }
       }),
       error => error.statusCode === 409
     );
     assert.equal(afterStopDispatchCount, 0);
+
+    // Dispatch wins the approval-revocation race: cancellation cannot commit
+    // while the approved decision row is locked by the dispatch transaction.
+    const enteredApprovedDispatch = deferred();
+    const releaseApprovedDispatch = deferred();
+    let approvalRevocationCommitted = false;
+    const approvedDispatchPromise = repository.withAuthorizedDispatch({
+      executionId: approvalRaceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      dispatch: async () => {
+        enteredApprovedDispatch.resolve();
+        await releaseApprovedDispatch.promise;
+        return { dispatched: true };
+      }
+    });
+    await enteredApprovedDispatch.promise;
+    const revokeApproval = sql.unsafe(
+      "UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1",
+      [toolDecisionId]
+    ).then(result => { approvalRevocationCommitted = true; return result; });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(approvalRevocationCommitted, false, "approval revocation must wait while dispatch holds the approval row lock");
+    releaseApprovedDispatch.resolve();
+    const approvalDispatchResult = await approvedDispatchPromise;
+    await revokeApproval;
+    assert.equal(approvalDispatchResult.dispatched, true);
+    assert.equal(approvalRevocationCommitted, true);
+
+    let dispatchAfterApprovalRevocation = 0;
+    await assert.rejects(
+      repository.withAuthorizedDispatch({
+        executionId: approvalRaceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+        dispatch: async () => { dispatchAfterApprovalRevocation++; }
+      }),
+      error => error.statusCode === 403
+    );
+    assert.equal(dispatchAfterApprovalRevocation, 0, "a committed tool-approval revocation must prevent later dispatch");
   } finally {
-    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,approvalRevokedExecutionId,raceExecutionId]]);
+    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,approvalRevokedExecutionId,raceExecutionId,approvalRaceExecutionId]]);
     await sql.unsafe("DELETE FROM agent_profile_instances WHERE id=$1", [profileInstanceId]);
     await sql.unsafe("DELETE FROM missions WHERE id=$1", [missionId]);
-    await sql.unsafe("DELETE FROM decisions WHERE id=$1", [approvalId]);
+    await sql.unsafe("DELETE FROM decisions WHERE id = ANY($1::uuid[])", [[approvalId,toolDecisionId]]);
     await sql.unsafe("DELETE FROM agents WHERE id=$1", [agentId]);
     await sql.unsafe("DELETE FROM organizational_units WHERE id=$1", [unitId]);
     await sql.end({ timeout: 5 });
