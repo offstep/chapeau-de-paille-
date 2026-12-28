@@ -169,7 +169,13 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
         return { dispatched: true };
       }
     });
-    await waitForDispatchStart(enteredDispatch, dispatchPromise, "Stop race dispatch");
+    try {
+      await waitForDispatchStart(enteredDispatch, dispatchPromise, "Stop race dispatch");
+    } catch (error) {
+      releaseDispatch.resolve();
+      await dispatchPromise.catch(() => {});
+      throw error;
+    }
     let stopCommitted = false;
     const concurrentStop = repository.requestStop(raceExecutionId).then(row => {
       stopCommitted = true;
@@ -210,7 +216,13 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
         return { dispatched: true };
       }
     });
-    await waitForDispatchStart(enteredApprovedDispatch, approvedDispatchPromise, "Approval race dispatch");
+    try {
+      await waitForDispatchStart(enteredApprovedDispatch, approvedDispatchPromise, "Approval race dispatch");
+    } catch (error) {
+      releaseApprovedDispatch.resolve();
+      await approvedDispatchPromise.catch(() => {});
+      throw error;
+    }
     const revokeApproval = sql.unsafe(
       "UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1",
       [toolDecisionId]
