@@ -125,6 +125,15 @@ No new task reservations have been made by this initialisation PR. Contributors 
 - Residual independent blocker: PR #18 still targets `feat/mvp-operational-core` and remains behind current `main`; PR #51 repairs the Pages workflow only and does not resolve that branch divergence.
 
 
+## PR #18 reconciliation — reservation — 2026-12-28T17:05:00Z
+
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---:|---|---|---|---|---|
+| CDP-2026-1228-001 | gpt6-session-2026-12-28-a | in_review | `fix/pr18-reconciliation-gpt6-20261228` → `main` | [#56](https://github.com/offstep/chapeau-de-paille-/pull/56) draft | `e6304756b128676e78cbabe37c1d0ee6c7d4599d` | `city-3d/index.html`, `city-3d/src/main.js`, `city-3d/src/style.css`, `specs/022-pr18-main-reconciliation/{spec.md,plan.md,tasks.md}`, `agents/WORK_REGISTRY.md` | PR #18, PR #17 history, #51/#52 Pages workflow repairs | 2026-12-28T17:12:00Z | CI runs 52343908377 (3D City Build), 52343908433 (Pages build; deploy/verify skipped on PR), and 52343908461 (general CI) all succeeded on final tested code SHA e6304756b128676e78cbabe37c1d0ee6c7d4599d. Diff against main: 9 commits ahead, 0 behind, 7 files; no backend, migrations, auth, or Pages workflow changes. PR #56 mergeable=true, remains draft pending coordination replies on shared files (#21 auth-only hunk, #13 AI-lab CSS selectors, #55 appended registry section). Original PR branches untouched. No merge or production deploy authorized. |
+
+**Reconciliation guardrails:** PR #18's base is `feat/mvp-operational-core`, itself 8 commits ahead and 106 behind current `main`; PR #18 head is 21 ahead and 106 behind `main`. PR #17 was merged into `feat/ai-usage-mainline`, not `main`. The new task is therefore an independent selective port onto current `main`, not a blind rebase or merge of the old base. Verify all required API routes and access controls on `main` before enabling the two UI panels. Keep the original PR #18, #17 and #51/#52 branches untouched.
+
+
 ## YouTube Google OAuth diagnostics — reservation — 2026-12-27
 
 | Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
