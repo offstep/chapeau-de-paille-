@@ -181,6 +181,7 @@ export function createAgentExecutionRepository(database) {
       requireUuid(decisionId, "Décision d'approbation de l'outil");
       if (typeof dispatch !== "function") throw fail("Dispatch callback invalide.");
       return database.begin(async tx => {
+        await tx.unsafe("SET LOCAL lock_timeout = '5s'");
         const rows = await tx.unsafe(`
           SELECT e.id,e.status,e.stop_requested_at,
                  i.id AS profile_instance_id,i.status AS instance_status,i.pole_id,
