@@ -36,7 +36,7 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
          JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true
          LEFT JOIN integration_mcp_tool_bindings mcp ON mcp.tool_id=t.id
          JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' AND (t.provider_id <> 'mcp' OR c.id=mcp.connection_id)
-         LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref
+         LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref::uuid
          WHERE a.id=$1::uuid AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
          ORDER BY c.updated_at DESC LIMIT 1`,
         [agentId, toolId ?? toolKey]
