@@ -20,7 +20,7 @@ export function validateIntegrationToolInput(providerId, toolKey, input) {
 export function createIntegrationToolExecutor({ database, env = process.env } = {}) {
   if (!database || typeof database.unsafe !== "function") throw new TypeError("Database is required.");
   return Object.freeze({
-    async executeForAgent({ agentId, toolId = null, toolKey = null, input, actorType = "agent", actorId = agentId, missionId = null, executionId = null }) {
+    async executeForAgent({ agentId, toolId = null, toolKey = null, input, actorType = "agent", actorId = agentId, missionId = null, executionId = null, beforeDispatch = null }) {
       const isMcpToolKey = typeof toolKey === "string" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey);
       if (!toolId && toolKey !== "web_search" && !isMcpToolKey) fail("Cet outil n'est pas autorisé pour ECC.", 403);
       const selector = toolId
@@ -53,6 +53,16 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
       const adapter = getIntegrationAdapter(row.provider_id);
       if (typeof adapter?.execute !== "function") fail("Aucun exécuteur n'est enregistré pour ce fournisseur.", 501);
       const secret = row.secret_ref ? decryptSecret(row, env) : null;
+      await database.unsafe(
+        "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.dispatch_requested','integration_tool',$3,$4::jsonb,$5::jsonb)",
+        [actorType, actorId, row.tool_id,
+          JSON.stringify({ agent_id: row.agent_id, provider_id: row.provider_id, tool_key: row.tool_key, status: "dispatch_requested" }),
+          JSON.stringify({ connection_id: row.connection_id, mission_id: missionId, execution_id: executionId, source: executionId ? "ecc_reasoning" : "integration_api" })]
+      );
+      if (beforeDispatch !== null) {
+        if (typeof beforeDispatch !== "function") fail("Le contrôle pré-dispatch est invalide.", 400);
+        await beforeDispatch();
+      }
       const outcome = await adapter.execute({
         toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
         connection: { id: row.connection_id, providerId: row.provider_id },
