@@ -59,9 +59,8 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
           JSON.stringify({ agent_id: row.agent_id, provider_id: row.provider_id, tool_key: row.tool_key, status: "dispatch_requested" }),
           JSON.stringify({ connection_id: row.connection_id, mission_id: missionId, execution_id: executionId, source: executionId ? "ecc_reasoning" : "integration_api" })]
       );
-      if (beforeDispatch !== null) {
-        if (typeof beforeDispatch !== "function") fail("Le contrôle pré-dispatch est invalide.", 400);
-        await beforeDispatch();
+      if (beforeDispatch !== null && typeof beforeDispatch !== "function") {
+        fail("Le contrôle pré-dispatch est invalide.", 400);
       }
       const dispatch = () => adapter.execute({
         toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
