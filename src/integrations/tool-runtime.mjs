@@ -24,7 +24,7 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
       const isMcpToolKey = typeof toolKey === "string" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey);
       if (!toolId && toolKey !== "web_search" && !isMcpToolKey) fail("Cet outil n'est pas autorisé pour ECC.", 403);
       const selector = toolId
-        ? "t.id=$2"
+        ? "t.id=$2::uuid"
         : isMcpToolKey
           ? "t.tool_key=$2 AND t.provider_id='mcp'"
           : "t.tool_key=$2 AND t.provider_id IN ('tavily','brave-search')";
@@ -37,7 +37,7 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
          LEFT JOIN integration_mcp_tool_bindings mcp ON mcp.tool_id=t.id
          JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' AND (t.provider_id <> 'mcp' OR c.id=mcp.connection_id)
          LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref
-         WHERE a.id=$1 AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
+         WHERE a.id=$1::uuid AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
          ORDER BY c.updated_at DESC LIMIT 1`,
         [agentId, toolId ?? toolKey]
       );
