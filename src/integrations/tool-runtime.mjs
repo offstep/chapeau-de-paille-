@@ -20,11 +20,11 @@ export function validateIntegrationToolInput(providerId, toolKey, input) {
 export function createIntegrationToolExecutor({ database, env = process.env } = {}) {
   if (!database || typeof database.unsafe !== "function") throw new TypeError("Database is required.");
   return Object.freeze({
-    async executeForAgent({ agentId, toolId = null, toolKey = null, input, actorType = "agent", actorId = agentId, missionId = null, executionId = null }) {
+    async executeForAgent({ agentId, toolId = null, toolKey = null, input, actorType = "agent", actorId = agentId, missionId = null, executionId = null, beforeDispatch = null }) {
       const isMcpToolKey = typeof toolKey === "string" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey);
       if (!toolId && toolKey !== "web_search" && !isMcpToolKey) fail("Cet outil n'est pas autorisé pour ECC.", 403);
       const selector = toolId
-        ? "t.id=$2"
+        ? "t.id=$2::uuid"
         : isMcpToolKey
           ? "t.tool_key=$2 AND t.provider_id='mcp'"
           : "t.tool_key=$2 AND t.provider_id IN ('tavily','brave-search')";
@@ -36,8 +36,8 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
          JOIN integration_grants g ON g.agent_id=a.id AND g.tool_id=t.id AND g.granted=true
          LEFT JOIN integration_mcp_tool_bindings mcp ON mcp.tool_id=t.id
          JOIN integration_connections c ON c.provider_id=t.provider_id AND c.status='connected' AND (t.provider_id <> 'mcp' OR c.id=mcp.connection_id)
-         LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref
-         WHERE a.id=$1 AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
+         LEFT JOIN integration_secret_vault v ON v.id=c.secret_ref::uuid
+         WHERE a.id=$1::uuid AND a.status='active' AND t.enabled=true AND (t.provider_id <> 'mcp' OR (mcp.approved_at IS NOT NULL AND mcp.trust_status='reviewed'))
          ORDER BY c.updated_at DESC LIMIT 1`,
         [agentId, toolId ?? toolKey]
       );
@@ -53,11 +53,28 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
       const adapter = getIntegrationAdapter(row.provider_id);
       if (typeof adapter?.execute !== "function") fail("Aucun exécuteur n'est enregistré pour ce fournisseur.", 501);
       const secret = row.secret_ref ? decryptSecret(row, env) : null;
-      const outcome = await adapter.execute({
-        toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
+      await database.unsafe(
+        "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.dispatch_requested','integration_tool',$3,$4::jsonb,$5::jsonb)",
+        [actorType, actorId, row.tool_id,
+          JSON.stringify({ agent_id: row.agent_id, provider_id: row.provider_id, tool_key: row.tool_key, status: "dispatch_requested" }),
+          JSON.stringify({ connection_id: row.connection_id, mission_id: missionId, execution_id: executionId, source: executionId ? "ecc_reasoning" : "integration_api" })]
+      );
+      if (beforeDispatch !== null && typeof beforeDispatch !== "function") {
+        fail("Le contrôle pré-dispatch est invalide.", 400);
+      }
+      const dispatch = ({ idempotencyKey = null } = {}) => adapter.execute({
+        toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id, idempotencyKey,
         connection: { id: row.connection_id, providerId: row.provider_id },
         agent: { id: row.agent_id }
       });
+      const outcome = beforeDispatch
+        ? await beforeDispatch(dispatch, Object.freeze({
+          toolId: row.tool_id,
+          providerId: row.provider_id,
+          toolKey: row.tool_key,
+          connectionId: row.connection_id
+        }))
+        : await dispatch();
       await database.unsafe(
         "INSERT INTO audit_events (actor_type,actor_id,action,entity_type,entity_id,after_state,metadata) VALUES ($1,$2,'integration.tool.executed','integration_tool',$3,$4::jsonb,$5::jsonb)",
         [actorType, actorId, row.tool_id,

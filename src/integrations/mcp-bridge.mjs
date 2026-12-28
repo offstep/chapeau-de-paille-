@@ -98,7 +98,7 @@ export function createMcpIntegrationAdapter({ databaseFactory, env = process.env
         return { ok: false, message: error.statusCode ? error.message : "Échec de la connexion MCP." };
       }
     },
-    execute: async ({ input, secret, connection, agent, toolId }) => {
+    execute: async ({ input, secret, connection, agent, toolId, idempotencyKey = null }) => {
       const database = databaseFactory(env);
       const row = await readConnection(database, connection.id);
       const bindings = await database.unsafe(
@@ -112,7 +112,8 @@ export function createMcpIntegrationAdapter({ databaseFactory, env = process.env
         connectionId: row.id,
         actor: { id: agent.id, role: "agent" },
         toolName: remoteToolName,
-        arguments: input?.arguments ?? {}
+        arguments: input?.arguments ?? {},
+        idempotencyKey
       });
       return { ok: result.isError !== true, output: { toolName: result.toolName, result: result.result } };
     }
@@ -167,7 +168,11 @@ export async function discoverMcpConnection({ database, connectionId, actorId, e
 }
 
 export async function approveMcpTool({ database, toolId, actorId } = {}) {
-  const result = await database.begin(async tx => {
+  if (!database || typeof database.unsafe !== "function") throw new TypeError("Database client is required.");
+  const transaction = typeof database.begin === "function"
+    ? callback => database.begin(callback)
+    : callback => callback(database);
+  const result = await transaction(async tx => {
     const binding = await tx.unsafe(
       "UPDATE integration_mcp_tool_bindings SET trust_status='reviewed',approved_by=$2,approved_at=now(),updated_at=now() WHERE tool_id=$1 AND trust_status <> 'rejected' RETURNING connection_id,remote_tool_name",
       [toolId, actorId]

@@ -129,6 +129,7 @@ export function createMcpConnector({
     const connection = await resolveConnection(connectionId);
     if (!connection || connection.status !== "connected") fail("Connexion MCP indisponible.", 409);
     const endpoint = validateEndpoint(connection.endpoint, connection.allowedHosts);
+    const deadline = Date.now() + timeoutMs;
     const headers = {};
     if (connection.auth?.type === "bearer") {
       if (typeof connection.auth.token !== "string" || connection.auth.token.length < 8) {
@@ -148,7 +149,7 @@ export function createMcpConnector({
       addresses = await Promise.race([
         lookupHost(endpoint.hostname),
         new Promise((_, reject) => {
-          dnsTimer = setTimeout(() => reject(new Error("DNS timeout")), timeoutMs);
+          dnsTimer = setTimeout(() => reject(new Error("DNS timeout")), Math.max(1, deadline - Date.now()));
           dnsTimer.unref?.();
         })
       ]);
@@ -180,11 +181,13 @@ export function createMcpConnector({
       if (requestUrl.origin !== endpoint.origin || requestUrl.hostname !== endpoint.hostname) {
         fail("Redirection ou destination MCP hors origine refusée.", 403);
       }
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) fail("Délai global de l'opération MCP dépassé.", 504);
       return fetchImpl(input, {
         ...init,
         dispatcher,
         redirect: "error",
-        signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
+        signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(remainingMs)]) : AbortSignal.timeout(remainingMs)
       });
     };
 
@@ -237,7 +240,7 @@ export function createMcpConnector({
       });
     },
 
-    async callTool({ connectionId, actor, toolName, arguments: toolArguments = {}, approval = null }) {
+    async callTool({ connectionId, actor, toolName, arguments: toolArguments = {}, approval = null, idempotencyKey = null }) {
       if (typeof toolName !== "string" || !TOOL_NAME.test(toolName)) fail("Nom d'outil MCP invalide.");
       validateJson(toolArguments);
       if (Buffer.byteLength(JSON.stringify(toolArguments), "utf8") > MAX_TOOL_ARGUMENT_BYTES) {
@@ -254,7 +257,15 @@ export function createMcpConnector({
         try { validate = ajv.compile(tool.inputSchema); }
         catch { fail("Schéma JSON distant invalide ou non pris en charge.", 502); }
         if (!validate(toolArguments)) fail("Arguments refusés par le schéma de l'outil MCP.", 400);
-        const result = await client.callTool({ name: toolName, arguments: toolArguments });
+        if (idempotencyKey !== null && (typeof idempotencyKey !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey))) {
+          fail("Clé idempotente MCP invalide.");
+        }
+        const result = await client.callTool({
+          name: toolName,
+          arguments: toolArguments,
+          ...(idempotencyKey ? { _meta: { "com.chapeau-de-paille/idempotency-key": idempotencyKey } } : {})
+        });
         return Object.freeze({
           toolName,
           isError: result?.isError === true,

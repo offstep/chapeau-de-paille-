@@ -83,7 +83,7 @@ export function createAgentExecutionService({
       JOIN missions m ON m.id=i.mission_id
       JOIN agents a ON a.id=i.agent_id
       JOIN decisions d ON d.id=i.approval_decision_id AND d.status='approved'
-      WHERE i.id=$1 AND i.mission_id=$2
+      WHERE i.id=$1::uuid AND i.mission_id=$2::uuid
       LIMIT 1
     `, [profileInstanceId,missionId]);
     const instance = rows[0];
@@ -107,7 +107,7 @@ export function createAgentExecutionService({
       JOIN integration_tools t ON t.id=g.tool_id AND t.provider_id='mcp' AND t.enabled=true
       JOIN integration_mcp_tool_bindings b ON b.tool_id=t.id AND b.trust_status='reviewed' AND b.approved_at IS NOT NULL
       JOIN integration_connections c ON c.id=b.connection_id AND c.status='connected'
-      WHERE a.id=$1 AND a.status='active'
+      WHERE a.id=$1::uuid AND a.status='active'
       ORDER BY t.name
       LIMIT 50
     `, [agentId]);
@@ -188,11 +188,12 @@ export function createAgentExecutionService({
         inferenceGateway,
         now,
         signal: controller.signal,
+        shouldStop: () => repository.isStopRequested(executionId),
         beforeStep: step => repository.recordAudit({
           actorId: actor.actorId,
           action: "ecc_execution.inference_dispatch_requested",
           executionId,
-          metadata: { stepNo: step.stepNo, model: step.model, estimatedInputTokens: step.estimatedInputTokens, estimatedCostMicroUsd: step.estimatedCostMicroUsd }
+          metadata: { stepNo: step.stepNo, model: step.model, inputTokenUpperBound: step.inputTokenUpperBound, estimatedCostMicroUsd: step.estimatedCostMicroUsd }
         }),
         onStep: async step => {
           await repository.appendStep({
@@ -258,14 +259,14 @@ export function createAgentExecutionService({
       throw fail("Identifiant de décision ou justification invalide.");
     }
     const rows = await database.unsafe(
-      "SELECT id,status,decision_type,payload FROM decisions WHERE id=$1 AND decision_type='ecc_tool_execution' LIMIT 1",
+      "SELECT id,status,decision_type,payload FROM decisions WHERE id=$1::uuid AND decision_type='ecc_tool_execution' LIMIT 1",
       [decisionId]
     );
     const decision = rows[0];
     if (!decision) throw fail("Proposition d'outil ECC introuvable.", 404);
     if (decision.status === "pending") {
       const updated = await database.unsafe(
-        "UPDATE decisions SET status='approved',decided_by=$2,rationale=$3,decided_at=now(),updated_at=now() WHERE id=$1 AND status='pending' RETURNING id",
+        "UPDATE decisions SET status='approved',decided_by=$2,rationale=$3,decided_at=now(),updated_at=now() WHERE id=$1::uuid AND status='pending' RETURNING id",
         [decisionId, actor.actorId, rationale.trim()]
       );
       if (!updated[0]) throw fail("Cette décision a déjà été traitée.", 409);
@@ -296,9 +297,10 @@ export function createAgentExecutionService({
         storedProposal.reason !== proposal.reason) {
       throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
     }
-    if (execution.stop_requested_at) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
     if (execution.status === "completed") return Object.freeze({ decisionId, execution: safeExecution(execution), duplicate: true });
     if (execution.status !== "awaiting_approval") throw fail("L'exécution n'attend plus cette approbation.", 409);
+    if (execution.stop_requested_at || await repository.isStopRequested(execution.id)) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
+    await loadApprovedInstance(payload.missionId, execution.profile_instance_id);
     if (!toolExecutor) throw fail("Le runtime d'outils ECC n'est pas configuré.", 503);
     const metrics = execution.metrics_json ?? { steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
     const limits = execution.limits_json ?? {};
@@ -309,7 +311,50 @@ export function createAgentExecutionService({
       await repository.recordAudit({ actorId: actor.actorId, action: "ecc_tool.dispatch_requested", executionId: execution.id, metadata: { decisionId, tool: proposal.tool } });
       const outcome = await toolExecutor.executeForAgent({
         agentId: payload.agentId, toolKey: proposal.tool, input: proposal.input,
-        actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id
+        actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id,
+        beforeDispatch: async (dispatch, authorization) => {
+          const latest = await repository.getExecution(execution.id);
+          if (!latest || latest.status !== "running" || latest.stop_requested_at ||
+              await repository.isStopRequested(execution.id)) {
+            throw fail("Cette exécution a été arrêtée avant le dispatch de l'outil.", 409);
+          }
+          if (typeof repository.withAuthorizedDispatch !== "function" ||
+              typeof repository.reserveToolDispatch !== "function" ||
+              typeof repository.finishToolDispatch !== "function") {
+            throw fail("Le verrou transactionnel et le registre durable de dispatch ECC ne sont pas configurés.", 503);
+          }
+          const attempt = await repository.reserveToolDispatch({
+            executionId: execution.id, decisionId, ...authorization
+          });
+          let dispatchStarted = false;
+          try {
+            const dispatched = await repository.withAuthorizedDispatch({
+              executionId: execution.id,
+              missionId: payload.missionId,
+              agentId: payload.agentId,
+              profileInstanceId: latest.profile_instance_id,
+              decisionId,
+              ...authorization,
+              dispatch: () => {
+                dispatchStarted = true;
+                return dispatch({ idempotencyKey: attempt.dispatchKey });
+              }
+            });
+            await repository.finishToolDispatch({
+              executionId: execution.id, decisionId,
+              status: dispatched?.ok === true ? "succeeded" : "unknown",
+              errorCode: dispatched?.ok === true ? null : "provider_result_ambiguous"
+            });
+            return dispatched;
+          } catch (error) {
+            await repository.finishToolDispatch({
+              executionId: execution.id, decisionId,
+              status: dispatchStarted ? "unknown" : "not_dispatched",
+              errorCode: safeErrorCode(error)
+            }).catch(() => {});
+            throw error;
+          }
+        }
       });
       const safeOutput = sanitizeAgentToolResult(outcome.output);
       await repository.appendStep({

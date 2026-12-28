@@ -178,6 +178,29 @@ CI evidence for commit `23fa875a60647dba365ca58e4c7ecd40c53926ea`: GitHub Action
   - Depends on: test-database migration rehearsal, rollback/disable runbook, security review and pilot evidence.
   - Evidence: recorded production change approval.
 
+## Security follow-up — stacked after MCP runtime integration
+
+- [x] T033 Poll the persisted stop flag at reasoning-loop boundaries so a separate API instance can stop future inference steps; keep local AbortController as best-effort in-process cancellation.
+  - Paths: `src/repositories/agent-execution-repository.mjs`, `src/ai/agent-reasoning-engine.mjs`, `src/application/agent-execution-service.mjs`, `src/server.mjs`.
+  - Verify: a durable stop request prevents the next inference dispatch; usage already incurred remains recorded.
+- [x] T034 Persist an integration dispatch-request audit event before calling an external adapter; fail closed if the audit write fails.
+  - Path: `src/integrations/tool-runtime.mjs`.
+  - Verify: tests prove the adapter is not called when pre-dispatch audit persistence fails.
+- [x] T035 Revalidate the mission-scoped approved ECC instance and stop flag immediately before an approved tool adapter dispatch.
+  - Paths: `src/application/agent-execution-service.mjs`, `src/integrations/tool-runtime.mjs`.
+  - Verify: inactive/revoked instance or stopped execution blocks adapter invocation.
+- [x] T036 Treat byte-based input sizing as a conservative token upper-bound reservation with provider-framing headroom; keep provider-reported usage authoritative for persisted metrics and settlement.
+  - Paths: `src/ai/token-estimate.mjs`, `src/ai/agent-reasoning-engine.mjs`, `src/ai/inference-gateway.mjs`.
+  - Verify: preflight limits/cost use the upper bound; actual usage is still validated from the provider response.
+- [ ] T037 Add PostgreSQL race tests for stop-vs-dispatch and approval-vs-revocation; unit tests alone do not prove cross-instance transactional ordering.
+  - Paths: `src/repositories/agent-execution-repository.mjs`, `src/application/agent-execution-service.mjs`, `src/integrations/tool-runtime.mjs`, `test/agent-execution-races.integration.test.mjs`.
+  - Depends on: T033–T035.
+  - Implementation: the repository locks the execution, approved profile instance, mission, agent, profile-activation decision, tool-proposal approval decision, provider permission, per-tool grant and provider connection in one transaction. For MCP it then locks the reviewed tool binding before locking the catalogue tool, matching the approval service's lock order. All locks remain held until the adapter dispatch returns. Stop, profile/profile-approval revocation, provider permission/grant revocation, connection revocation, tool disablement, MCP trust revocation or tool-approval cancellation either commits first and blocks dispatch, or waits until a dispatch that acquired the locks first has finished. Lock acquisition is bounded to five seconds.
+  - Verify: the isolated PostgreSQL integration test proves committed stop, profile pause, approval cancellation, provider permission/grant revocation, connection revocation, catalogue-tool disablement and MCP trust revocation prevent adapter invocation; it also proves concurrent stop, tool-approval revocation and grant revocation cannot commit while an already-authorized dispatch holds the corresponding row locks, and that later dispatch is refused after revocation.
+  - Durable side-effect follow-up: migration `019_ecc_tool_dispatch_attempts.sql` commits a one-shot reservation before adapter entry. A retry is blocked while the outcome is reserved/unknown; a reservation is reusable only when the code proves the adapter was never entered. The stable dispatch key is forwarded to adapters and MCP `_meta`, but remote MCP idempotency is best-effort because servers may ignore it.
+  - MCP network bound: DNS and all HTTP requests share one 15-second operation deadline rather than receiving a fresh timeout per request.
+  - Status: implementation and PostgreSQL reservation tests are committed on this stacked PR branch; final CI verification is pending. Keep T037 unchecked until the new migration, reservation tests and full CI pass.
+
 ## Verification evidence recorded
 
 - Baseline `main` commit `b894de9c43924fdd31c31ffb73b3e87093d4e5b7`: GitHub Actions CI completed successfully.

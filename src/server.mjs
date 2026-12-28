@@ -165,6 +165,11 @@ function buildAgentExecutionService(env, databaseFactory) {
 }
 
 export function createAppServer({ env = process.env, logger = console, databaseFactory = getDatabase, agentExecutionServiceFactory = buildAgentExecutionService } = {}) {
+  let agentExecutionService;
+  const getAgentExecutionService = () => {
+    if (!agentExecutionService) agentExecutionService = agentExecutionServiceFactory(env, databaseFactory);
+    return agentExecutionService;
+  };
   return createServer(async (request, response) => {
     try {
       const origin = request.headers.origin;
@@ -466,7 +471,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "POST" && missionExecutionMatch) {
         if (env.ECC_REASONING_ENABLED !== "true") throw Object.assign(new Error("Le moteur ECC est désactivé par configuration."), { statusCode: 503 });
         const body = await readJsonBody(request);
-        const service = agentExecutionServiceFactory(env,databaseFactory);
+        const service = getAgentExecutionService();
         const result = await service.start({
           missionId: missionExecutionMatch[1],
           profileInstanceId: body.profileInstanceId,
@@ -478,14 +483,14 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
       const executionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})$/i);
       if (request.method === "GET" && executionMatch) {
-        const service = agentExecutionServiceFactory(env,databaseFactory);
+        const service = getAgentExecutionService();
         const execution = await service.status({ executionId: executionMatch[1], actor });
         return sendJson(response, 200, { execution });
       }
 
       const stopExecutionMatch = url.pathname.match(/^\/api\/agent-executions\/([0-9a-f-]{36})\/stop$/i);
       if (request.method === "POST" && stopExecutionMatch) {
-        const service = agentExecutionServiceFactory(env,databaseFactory);
+        const service = getAgentExecutionService();
         const result = await service.stop({ executionId: stopExecutionMatch[1], actor });
         return sendJson(response, result.stopRequested ? 202 : 200, result);
       }
@@ -494,7 +499,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "POST" && agentToolApprovalMatch) {
         if (env.ECC_REASONING_ENABLED !== "true") throw Object.assign(new Error("Le moteur ECC est désactivé par configuration."), { statusCode: 503 });
         const body = await readJsonBody(request);
-        const service = agentExecutionServiceFactory(env,databaseFactory);
+        const service = getAgentExecutionService();
         const result = await service.approveProposal({
           decisionId: agentToolApprovalMatch[1],
           rationale: body.rationale,

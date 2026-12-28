@@ -182,6 +182,26 @@ test("President credential revocation validates credential ID before database ac
 });
 
 
+test("ECC execution service is reused across requests in one server process", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }
+  ]) };
+  const executionId = "33333333-3333-4333-8333-333333333333";
+  let factoryCalls = 0;
+  await withServer(env, async baseUrl => {
+    for (let i = 0; i < 2; i++) {
+      const response = await fetch(`${baseUrl}/api/agent-executions/${executionId}`, {
+        headers: { authorization: `Bearer ${presidentToken}` }
+      });
+      assert.equal(response.status, 200);
+    }
+  }, () => { throw new Error("database factory should not be called"); }, () => {
+    factoryCalls++;
+    return { status: async () => ({ id: executionId, status: "running" }) };
+  });
+  assert.equal(factoryCalls, 1);
+});
+
 test("ECC execution endpoint remains disabled by default before database access", async () => {
   const env = { AUTH_TOKENS_JSON: JSON.stringify([
     { token: presidentToken, role: ROLE.PRESIDENT, actorId: "president-test" }

@@ -144,3 +144,37 @@ test("shared executor rejects a broken vault reference even for optional-auth MC
     unregister();
   }
 });
+
+
+test("runs the durable stop/authorization guard after audit and before the adapter", async () => {
+  const agentId = "11111111-1111-4111-8111-111111111111";
+  const toolId = "44444444-4444-4444-8444-444444444444";
+  const connectionId = "33333333-3333-4333-8333-333333333333";
+  const order = [];
+  const unregister = registerIntegrationAdapter("mcp", {
+    test: async () => ({ ok: true }),
+    execute: async () => { order.push("adapter"); return { ok: true, output: {} }; }
+  });
+  const database = {
+    unsafe: async query => {
+      if (query.includes("SELECT a.id AS agent_id")) return [{
+        agent_id: agentId, agent_status: "active", tool_id: toolId,
+        provider_id: "mcp", tool_key: "mcp_33333333333343338333333333333333_0123456789abcdef",
+        enabled: true, provider_scopes: ["*"], granted: true, connection_id: connectionId,
+        secret_ref: null, ciphertext: null, iv: null, auth_tag: null
+      }];
+      if (query.includes("integration.tool.dispatch_requested")) order.push("audit");
+      return [];
+    }
+  };
+  try {
+    const executor = createIntegrationToolExecutor({ database });
+    await executor.executeForAgent({
+      agentId, toolId, input: { arguments: { query: "hello" } },
+      beforeDispatch: async dispatch => { order.push("guard"); return dispatch(); }
+    });
+    assert.deepEqual(order, ["audit", "guard", "adapter"]);
+  } finally {
+    unregister();
+  }
+});

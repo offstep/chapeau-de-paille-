@@ -37,7 +37,8 @@ test("internal tool executor rechecks grants, decrypts the vault secret and audi
     assert.match(calls[0].query, /integration_grants/);
     assert.match(calls[0].query, /integration_permissions/);
     assert.match(calls[0].query, /c.status='connected'/);
-    assert.match(calls[1].query, /integration.tool.executed/);
+    assert.match(calls[1].query, /integration.tool.dispatch_requested/);
+    assert.match(calls[2].query, /integration.tool.executed/);
   } finally {
     unregister();
   }
@@ -55,6 +56,31 @@ test("internal tool executor fails closed when the database grant is absent", as
     await assert.rejects(executor.executeForAgent({
       agentId, toolKey: "web_search", input: { query: "official docs" }
     }), error => error.statusCode === 403);
+    assert.equal(dispatched, false);
+  } finally {
+    unregister();
+  }
+});
+
+
+test("fails closed when the pre-dispatch audit cannot be persisted", async () => {
+  let dispatched = false;
+  let queryCount = 0;
+  const database = { unsafe: async query => {
+    queryCount++;
+    if (query.includes("SELECT a.id AS agent_id")) return [row];
+    throw new Error("audit unavailable");
+  } };
+  const unregister = registerIntegrationAdapter("tavily", {
+    test: async () => ({ ok: true }),
+    execute: async () => { dispatched = true; return { ok: true, output: {} }; }
+  });
+  try {
+    const executor = createIntegrationToolExecutor({ database, env });
+    await assert.rejects(executor.executeForAgent({
+      agentId, toolKey: "web_search", input: { query: "official docs" }
+    }), /audit unavailable/);
+    assert.equal(queryCount, 2);
     assert.equal(dispatched, false);
   } finally {
     unregister();
