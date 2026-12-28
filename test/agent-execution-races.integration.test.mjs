@@ -48,6 +48,11 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   let raceExecutionId;
   let approvalRaceExecutionId;
   const repository = createAgentExecutionRepository(sql);
+  let stage = "fixture setup";
+  const watchdog = setTimeout(() => {
+    console.error("T037 PostgreSQL race test watchdog:", stage);
+    process.exit(1);
+  }, 30_000);
 
   async function insertExecution(key) {
     const created = await repository.createExecution({
@@ -103,12 +108,14 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
          'active',$7,'t037-approval','t037-president',now(),'t037-integration')`,
       [profileInstanceId,"b".repeat(40),"c".repeat(40),missionId,unitId,agentId,approvalId]
     );
+    stage = "create execution fixtures";
     stopExecutionId = await insertExecution("t037-stop-first");
     revokeExecutionId = await insertExecution("t037-revoke-first");
     approvalRevokedExecutionId = await insertExecution("t037-approval-revoked");
     raceExecutionId = await insertExecution("t037-dispatch-first");
     approvalRaceExecutionId = await insertExecution("t037-approval-race");
 
+    stage = "stop wins before dispatch";
     // Stop wins and commits first: the adapter callback must never run.
     await repository.requestStop(stopExecutionId);
     let stopDispatchCount = 0;
@@ -121,6 +128,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     );
     assert.equal(stopDispatchCount, 0, "a committed stop must prevent adapter dispatch");
 
+    stage = "profile revocation wins before dispatch";
     // Revocation wins and commits first: the adapter callback must never run.
     await sql.unsafe("UPDATE agent_profile_instances SET status='paused',updated_at=now() WHERE id=$1", [profileInstanceId]);
     let revokedDispatchCount = 0;
@@ -133,6 +141,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     );
     assert.equal(revokedDispatchCount, 0, "a committed profile revocation must prevent adapter dispatch");
 
+    stage = "tool approval revocation wins before dispatch";
     // Revoking the Presidential approval decision also wins over dispatch.
     await sql.unsafe("UPDATE agent_profile_instances SET status='active',updated_at=now() WHERE id=$1", [profileInstanceId]);
     await sql.unsafe("UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1", [toolDecisionId]);
@@ -147,6 +156,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     assert.equal(approvalRevokedDispatchCount, 0, "a cancelled Presidential approval must prevent adapter dispatch");
     await sql.unsafe("UPDATE decisions SET status='approved',decided_at=now(),updated_at=now() WHERE id=$1", [toolDecisionId]);
 
+    stage = "dispatch wins stop race";
     // Reset only the fixture instance. The dispatch transaction now wins the
     // row-lock race; stop cannot commit until the external dispatch has returned.
     await sql.unsafe("UPDATE agent_profile_instances SET status='active',updated_at=now() WHERE id=$1", [profileInstanceId]);
@@ -185,6 +195,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     );
     assert.equal(afterStopDispatchCount, 0);
 
+    stage = "dispatch wins approval revocation race";
     // Dispatch wins the approval-revocation race: cancellation cannot commit
     // while the approved decision row is locked by the dispatch transaction.
     const enteredApprovedDispatch = deferred();
@@ -220,6 +231,8 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     );
     assert.equal(dispatchAfterApprovalRevocation, 0, "a committed tool-approval revocation must prevent later dispatch");
   } finally {
+    clearTimeout(watchdog);
+    stage = "cleanup";
     await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,approvalRevokedExecutionId,raceExecutionId,approvalRaceExecutionId]]);
     await sql.unsafe("DELETE FROM agent_profile_instances WHERE id=$1", [profileInstanceId]);
     await sql.unsafe("DELETE FROM missions WHERE id=$1", [missionId]);
