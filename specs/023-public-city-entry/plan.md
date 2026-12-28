@@ -45,6 +45,7 @@ Aucun changement. `GET /api/me` reste l'unique source d'identité de l'interface
 
 ## Files affected
 
+- `city-3d/index.html` — masquer l'overlay dans le HTML initial pour éviter un flash de connexion.
 - `city-3d/src/main.js` — entrée publique, connexion facultative, compte limité et déconnexion sans écran bloquant.
 - `city-3d/src/access-policy.js` — politique UI pure des privilèges.
 - `city-3d/test/access-policy.test.js` — tests de régression de politique.
