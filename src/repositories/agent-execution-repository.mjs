@@ -158,6 +158,16 @@ export function createAgentExecutionRepository(database) {
       return rows[0];
     },
 
+    async isStopRequested(executionId) {
+      requireUuid(executionId, "Exécution");
+      const rows = await database.unsafe(
+        "SELECT stop_requested_at FROM agent_executions WHERE id=$1",
+        [executionId]
+      );
+      if (!rows[0]) throw fail("Exécution introuvable.", 404);
+      return Boolean(rows[0].stop_requested_at);
+    },
+
     async requestStop(executionId) {
       requireUuid(executionId, "Exécution");
       const rows = await database.unsafe(`
