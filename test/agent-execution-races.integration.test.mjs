@@ -31,7 +31,11 @@ async function waitForDispatchStart(entered, dispatchPromise, label) {
 test("PostgreSQL serializes ECC dispatch against committed stop and profile revocation", {
   skip: !databaseUrl ? "MCP_E2E_DATABASE_URL absent: race test needs an isolated PostgreSQL database with migrations 001–018." : false
 }, async () => {
-  const sql = postgres(databaseUrl, { max: 6, connect_timeout: 10 });
+  const sql = postgres(databaseUrl, {
+    max: 6,
+    connect_timeout: 10,
+    connection: { lock_timeout: "5s", statement_timeout: "20s", application_name: "chapeau-t037-race-test" }
+  });
   const unitId = randomUUID();
   const agentId = randomUUID();
   const missionId = randomUUID();
