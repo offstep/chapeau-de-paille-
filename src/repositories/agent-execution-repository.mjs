@@ -168,6 +168,50 @@ export function createAgentExecutionRepository(database) {
       return Boolean(rows[0].stop_requested_at);
     },
 
+    /**
+     * Serializes an external tool dispatch against stop requests and revocation.
+     * Row locks are held until dispatch returns: stop/revoke either commits first
+     * and blocks dispatch, or waits until an already-authorized dispatch finishes.
+     */
+    async withAuthorizedDispatch({ executionId, missionId, agentId, profileInstanceId, dispatch }) {
+      requireUuid(executionId, "Exécution");
+      requireUuid(missionId, "Mission");
+      requireUuid(agentId, "Agent");
+      requireUuid(profileInstanceId, "Instance ECC");
+      if (typeof dispatch !== "function") throw fail("Dispatch callback invalide.");
+      return database.begin(async tx => {
+        const rows = await tx.unsafe(`
+          SELECT e.id,e.status,e.stop_requested_at,
+                 i.id AS profile_instance_id,i.status AS instance_status,i.pole_id,
+                 m.status AS mission_status,a.status AS agent_status,a.unit_id AS agent_pole_id,
+                 d.status AS approval_status,i.approval_reference,i.approved_by,i.approved_at
+          FROM agent_executions e
+          JOIN agent_profile_instances i
+            ON i.id=e.profile_instance_id AND i.mission_id=e.mission_id AND i.agent_id=e.agent_id
+          JOIN missions m ON m.id=e.mission_id
+          JOIN agents a ON a.id=e.agent_id
+          JOIN decisions d ON d.id=i.approval_decision_id
+          WHERE e.id=$1::uuid AND e.mission_id=$2::uuid AND e.agent_id=$3::uuid
+            AND e.profile_instance_id=$4::uuid
+          FOR UPDATE OF e,i,m,a,d
+        `, [executionId,missionId,agentId,profileInstanceId]);
+        const row = rows[0];
+        if (!row) throw fail("Autorisation de dispatch ECC introuvable.", 404);
+        if (row.status !== "running" || row.stop_requested_at) {
+          throw fail("Exécution arrêtée ou non active : dispatch refusé.", 409);
+        }
+        if (row.instance_status !== "active" || row.approval_status !== "approved" ||
+            !row.approval_reference || !row.approved_by || !row.approved_at) {
+          throw fail("Instance ECC révoquée ou approbation inactive : dispatch refusé.", 403);
+        }
+        if (!["approved","in_progress"].includes(row.mission_status) ||
+            row.agent_status !== "active" || row.agent_pole_id !== row.pole_id) {
+          throw fail("Mission ou identité opérationnelle inactive : dispatch refusé.", 403);
+        }
+        return dispatch();
+      });
+    },
+
     async requestStop(executionId) {
       requireUuid(executionId, "Exécution");
       const rows = await database.unsafe(`
