@@ -46,7 +46,7 @@ export function createAgentExecutionRepository(database) {
       }
       return database.begin(async tx => {
         const approvals = await tx.unsafe(
-          "SELECT id,status,decided_by,decided_at FROM decisions WHERE id=$1 FOR UPDATE",
+          "SELECT id,status,decided_by,decided_at FROM decisions WHERE id=$1::uuid FOR UPDATE",
           [input.approvalDecisionId]
         );
         const approval = approvals[0];
@@ -57,7 +57,7 @@ export function createAgentExecutionRepository(database) {
           INSERT INTO agent_profile_instances
             (profile_id,profile_blob_sha,source_repository,source_ref,mission_id,pole_id,agent_id,
              status,authorized_scope,approval_decision_id,approval_reference,approved_by,approved_at,created_by)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,'approved',$8::jsonb,$9,$10,$11,$12,$13)
+          VALUES ($1,$2,$3,$4,$5::uuid,$6::uuid,$7::uuid,'approved',$8::jsonb,$9::uuid,$10,$11,$12,$13)
           RETURNING *
         `, [
           input.profileId,input.profileBlobSha.toLowerCase(),input.sourceRepository,input.sourceRef.toLowerCase(),
@@ -82,13 +82,13 @@ export function createAgentExecutionRepository(database) {
         const inserted = await tx.unsafe(`
           INSERT INTO agent_executions
             (profile_instance_id,mission_id,agent_id,idempotency_key,request_hash,limits_json,created_by)
-          VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)
+          VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::jsonb,$7)
           ON CONFLICT(agent_id,idempotency_key) DO NOTHING
           RETURNING *
         `, [input.profileInstanceId,input.missionId,input.agentId,input.idempotencyKey,input.requestHash,limitsJson,input.createdBy.trim()]);
         if (inserted[0]) return Object.freeze({ execution: inserted[0], duplicate: false });
         const existing = await tx.unsafe(
-          "SELECT * FROM agent_executions WHERE agent_id=$1 AND idempotency_key=$2 FOR UPDATE",
+          "SELECT * FROM agent_executions WHERE agent_id=$1::uuid AND idempotency_key=$2 FOR UPDATE",
           [input.agentId,input.idempotencyKey]
         );
         if (!existing[0]) throw fail("État idempotent indisponible.", 503);
@@ -100,7 +100,7 @@ export function createAgentExecutionRepository(database) {
     async getExecution(executionId) {
       requireUuid(executionId, "Exécution");
       const rows = await database.unsafe(
-        "SELECT e.*, i.profile_id, i.profile_blob_sha, i.status AS profile_instance_status FROM agent_executions e JOIN agent_profile_instances i ON i.id=e.profile_instance_id WHERE e.id=$1",
+        "SELECT e.*, i.profile_id, i.profile_blob_sha, i.status AS profile_instance_status FROM agent_executions e JOIN agent_profile_instances i ON i.id=e.profile_instance_id WHERE e.id=$1::uuid",
         [executionId]
       );
       return rows[0] ?? null;
@@ -126,7 +126,7 @@ export function createAgentExecutionRepository(database) {
       const rows = await database.unsafe(`
         INSERT INTO agent_execution_steps
           (execution_id,step_no,step_type,status,input_summary,output_summary,usage_json,provider_request_id)
-        VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8)
+        VALUES ($1::uuid,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8)
         RETURNING *
       `, [
         input.executionId,input.stepNo,input.stepType,input.status,json(input.inputSummary),
@@ -148,7 +148,7 @@ export function createAgentExecutionRepository(database) {
             started_at=CASE WHEN $3='running' AND started_at IS NULL THEN now() ELSE started_at END,
             completed_at=CASE WHEN $9::boolean THEN now() ELSE NULL END,
             updated_at=now()
-        WHERE id=$1 AND status=$2
+        WHERE id=$1::uuid AND status=$2
         RETURNING *
       `, [
         executionId,from,to,json(metrics),result !== undefined,result === undefined ? null : json(result),
@@ -161,7 +161,7 @@ export function createAgentExecutionRepository(database) {
     async isStopRequested(executionId) {
       requireUuid(executionId, "Exécution");
       const rows = await database.unsafe(
-        "SELECT stop_requested_at FROM agent_executions WHERE id=$1",
+        "SELECT stop_requested_at FROM agent_executions WHERE id=$1::uuid",
         [executionId]
       );
       if (!rows[0]) throw fail("Exécution introuvable.", 404);
@@ -173,11 +173,11 @@ export function createAgentExecutionRepository(database) {
       const rows = await database.unsafe(`
         UPDATE agent_executions
         SET stop_requested_at=COALESCE(stop_requested_at,now()),updated_at=now()
-        WHERE id=$1 AND status IN ('queued','running','awaiting_approval')
+        WHERE id=$1::uuid AND status IN ('queued','running','awaiting_approval')
         RETURNING *
       `, [executionId]);
       if (rows[0]) return rows[0];
-      const current = await database.unsafe("SELECT * FROM agent_executions WHERE id=$1", [executionId]);
+      const current = await database.unsafe("SELECT * FROM agent_executions WHERE id=$1::uuid", [executionId]);
       if (!current[0]) throw fail("Exécution introuvable.", 404);
       return current[0];
     }
