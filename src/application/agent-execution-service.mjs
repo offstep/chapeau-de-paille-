@@ -312,13 +312,22 @@ export function createAgentExecutionService({
       const outcome = await toolExecutor.executeForAgent({
         agentId: payload.agentId, toolKey: proposal.tool, input: proposal.input,
         actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id,
-        beforeDispatch: async () => {
+        beforeDispatch: async dispatch => {
           const latest = await repository.getExecution(execution.id);
           if (!latest || latest.status !== "running" || latest.stop_requested_at ||
               await repository.isStopRequested(execution.id)) {
             throw fail("Cette exécution a été arrêtée avant le dispatch de l'outil.", 409);
           }
-          await loadApprovedInstance(payload.missionId, latest.profile_instance_id);
+          if (typeof repository.withAuthorizedDispatch !== "function") {
+            throw fail("Le verrou transactionnel de dispatch ECC n'est pas configuré.", 503);
+          }
+          return repository.withAuthorizedDispatch({
+            executionId: execution.id,
+            missionId: payload.missionId,
+            agentId: payload.agentId,
+            profileInstanceId: latest.profile_instance_id,
+            dispatch
+          });
         }
       });
       const safeOutput = sanitizeAgentToolResult(outcome.output);
