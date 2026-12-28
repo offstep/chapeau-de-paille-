@@ -178,6 +178,24 @@ CI evidence for commit `23fa875a60647dba365ca58e4c7ecd40c53926ea`: GitHub Action
   - Depends on: test-database migration rehearsal, rollback/disable runbook, security review and pilot evidence.
   - Evidence: recorded production change approval.
 
+## Security follow-up — stacked after MCP runtime integration
+
+- [x] T033 Poll the persisted stop flag at reasoning-loop boundaries so a separate API instance can stop future inference steps; keep local AbortController as best-effort in-process cancellation.
+  - Paths: `src/repositories/agent-execution-repository.mjs`, `src/ai/agent-reasoning-engine.mjs`, `src/application/agent-execution-service.mjs`, `src/server.mjs`.
+  - Verify: a durable stop request prevents the next inference dispatch; usage already incurred remains recorded.
+- [x] T034 Persist an integration dispatch-request audit event before calling an external adapter; fail closed if the audit write fails.
+  - Path: `src/integrations/tool-runtime.mjs`.
+  - Verify: tests prove the adapter is not called when pre-dispatch audit persistence fails.
+- [x] T035 Revalidate the mission-scoped approved ECC instance and stop flag immediately before an approved tool adapter dispatch.
+  - Paths: `src/application/agent-execution-service.mjs`, `src/integrations/tool-runtime.mjs`.
+  - Verify: inactive/revoked instance or stopped execution blocks adapter invocation.
+- [x] T036 Treat byte-based input sizing as a conservative token upper-bound reservation with provider-framing headroom; keep provider-reported usage authoritative for persisted metrics and settlement.
+  - Paths: `src/ai/token-estimate.mjs`, `src/ai/agent-reasoning-engine.mjs`, `src/ai/inference-gateway.mjs`.
+  - Verify: preflight limits/cost use the upper bound; actual usage is still validated from the provider response.
+- [ ] T037 Add PostgreSQL race tests for stop-vs-dispatch and approval-vs-revocation; unit tests alone do not prove cross-instance transactional ordering.
+  - Depends on: T033–T035.
+  - Verify: isolated PostgreSQL tests demonstrate that no dispatch occurs after a committed stop/revocation wins the ordering race.
+
 ## Verification evidence recorded
 
 - Baseline `main` commit `b894de9c43924fdd31c31ffb73b3e87093d4e5b7`: GitHub Actions CI completed successfully.
