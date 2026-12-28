@@ -176,21 +176,32 @@ export function createAgentExecutionRepository(database) {
      * Row locks are held until dispatch returns: stop/revoke either commits first
      * and blocks dispatch, or waits until an already-authorized dispatch finishes.
      */
-    async withAuthorizedDispatch({ executionId, missionId, agentId, profileInstanceId, decisionId, dispatch }) {
+    async withAuthorizedDispatch({ executionId, missionId, agentId, profileInstanceId, decisionId, toolId, providerId, toolKey, connectionId, dispatch }) {
       requireUuid(executionId, "Exécution");
       requireUuid(missionId, "Mission");
       requireUuid(agentId, "Agent");
       requireUuid(profileInstanceId, "Instance ECC");
       requireUuid(decisionId, "Décision d'approbation de l'outil");
-      if (typeof dispatch !== "function") throw fail("Dispatch callback invalide.");
+      requireUuid(toolId, "Outil d'intégration");
+      requireUuid(connectionId, "Connexion d'intégration");
+      if (typeof providerId !== "string" || !providerId.trim() ||
+          typeof toolKey !== "string" || !toolKey.trim() ||
+          typeof dispatch !== "function") {
+        throw fail("Contexte ou callback de dispatch invalide.");
+      }
       return database.begin(async tx => {
         await tx.unsafe("SET LOCAL lock_timeout = '5s'");
+        // Lock every mutable authorization row before the external adapter is entered.
+        // Revocation updates therefore either commit first (and are rejected below)
+        // or wait until this already-authorized dispatch has returned.
         const rows = await tx.unsafe(`
           SELECT e.id,e.status,e.stop_requested_at,
                  i.id AS profile_instance_id,i.status AS instance_status,i.pole_id,
                  m.status AS mission_status,a.status AS agent_status,a.unit_id AS agent_pole_id,
                  d.status AS approval_status,td.status AS tool_approval_status,
-                 i.approval_reference,i.approved_by,i.approved_at
+                 i.approval_reference,i.approved_by,i.approved_at,
+                 ip.allowed AS provider_allowed,ip.scopes AS provider_scopes,
+                 g.granted AS tool_granted,c.status AS connection_status
           FROM agent_executions e
           JOIN agent_profile_instances i
             ON i.id=e.profile_instance_id AND i.mission_id=e.mission_id AND i.agent_id=e.agent_id
@@ -198,12 +209,18 @@ export function createAgentExecutionRepository(database) {
           JOIN agents a ON a.id=e.agent_id
           JOIN decisions d ON d.id=i.approval_decision_id
           JOIN decisions td ON td.id=$5::uuid AND td.decision_type='ecc_tool_execution'
+          JOIN integration_permissions ip
+            ON ip.agent_id=e.agent_id AND ip.provider_id=$6
+          JOIN integration_grants g
+            ON g.agent_id=e.agent_id AND g.tool_id=$7::uuid
+          JOIN integration_connections c
+            ON c.id=$8::uuid AND c.provider_id=$6
           WHERE e.id=$1::uuid AND e.mission_id=$2::uuid AND e.agent_id=$3::uuid
             AND e.profile_instance_id=$4::uuid
-          FOR UPDATE OF e,i,m,a,d,td
-        `, [executionId,missionId,agentId,profileInstanceId,decisionId]);
+          FOR UPDATE OF e,i,m,a,d,td,ip,g,c
+        `, [executionId,missionId,agentId,profileInstanceId,decisionId,providerId,toolId,connectionId]);
         const row = rows[0];
-        if (!row) throw fail("Autorisation de dispatch ECC introuvable.", 404);
+        if (!row) throw fail("Autorisation de dispatch ECC introuvable ou révoquée.", 403);
         if (row.status !== "running" || row.stop_requested_at) {
           throw fail("Exécution arrêtée ou non active : dispatch refusé.", 409);
         }
@@ -214,6 +231,40 @@ export function createAgentExecutionRepository(database) {
         if (!["approved","in_progress"].includes(row.mission_status) ||
             row.agent_status !== "active" || row.agent_pole_id !== row.pole_id) {
           throw fail("Mission ou identité opérationnelle inactive : dispatch refusé.", 403);
+        }
+        if (row.provider_allowed !== true || row.tool_granted !== true) {
+          throw fail("Permission fournisseur ou délégation de l'outil révoquée : dispatch refusé.", 403);
+        }
+        if (Array.isArray(row.provider_scopes) && row.provider_scopes.length &&
+            !row.provider_scopes.includes(toolKey) && !row.provider_scopes.includes("*")) {
+          throw fail("La portée fournisseur ne couvre plus cet outil : dispatch refusé.", 403);
+        }
+        if (row.connection_status !== "connected") {
+          throw fail("Connexion fournisseur inactive : dispatch refusé.", 403);
+        }
+
+        // MCP approval updates lock the binding before the catalogue tool. Keep
+        // this same order to avoid deadlocks with approveMcpTool().
+        if (providerId === "mcp") {
+          const bindings = await tx.unsafe(`
+            SELECT trust_status,approved_by,approved_at
+            FROM integration_mcp_tool_bindings
+            WHERE connection_id=$1::uuid AND tool_id=$2::uuid
+            FOR UPDATE
+          `, [connectionId,toolId]);
+          const binding = bindings[0];
+          if (!binding || binding.trust_status !== "reviewed" || !binding.approved_by || !binding.approved_at) {
+            throw fail("Outil MCP non approuvé ou confiance révoquée : dispatch refusé.", 403);
+          }
+        }
+
+        const tools = await tx.unsafe(
+          "SELECT provider_id,tool_key,enabled FROM integration_tools WHERE id=$1::uuid FOR UPDATE",
+          [toolId]
+        );
+        const tool = tools[0];
+        if (!tool || tool.provider_id !== providerId || tool.tool_key !== toolKey || tool.enabled !== true) {
+          throw fail("Outil désactivé ou identité d'outil modifiée : dispatch refusé.", 403);
         }
         return dispatch();
       });
