@@ -549,6 +549,20 @@ authGate.hidden = true;
 accountButton.hidden = false;
 accountButton.textContent = 'CONNEXION';
 
+const authCloseButton = document.createElement('button');
+authCloseButton.type = 'button';
+authCloseButton.className = 'text-button';
+authCloseButton.textContent = 'FERMER';
+authCloseButton.setAttribute('aria-label', 'Fermer le formulaire de connexion');
+authCloseButton.style.margin = '0';
+authCloseButton.style.padding = '8px 10px';
+authCloseButton.style.textDecoration = 'none';
+document.querySelector('.auth-card-top')?.append(authCloseButton);
+authCloseButton.addEventListener('click', () => {
+  authGate.hidden = true;
+  accountButton.focus();
+});
+
 function showAuthMessage(message, error=false) {
   authMessage.textContent = message;
   authMessage.style.color = error ? '#e69b8c' : '#d9bd8d';
