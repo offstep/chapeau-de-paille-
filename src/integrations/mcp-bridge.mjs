@@ -167,7 +167,11 @@ export async function discoverMcpConnection({ database, connectionId, actorId, e
 }
 
 export async function approveMcpTool({ database, toolId, actorId } = {}) {
-  const result = await database.begin(async tx => {
+  if (!database || typeof database.unsafe !== "function") throw new TypeError("Database client is required.");
+  const transaction = typeof database.begin === "function"
+    ? callback => database.begin(callback)
+    : callback => callback(database);
+  const result = await transaction(async tx => {
     const binding = await tx.unsafe(
       "UPDATE integration_mcp_tool_bindings SET trust_status='reviewed',approved_by=$2,approved_at=now(),updated_at=now() WHERE tool_id=$1 AND trust_status <> 'rejected' RETURNING connection_id,remote_tool_name",
       [toolId, actorId]
