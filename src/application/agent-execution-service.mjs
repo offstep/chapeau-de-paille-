@@ -326,6 +326,7 @@ export function createAgentExecutionService({
             missionId: payload.missionId,
             agentId: payload.agentId,
             profileInstanceId: latest.profile_instance_id,
+            decisionId,
             dispatch
           });
         }
