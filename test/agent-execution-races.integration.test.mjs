@@ -28,7 +28,7 @@ async function waitForDispatchStart(entered, dispatchPromise, label) {
 }
 
 
-test("PostgreSQL serializes ECC dispatch against committed stop and profile revocation", {
+test("PostgreSQL serializes ECC dispatch against stop, profile, approval and integration authorization revocation", {
   skip: !databaseUrl ? "MCP_E2E_DATABASE_URL absent: race test needs an isolated PostgreSQL database with migrations 001–018." : false
 }, async () => {
   const sql = postgres(databaseUrl, {
@@ -267,6 +267,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       error => error.statusCode === 403
     );
     assert.equal(dispatchAfterApprovalRevocation, 0, "a committed tool-approval revocation must prevent later dispatch");
+    await sql.unsafe("UPDATE decisions SET status='approved',decided_at=now(),updated_at=now() WHERE id=$1", [toolDecisionId]);
 
     stage = "integration authorization revocation wins before dispatch";
     await sql.unsafe("UPDATE integration_permissions SET allowed=false WHERE agent_id=$1 AND provider_id='mcp'", [agentId]);
