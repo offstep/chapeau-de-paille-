@@ -145,6 +145,34 @@ test("PostgreSQL serializes ECC dispatch against stop, profile, approval and int
     approvalRaceExecutionId = await insertExecution("t037-approval-race");
     authorizationRaceExecutionId = await insertExecution("t037-authorization-race");
 
+    stage = "durable dispatch reservation prevents duplicate external calls";
+    const reserved = await repository.reserveToolDispatch({
+      executionId: approvalRevokedExecutionId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId
+    });
+    assert.equal(reserved.duplicate, false);
+    assert.match(reserved.dispatchKey, /^[0-9a-f-]{36}$/i);
+    await assert.rejects(repository.reserveToolDispatch({
+      executionId: approvalRevokedExecutionId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId
+    }), error => error.statusCode === 409);
+    await repository.finishToolDispatch({
+      executionId: approvalRevokedExecutionId, decisionId: toolDecisionId, status: "not_dispatched"
+    });
+    const retryable = await repository.reserveToolDispatch({
+      executionId: approvalRevokedExecutionId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId
+    });
+    assert.notEqual(retryable.dispatchKey, reserved.dispatchKey);
+    await repository.finishToolDispatch({
+      executionId: approvalRevokedExecutionId, decisionId: toolDecisionId,
+      status: "unknown", errorCode: "simulated_network_timeout"
+    });
+    await assert.rejects(repository.reserveToolDispatch({
+      executionId: approvalRevokedExecutionId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId
+    }), error => error.statusCode === 409);
+
     stage = "stop wins before dispatch";
     // Stop wins and commits first: the adapter callback must never run.
     await repository.requestStop(stopExecutionId);

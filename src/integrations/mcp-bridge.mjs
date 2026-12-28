@@ -98,7 +98,7 @@ export function createMcpIntegrationAdapter({ databaseFactory, env = process.env
         return { ok: false, message: error.statusCode ? error.message : "Échec de la connexion MCP." };
       }
     },
-    execute: async ({ input, secret, connection, agent, toolId }) => {
+    execute: async ({ input, secret, connection, agent, toolId, idempotencyKey = null }) => {
       const database = databaseFactory(env);
       const row = await readConnection(database, connection.id);
       const bindings = await database.unsafe(
@@ -112,7 +112,8 @@ export function createMcpIntegrationAdapter({ databaseFactory, env = process.env
         connectionId: row.id,
         actor: { id: agent.id, role: "agent" },
         toolName: remoteToolName,
-        arguments: input?.arguments ?? {}
+        arguments: input?.arguments ?? {},
+        idempotencyKey
       });
       return { ok: result.isError !== true, output: { toolName: result.toolName, result: result.result } };
     }

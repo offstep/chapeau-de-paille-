@@ -270,6 +270,58 @@ export function createAgentExecutionRepository(database) {
       });
     },
 
+    async reserveToolDispatch({ executionId, decisionId, toolId, providerId, toolKey, connectionId }) {
+      requireUuid(executionId, "Exécution");
+      requireUuid(decisionId, "Décision d'approbation");
+      requireUuid(toolId, "Outil d'intégration");
+      requireUuid(connectionId, "Connexion d'intégration");
+      if (typeof providerId !== "string" || !providerId.trim() ||
+          typeof toolKey !== "string" || !toolKey.trim()) {
+        throw fail("Identité de dispatch invalide.");
+      }
+      return database.begin(async tx => {
+        const inserted = await tx.unsafe(`
+          INSERT INTO ecc_tool_dispatch_attempts
+            (execution_id,decision_id,tool_id,provider_id,tool_key,connection_id,status)
+          VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::uuid,'reserved')
+          ON CONFLICT (execution_id,decision_id) DO NOTHING
+          RETURNING dispatch_key,status
+        `, [executionId,decisionId,toolId,providerId,toolKey,connectionId]);
+        if (inserted[0]) return Object.freeze({ dispatchKey: inserted[0].dispatch_key, duplicate: false });
+        const existing = await tx.unsafe(
+          "SELECT status,dispatch_key FROM ecc_tool_dispatch_attempts WHERE execution_id=$1::uuid AND decision_id=$2::uuid FOR UPDATE",
+          [executionId,decisionId]
+        );
+        if (!existing[0]) throw fail("État durable du dispatch indisponible.", 503);
+        if (existing[0].status === "not_dispatched") {
+          const retried = await tx.unsafe(
+            "UPDATE ecc_tool_dispatch_attempts SET status='reserved',dispatch_key=gen_random_uuid(),error_code=NULL,finished_at=NULL,created_at=now() WHERE execution_id=$1::uuid AND decision_id=$2::uuid RETURNING dispatch_key",
+            [executionId,decisionId]
+          );
+          if (!retried[0]) throw fail("Réservation idempotente du dispatch impossible.", 503);
+          return Object.freeze({ dispatchKey: retried[0].dispatch_key, duplicate: false });
+        }
+        throw fail("Ce dispatch a déjà été réservé ou exécuté. Aucun nouvel appel externe ne sera tenté sans rapprochement explicite.", 409);
+      });
+    },
+
+    async finishToolDispatch({ executionId, decisionId, status, errorCode = null }) {
+      requireUuid(executionId, "Exécution");
+      requireUuid(decisionId, "Décision d'approbation");
+      if (!["succeeded","not_dispatched","unknown"].includes(status)) throw fail("État final du dispatch invalide.");
+      const rows = await database.unsafe(
+        "UPDATE ecc_tool_dispatch_attempts SET status=$3,error_code=$4,finished_at=now() WHERE execution_id=$1::uuid AND decision_id=$2::uuid AND status='reserved' RETURNING status",
+        [executionId,decisionId,status,typeof errorCode === "string" ? errorCode.slice(0,100) : null]
+      );
+      if (rows[0]) return rows[0];
+      const current = await database.unsafe(
+        "SELECT status FROM ecc_tool_dispatch_attempts WHERE execution_id=$1::uuid AND decision_id=$2::uuid",
+        [executionId,decisionId]
+      );
+      if (current[0]?.status === status || (current[0]?.status === "succeeded" && status === "unknown")) return current[0];
+      throw fail("La finalisation du dispatch durable n'a pas été confirmée.", 503);
+    },
+
     async requestStop(executionId) {
       requireUuid(executionId, "Exécution");
       const rows = await database.unsafe(`

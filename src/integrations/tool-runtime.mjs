@@ -62,8 +62,8 @@ export function createIntegrationToolExecutor({ database, env = process.env } = 
       if (beforeDispatch !== null && typeof beforeDispatch !== "function") {
         fail("Le contrôle pré-dispatch est invalide.", 400);
       }
-      const dispatch = () => adapter.execute({
-        toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id,
+      const dispatch = ({ idempotencyKey = null } = {}) => adapter.execute({
+        toolKey: row.tool_key, input: safeInput, secret, toolId: row.tool_id, idempotencyKey,
         connection: { id: row.connection_id, providerId: row.provider_id },
         agent: { id: row.agent_id }
       });

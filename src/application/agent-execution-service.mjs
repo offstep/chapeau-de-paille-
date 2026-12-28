@@ -318,18 +318,42 @@ export function createAgentExecutionService({
               await repository.isStopRequested(execution.id)) {
             throw fail("Cette exécution a été arrêtée avant le dispatch de l'outil.", 409);
           }
-          if (typeof repository.withAuthorizedDispatch !== "function") {
-            throw fail("Le verrou transactionnel de dispatch ECC n'est pas configuré.", 503);
+          if (typeof repository.withAuthorizedDispatch !== "function" ||
+              typeof repository.reserveToolDispatch !== "function" ||
+              typeof repository.finishToolDispatch !== "function") {
+            throw fail("Le verrou transactionnel et le registre durable de dispatch ECC ne sont pas configurés.", 503);
           }
-          return repository.withAuthorizedDispatch({
-            executionId: execution.id,
-            missionId: payload.missionId,
-            agentId: payload.agentId,
-            profileInstanceId: latest.profile_instance_id,
-            decisionId,
-            ...authorization,
-            dispatch
+          const attempt = await repository.reserveToolDispatch({
+            executionId: execution.id, decisionId, ...authorization
           });
+          let dispatchStarted = false;
+          try {
+            const dispatched = await repository.withAuthorizedDispatch({
+              executionId: execution.id,
+              missionId: payload.missionId,
+              agentId: payload.agentId,
+              profileInstanceId: latest.profile_instance_id,
+              decisionId,
+              ...authorization,
+              dispatch: () => {
+                dispatchStarted = true;
+                return dispatch({ idempotencyKey: attempt.dispatchKey });
+              }
+            });
+            await repository.finishToolDispatch({
+              executionId: execution.id, decisionId,
+              status: dispatched?.ok === true ? "succeeded" : "unknown",
+              errorCode: dispatched?.ok === true ? null : "provider_result_ambiguous"
+            });
+            return dispatched;
+          } catch (error) {
+            await repository.finishToolDispatch({
+              executionId: execution.id, decisionId,
+              status: dispatchStarted ? "unknown" : "not_dispatched",
+              errorCode: safeErrorCode(error)
+            }).catch(() => {});
+            throw error;
+          }
         }
       });
       const safeOutput = sanitizeAgentToolResult(outcome.output);
