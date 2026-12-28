@@ -19,7 +19,7 @@ const instance = {
   mission_status: "approved", priority: "normal", agent_status: "active",
   agent_pole_id: "55555555-5555-4555-8555-555555555555"
 };
-function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}', auditFails = false, availableTools = [] } = {}) {
+function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"final","result":"done"}', auditFails = false, availableTools = [], stopRequested = false } = {}) {
   const calls = [];
   const database = { unsafe: async (query, values) => { calls.push({ query, values }); if (query.includes("FROM agent_profile_instances i")) return [instanceRow]; if (query.includes("SELECT t.tool_key")) return availableTools; if (query.includes("INSERT INTO decisions")) return [{ id: "decision-1" }]; return []; } };
   const repository = {
@@ -28,6 +28,7 @@ function setup({ enabled = true, instanceRow = instance, resultText = '{"type":"
     appendStep: async input => { calls.push({ step: input }); return input; },
     recordAudit: async input => { calls.push({ audit: input }); if (auditFails) throw new Error("audit unavailable"); return { id: "audit-1" }; },
     getExecution: async () => ({ id: ids.executionId, status: "completed", request_hash: "a".repeat(64), idempotency_key: "private-key", profile_id: "security-reviewer" }),
+    isStopRequested: async () => stopRequested,
     requestStop: async () => ({ id: ids.executionId, status: "running", stop_requested_at: "now" })
   };
   const profileRepository = { loadProfile: async () => ({ id: "security-reviewer", blobSha: "a".repeat(40), sourceRef: "b".repeat(40), content: "review" }) };
@@ -146,4 +147,13 @@ test("reasoning receives only the MCP tools already granted and reviewed for its
   const prompt = calls.find(call => call.providerCall)?.promptPayload;
   assert.deepEqual(prompt.mission.context.availableTools.map(tool => tool.tool), [availableTools[0].tool_key]);
   assert.equal(prompt.mission.context.availableTools[0].server, "approved-docs");
+});
+
+
+test("honors a durable stop request before inference dispatch", async () => {
+  const { service, calls } = setup({ stopRequested: true });
+  const result = await service.start({ ...ids, idempotencyKey: "mission-run-stop-001", actor: president });
+  assert.equal(result.execution.status, "stopped");
+  assert.equal(calls.some(call => call.providerCall), false);
+  assert.ok(calls.some(call => call.transition?.to === "stopped"));
 });
