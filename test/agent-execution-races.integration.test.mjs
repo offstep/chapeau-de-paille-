@@ -42,11 +42,15 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   const approvalId = randomUUID();
   const toolDecisionId = randomUUID();
   const profileInstanceId = randomUUID();
+  const connectionId = randomUUID();
+  const integrationToolId = randomUUID();
+  const integrationToolKey = "mcp_" + connectionId.replaceAll("-", "") + "_0123456789abcdef";
   let stopExecutionId;
   let revokeExecutionId;
   let approvalRevokedExecutionId;
   let raceExecutionId;
   let approvalRaceExecutionId;
+  let authorizationRaceExecutionId;
   const repository = createAgentExecutionRepository(sql);
   let stage = "fixture setup";
   const watchdog = setTimeout(() => {
@@ -74,6 +78,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   async function dispatch(id) {
     return repository.withAuthorizedDispatch({
       executionId: id, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
       dispatch: async () => ({ dispatched: true })
     });
   }
@@ -98,6 +103,28 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       [toolDecisionId]
     );
     await sql.unsafe(
+      "INSERT INTO integration_connections(id,provider_id,display_name,auth_type,status) VALUES ($1,'mcp','T037 race connection','none','connected')",
+      [connectionId]
+    );
+    await sql.unsafe(
+      "INSERT INTO integration_tools(id,provider_id,tool_key,name,enabled,input_schema) VALUES ($1,'mcp',$2,'T037 race tool',true,'{}'::jsonb)",
+      [integrationToolId,integrationToolKey]
+    );
+    await sql.unsafe(
+      "INSERT INTO integration_permissions(agent_id,provider_id,allowed,scopes) VALUES ($1,'mcp',true,ARRAY['*'])",
+      [agentId]
+    );
+    await sql.unsafe(
+      "INSERT INTO integration_grants(agent_id,tool_id,granted) VALUES ($1,$2,true)",
+      [agentId,integrationToolId]
+    );
+    await sql.unsafe(
+      `INSERT INTO integration_mcp_tool_bindings
+        (connection_id,tool_id,remote_tool_name,input_schema,schema_sha256,trust_status,approved_by,approved_at)
+       VALUES ($1,$2,'t037.race','{}'::jsonb,$3,'reviewed','t037-president',now())`,
+      [connectionId,integrationToolId,"d".repeat(64)]
+    );
+    await sql.unsafe(
       `INSERT INTO missions(id,title,objective,instructions,status,unit_id,lead_agent_id)
        VALUES ($1,'T037 mission','Race testing','Isolated PostgreSQL race fixture','approved',$2,$3)`,
       [missionId,unitId,agentId]
@@ -116,6 +143,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     approvalRevokedExecutionId = await insertExecution("t037-approval-revoked");
     raceExecutionId = await insertExecution("t037-dispatch-first");
     approvalRaceExecutionId = await insertExecution("t037-approval-race");
+    authorizationRaceExecutionId = await insertExecution("t037-authorization-race");
 
     stage = "stop wins before dispatch";
     // Stop wins and commits first: the adapter callback must never run.
@@ -124,6 +152,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await assert.rejects(
       repository.withAuthorizedDispatch({
         executionId: stopExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+        toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
         dispatch: async () => { stopDispatchCount++; }
       }),
       error => error.statusCode === 409
@@ -137,6 +166,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await assert.rejects(
       repository.withAuthorizedDispatch({
         executionId: revokeExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+        toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
         dispatch: async () => { revokedDispatchCount++; }
       }),
       error => error.statusCode === 403
@@ -151,6 +181,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await assert.rejects(
       repository.withAuthorizedDispatch({
         executionId: approvalRevokedExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+        toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
         dispatch: async () => { approvalRevokedDispatchCount++; }
       }),
       error => error.statusCode === 403
@@ -166,6 +197,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     let dispatchFinishedAt = 0;
     const dispatchPromise = repository.withAuthorizedDispatch({
       executionId: raceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
       dispatch: async () => {
         enteredDispatch.resolve();
         await new Promise(resolve => setTimeout(resolve, 300));
@@ -191,6 +223,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await assert.rejects(
       repository.withAuthorizedDispatch({
         executionId: raceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
         dispatch: async () => { afterStopDispatchCount++; }
       }),
       error => error.statusCode === 409
@@ -204,6 +237,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     let approvedDispatchFinishedAt = 0;
     const approvedDispatchPromise = repository.withAuthorizedDispatch({
       executionId: approvalRaceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
       dispatch: async () => {
         enteredApprovedDispatch.resolve();
         await new Promise(resolve => setTimeout(resolve, 300));
@@ -227,15 +261,65 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await assert.rejects(
       repository.withAuthorizedDispatch({
         executionId: approvalRaceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
         dispatch: async () => { dispatchAfterApprovalRevocation++; }
       }),
       error => error.statusCode === 403
     );
     assert.equal(dispatchAfterApprovalRevocation, 0, "a committed tool-approval revocation must prevent later dispatch");
+
+    stage = "integration authorization revocation wins before dispatch";
+    await sql.unsafe("UPDATE integration_permissions SET allowed=false WHERE agent_id=$1 AND provider_id='mcp'", [agentId]);
+    await assert.rejects(dispatch(approvalRevokedExecutionId), error => error.statusCode === 403);
+    await sql.unsafe("UPDATE integration_permissions SET allowed=true WHERE agent_id=$1 AND provider_id='mcp'", [agentId]);
+
+    await sql.unsafe("UPDATE integration_grants SET granted=false WHERE agent_id=$1 AND tool_id=$2", [agentId,integrationToolId]);
+    await assert.rejects(dispatch(approvalRevokedExecutionId), error => error.statusCode === 403);
+    await sql.unsafe("UPDATE integration_grants SET granted=true WHERE agent_id=$1 AND tool_id=$2", [agentId,integrationToolId]);
+
+    await sql.unsafe("UPDATE integration_connections SET status='revoked' WHERE id=$1", [connectionId]);
+    await assert.rejects(dispatch(approvalRevokedExecutionId), error => error.statusCode === 403);
+    await sql.unsafe("UPDATE integration_connections SET status='connected' WHERE id=$1", [connectionId]);
+
+    await sql.unsafe("UPDATE integration_mcp_tool_bindings SET trust_status='untrusted',approved_by=NULL,approved_at=NULL WHERE connection_id=$1 AND tool_id=$2", [connectionId,integrationToolId]);
+    await assert.rejects(dispatch(approvalRevokedExecutionId), error => error.statusCode === 403);
+    await sql.unsafe("UPDATE integration_mcp_tool_bindings SET trust_status='reviewed',approved_by='t037-president',approved_at=now() WHERE connection_id=$1 AND tool_id=$2", [connectionId,integrationToolId]);
+
+    await sql.unsafe("UPDATE integration_tools SET enabled=false WHERE id=$1", [integrationToolId]);
+    await assert.rejects(dispatch(approvalRevokedExecutionId), error => error.statusCode === 403);
+    await sql.unsafe("UPDATE integration_tools SET enabled=true WHERE id=$1", [integrationToolId]);
+
+    stage = "dispatch wins integration grant revocation race";
+    const enteredAuthorizedDispatch = deferred();
+    let authorizedDispatchFinishedAt = 0;
+    const authorizedDispatchPromise = repository.withAuthorizedDispatch({
+      executionId: authorizationRaceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
+      toolId: integrationToolId, providerId: "mcp", toolKey: integrationToolKey, connectionId,
+      dispatch: async () => {
+        enteredAuthorizedDispatch.resolve();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        authorizedDispatchFinishedAt = Date.now();
+        return { dispatched: true };
+      }
+    });
+    await waitForDispatchStart(enteredAuthorizedDispatch, authorizedDispatchPromise, "Integration authorization race dispatch");
+    let grantRevocationResolvedAt = 0;
+    const revokeGrant = sql.unsafe(
+      "UPDATE integration_grants SET granted=false WHERE agent_id=$1 AND tool_id=$2",
+      [agentId,integrationToolId]
+    ).then(result => { grantRevocationResolvedAt = Date.now(); return result; });
+    const authorizedDispatchResult = await authorizedDispatchPromise;
+    await revokeGrant;
+    assert.equal(authorizedDispatchResult.dispatched, true);
+    assert.ok(authorizedDispatchFinishedAt > 0);
+    assert.ok(grantRevocationResolvedAt >= authorizedDispatchFinishedAt,
+      "grant revocation cannot commit before the authorized dispatch returns");
+    await assert.rejects(dispatch(authorizationRaceExecutionId), error => error.statusCode === 403);
+
   } finally {
     clearTimeout(watchdog);
     stage = "cleanup";
-    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,approvalRevokedExecutionId,raceExecutionId,approvalRaceExecutionId]]);
+    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,approvalRevokedExecutionId,raceExecutionId,approvalRaceExecutionId,authorizationRaceExecutionId]]);
     await sql.unsafe("DELETE FROM agent_profile_instances WHERE id=$1", [profileInstanceId]);
     await sql.unsafe("DELETE FROM missions WHERE id=$1", [missionId]);
     await sql.unsafe("DELETE FROM decisions WHERE id = ANY($1::uuid[])", [[approvalId,toolDecisionId]]);
