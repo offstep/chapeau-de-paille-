@@ -9,7 +9,10 @@ function fail(message, statusCode = 400) {
 }
 
 function json(value) {
-  try { return JSON.stringify(value ?? {}); }
+  // postgres.js serializes plain objects as JSON parameters. Returning a JSON
+  // string here makes the driver encode that string again, so ::jsonb stores a
+  // JSON string instead of the intended object and violates jsonb_typeof(...)= 'object'.
+  try { return JSON.parse(JSON.stringify(value ?? {})); }
   catch { throw fail("Données d'exécution non sérialisables."); }
 }
 
