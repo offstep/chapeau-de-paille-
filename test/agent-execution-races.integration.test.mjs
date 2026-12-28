@@ -12,6 +12,18 @@ function deferred() {
   return { promise, resolve };
 }
 
+async function waitForBlockedQuery(sql, fragment) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const rows = await sql.unsafe(
+      "SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type='Lock' AND query ILIKE $1",
+      [`%${fragment}%`]
+    );
+    if (rows[0]?.count > 0) return true;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  return false;
+}
+
 test("PostgreSQL serializes ECC dispatch against committed stop and profile revocation", {
   skip: !databaseUrl ? "MCP_E2E_DATABASE_URL absent: race test needs an isolated PostgreSQL database with migrations 001–018." : false
 }, async () => {
@@ -144,7 +156,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       stopCommitted = true;
       return row;
     });
-    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(await waitForBlockedQuery(sql, "UPDATE agent_executions"), true, "the concurrent stop should be blocked on the execution row lock");
     assert.equal(stopCommitted, false, "stop must wait while the authorized dispatch holds the execution row lock");
     assert.equal(dispatchFinished, false);
     releaseDispatch.resolve();
@@ -183,7 +195,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
       "UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1",
       [toolDecisionId]
     ).then(result => { approvalRevocationCommitted = true; return result; });
-    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(await waitForBlockedQuery(sql, "UPDATE decisions SET status='cancelled'"), true, "approval revocation should be blocked on the approval row lock");
     assert.equal(approvalRevocationCommitted, false, "approval revocation must wait while dispatch holds the approval row lock");
     releaseApprovedDispatch.resolve();
     const approvalDispatchResult = await approvedDispatchPromise;
