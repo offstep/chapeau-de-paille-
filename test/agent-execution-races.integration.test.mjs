@@ -34,22 +34,26 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
   const approvalId = randomUUID();
   const toolDecisionId = randomUUID();
   const profileInstanceId = randomUUID();
-  const stopExecutionId = randomUUID();
-  const revokeExecutionId = randomUUID();
-  const approvalRevokedExecutionId = randomUUID();
-  const raceExecutionId = randomUUID();
-  const approvalRaceExecutionId = randomUUID();
+  let stopExecutionId;
+  let revokeExecutionId;
+  let approvalRevokedExecutionId;
+  let raceExecutionId;
+  let approvalRaceExecutionId;
   const repository = createAgentExecutionRepository(sql);
 
-  async function insertExecution(id, key) {
-    await sql.unsafe(
-      `INSERT INTO agent_executions
-        (id,profile_instance_id,mission_id,agent_id,idempotency_key,request_hash,status,
-         limits_json,created_by,started_at)
-       VALUES ($1,$2,$3,$4,$5,$6,'running',$7::jsonb,'t037-integration',now())`,
-      [id,profileInstanceId,missionId,agentId,key,"a".repeat(64),
-       JSON.stringify({maxSteps:3,maxDurationMs:5000,maxInputTokens:4000,maxOutputTokens:500,maxCostMicroUsd:1000})]
-    );
+  async function insertExecution(key) {
+    const created = await repository.createExecution({
+      profileInstanceId, missionId, agentId, idempotencyKey: key,
+      requestHash: "a".repeat(64),
+      limits: { maxSteps: 3, maxDurationMs: 5000, maxInputTokens: 4000, maxOutputTokens: 500, maxCostMicroUsd: 1000 },
+      createdBy: "t037-integration"
+    });
+    const executionId = created.execution.id;
+    await repository.transition({
+      executionId, from: "queued", to: "running",
+      metrics: { steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 }
+    });
+    return executionId;
   }
 
   async function dispatch(id) {
@@ -91,11 +95,11 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
          'active',$7,'t037-approval','t037-president',now(),'t037-integration')`,
       [profileInstanceId,"b".repeat(40),"c".repeat(40),missionId,unitId,agentId,approvalId]
     );
-    await insertExecution(stopExecutionId,"t037-stop-first");
-    await insertExecution(revokeExecutionId,"t037-revoke-first");
-    await insertExecution(approvalRevokedExecutionId,"t037-approval-revoked");
-    await insertExecution(raceExecutionId,"t037-dispatch-first");
-    await insertExecution(approvalRaceExecutionId,"t037-approval-race");
+    stopExecutionId = await insertExecution("t037-stop-first");
+    revokeExecutionId = await insertExecution("t037-revoke-first");
+    approvalRevokedExecutionId = await insertExecution("t037-approval-revoked");
+    raceExecutionId = await insertExecution("t037-dispatch-first");
+    approvalRaceExecutionId = await insertExecution("t037-approval-race");
 
     // Stop wins and commits first: the adapter callback must never run.
     await repository.requestStop(stopExecutionId);
