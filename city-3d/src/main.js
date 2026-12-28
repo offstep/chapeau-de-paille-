@@ -1,6 +1,7 @@
 import './style.css';
 import './diagnostic.js';
 import { neonAuth, API_BASE } from './auth.js';
+import { canManageAccounts, canManageAiGovernance } from './access-policy.js';
 import { renderAiAdminDashboard } from './ai-admin.js';
 
 import * as THREE from 'three';
@@ -543,6 +544,25 @@ const accountList = document.querySelector('#account-list');
 let accessToken = null;
 let currentIdentity = null;
 
+// Public entry: authentication is optional and opened only when requested.
+authGate.hidden = true;
+accountButton.hidden = false;
+accountButton.textContent = 'CONNEXION';
+
+const authCloseButton = document.createElement('button');
+authCloseButton.type = 'button';
+authCloseButton.className = 'text-button';
+authCloseButton.textContent = 'FERMER';
+authCloseButton.setAttribute('aria-label', 'Fermer le formulaire de connexion');
+authCloseButton.style.margin = '0';
+authCloseButton.style.padding = '8px 10px';
+authCloseButton.style.textDecoration = 'none';
+document.querySelector('.auth-card-top')?.append(authCloseButton);
+authCloseButton.addEventListener('click', () => {
+  authGate.hidden = true;
+  accountButton.focus();
+});
+
 function showAuthMessage(message, error=false) {
   authMessage.textContent = message;
   authMessage.style.color = error ? '#e69b8c' : '#d9bd8d';
@@ -572,20 +592,26 @@ async function completeLogin() {
   if (!token) throw new Error('La session Neon Auth est introuvable.');
   const result = await apiRequest('/api/me');
   currentIdentity = result.user;
-  if (currentIdentity.status !== 'active' || !['admin', 'president'].includes(currentIdentity.role)) {
-    if (currentIdentity.status === 'unassigned' || !currentIdentity.role) {
-      showAuthMessage('Compte créé et connecté. Activation du rôle admin en attente : ne créez pas un deuxième compte.');
-      return false;
-    }
-    throw new Error('Ce compte ne possède pas un rôle autorisé pour accéder à la cité.');
-  }
+  if (!currentIdentity) throw new Error('Identité introuvable.');
+
+  // A valid identity can use the public city; role checks only reveal privileged controls.
   authGate.hidden = true;
   accountButton.hidden = false;
-  accountButton.textContent = (currentIdentity.role === 'admin' ? 'ADMIN' : 'PRÉSIDENCE')+' · '+(currentIdentity.email || 'COMPTE');
-  aiAdminButton.hidden = currentIdentity.role !== 'president';
-  aiAdminTab.hidden = currentIdentity.role !== 'president';
-  aiAdminButton.hidden = currentIdentity.role !== 'president';
-  aiAdminTab.hidden = currentIdentity.role !== 'president';
+  const administrativeAccess = canManageAccounts(currentIdentity);
+  accountButton.textContent = administrativeAccess
+    ? (currentIdentity.role === 'admin' ? 'ADMIN' : 'PRÉSIDENCE')+' · '+(currentIdentity.email || 'COMPTE')
+    : 'MON COMPTE';
+  aiAdminButton.hidden = !canManageAiGovernance(currentIdentity);
+  aiAdminTab.hidden = !canManageAiGovernance(currentIdentity);
+
+  if (!administrativeAccess) {
+    showAuthMessage(currentIdentity.status === 'active'
+      ? 'Compte connecté. Les fonctions administratives nécessitent un rôle attribué.'
+      : 'Compte en attente d’activation. La Cité publique reste accessible.');
+    showToast('Connexion établie · accès public.');
+    return true;
+  }
+
   showToast('Connexion sécurisée établie.');
   return true;
 }
@@ -669,6 +695,7 @@ forgotPasswordButton.addEventListener('click', async () => {
 });
 let resetToken = new URLSearchParams(location.search).get('token');
 if (resetToken) {
+  authGate.hidden = false;
   setAuthMode('signin');
   document.querySelector('#auth-title').innerHTML='Définir votre<br><em>mot de passe.</em>';
   document.querySelector('#auth-description').textContent='Choisissez un mot de passe fort pour votre compte.';
@@ -728,14 +755,40 @@ async function loadAccounts() {
   }
 }
 accountButton.addEventListener('click',async()=>{
-  accountOverlay.classList.add('visible'); accountOverlay.setAttribute('aria-hidden','false');
+  if (!accessToken) {
+    authGate.hidden = false;
+    setAuthMode('signin');
+    authEmail.focus();
+    return;
+  }
+
+  accountOverlay.classList.add('visible');
+  accountOverlay.setAttribute('aria-hidden','false');
+  if (!canManageAccounts(currentIdentity)) {
+    accountList.textContent = (currentIdentity?.email || 'Compte connecté') + ' · accès public uniquement.';
+    document.querySelector('#account-message').textContent = 'Aucun rôle administratif actif n’est attribué à ce compte.';
+    return;
+  }
+
   document.querySelector('#account-message').textContent='Chargement des comptes…';
   try { await loadAccounts(); document.querySelector('#account-message').textContent='Les changements sont enregistrés immédiatement.'; }
   catch(error){document.querySelector('#account-message').textContent=error.message;}
 });
 document.querySelector('#account-close').addEventListener('click',()=>{accountOverlay.classList.remove('visible');accountOverlay.setAttribute('aria-hidden','true');});
 document.querySelector('#sign-out').addEventListener('click',async()=>{
-  try{await neonAuth.signOut();}finally{accessToken=null;currentIdentity=null;accountOverlay.classList.remove('visible');accountButton.hidden=true;aiAdminButton.hidden=true;aiAdminTab.hidden=true;authGate.hidden=false;showAuthMessage('Vous êtes déconnecté.');}
+  try{await neonAuth.signOut();}
+  finally{
+    accessToken=null;
+    currentIdentity=null;
+    accountOverlay.classList.remove('visible');
+    accountOverlay.setAttribute('aria-hidden','true');
+    accountButton.hidden=false;
+    accountButton.textContent='CONNEXION';
+    aiAdminButton.hidden=true;
+    aiAdminTab.hidden=true;
+    authGate.hidden=true;
+    showToast('Déconnexion effectuée. La Cité reste accessible.');
+  }
 });
 (async()=>{
   try { await getSessionToken(); if(accessToken) await completeLogin(); }
