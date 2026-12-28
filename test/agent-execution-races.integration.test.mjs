@@ -12,32 +12,6 @@ function deferred() {
   return { promise, resolve };
 }
 
-async function waitForBlockedQuery(sql, fragment) {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const rows = await sql.unsafe(
-      "SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type='Lock' AND query ILIKE $1",
-      [`%${fragment}%`]
-    );
-    if (rows[0]?.count > 0) return true;
-    await new Promise(resolve => setTimeout(resolve, 20));
-  }
-  return false;
-}
-
-async function waitForDispatchStart(entered, dispatchPromise, label) {
-  let timer;
-  try {
-    await Promise.race([
-      entered.promise,
-      dispatchPromise.then(() => { throw new Error(`${label} returned without entering its adapter callback`); }),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`${label} did not reach its adapter callback`)), 5_000);
-      })
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 test("PostgreSQL serializes ECC dispatch against committed stop and profile revocation", {
   skip: !databaseUrl ? "MCP_E2E_DATABASE_URL absent: race test needs an isolated PostgreSQL database with migrations 001–018." : false
@@ -158,38 +132,27 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     // row-lock race; stop cannot commit until the external dispatch has returned.
     await sql.unsafe("UPDATE agent_profile_instances SET status='active',updated_at=now() WHERE id=$1", [profileInstanceId]);
     const enteredDispatch = deferred();
-    const releaseDispatch = deferred();
-    let dispatchFinished = false;
+    let dispatchFinishedAt = 0;
     const dispatchPromise = repository.withAuthorizedDispatch({
       executionId: raceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
       dispatch: async () => {
         enteredDispatch.resolve();
-        await releaseDispatch.promise;
-        dispatchFinished = true;
+        await new Promise(resolve => setTimeout(resolve, 300));
+        dispatchFinishedAt = Date.now();
         return { dispatched: true };
       }
     });
-    try {
-      await waitForDispatchStart(enteredDispatch, dispatchPromise, "Stop race dispatch");
-    } catch (error) {
-      releaseDispatch.resolve();
-      await dispatchPromise.catch(() => {});
-      throw error;
-    }
-    let stopCommitted = false;
+    await enteredDispatch.promise;
+    let stopResolvedAt = 0;
     const concurrentStop = repository.requestStop(raceExecutionId).then(row => {
-      stopCommitted = true;
+      stopResolvedAt = Date.now();
       return row;
     });
-    const stopWasBlocked = await waitForBlockedQuery(sql, "UPDATE agent_executions");
-    const stopWasPendingDuringDispatch = !stopCommitted;
-    releaseDispatch.resolve();
     const dispatched = await dispatchPromise;
     const stopped = await concurrentStop;
-    assert.equal(stopWasBlocked, true, "the concurrent stop should block on the execution row lock");
-    assert.equal(stopWasPendingDuringDispatch, true, "stop must wait while the authorized dispatch holds the execution row lock");
     assert.equal(dispatched.dispatched, true);
-    assert.equal(dispatchFinished, true);
+    assert.ok(dispatchFinishedAt > 0, "the adapter callback should finish");
+    assert.ok(stopResolvedAt >= dispatchFinishedAt, "stop cannot commit before the in-flight authorized dispatch returns");
     assert.ok(stopped.stop_requested_at, "the waiting stop commits after dispatch returns");
 
     // Once that stop has committed, another process cannot dispatch again.
@@ -206,36 +169,27 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     // Dispatch wins the approval-revocation race: cancellation cannot commit
     // while the approved decision row is locked by the dispatch transaction.
     const enteredApprovedDispatch = deferred();
-    const releaseApprovedDispatch = deferred();
-    let approvalRevocationCommitted = false;
+    let approvedDispatchFinishedAt = 0;
     const approvedDispatchPromise = repository.withAuthorizedDispatch({
       executionId: approvalRaceExecutionId, missionId, agentId, profileInstanceId, decisionId: toolDecisionId,
       dispatch: async () => {
         enteredApprovedDispatch.resolve();
-        await releaseApprovedDispatch.promise;
+        await new Promise(resolve => setTimeout(resolve, 300));
+        approvedDispatchFinishedAt = Date.now();
         return { dispatched: true };
       }
     });
-    try {
-      await waitForDispatchStart(enteredApprovedDispatch, approvedDispatchPromise, "Approval race dispatch");
-    } catch (error) {
-      releaseApprovedDispatch.resolve();
-      await approvedDispatchPromise.catch(() => {});
-      throw error;
-    }
+    await enteredApprovedDispatch.promise;
+    let approvalRevocationResolvedAt = 0;
     const revokeApproval = sql.unsafe(
       "UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1",
       [toolDecisionId]
-    ).then(result => { approvalRevocationCommitted = true; return result; });
-    const approvalRevocationWasBlocked = await waitForBlockedQuery(sql, "UPDATE decisions SET status='cancelled'");
-    const approvalRevocationWasPending = !approvalRevocationCommitted;
-    releaseApprovedDispatch.resolve();
+    ).then(result => { approvalRevocationResolvedAt = Date.now(); return result; });
     const approvalDispatchResult = await approvedDispatchPromise;
     await revokeApproval;
-    assert.equal(approvalRevocationWasBlocked, true, "approval revocation should block on the approval row lock");
-    assert.equal(approvalRevocationWasPending, true, "approval revocation must wait while dispatch holds the approval row lock");
     assert.equal(approvalDispatchResult.dispatched, true);
-    assert.equal(approvalRevocationCommitted, true);
+    assert.ok(approvedDispatchFinishedAt > 0, "the approved adapter callback should finish");
+    assert.ok(approvalRevocationResolvedAt >= approvedDispatchFinishedAt, "approval revocation cannot commit before the authorized dispatch returns");
 
     let dispatchAfterApprovalRevocation = 0;
     await assert.rejects(
