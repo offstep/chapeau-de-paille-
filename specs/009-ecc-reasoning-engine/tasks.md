@@ -192,9 +192,11 @@ CI evidence for commit `23fa875a60647dba365ca58e4c7ecd40c53926ea`: GitHub Action
 - [x] T036 Treat byte-based input sizing as a conservative token upper-bound reservation with provider-framing headroom; keep provider-reported usage authoritative for persisted metrics and settlement.
   - Paths: `src/ai/token-estimate.mjs`, `src/ai/agent-reasoning-engine.mjs`, `src/ai/inference-gateway.mjs`.
   - Verify: preflight limits/cost use the upper bound; actual usage is still validated from the provider response.
-- [ ] T037 Add PostgreSQL race tests for stop-vs-dispatch and approval-vs-revocation; unit tests alone do not prove cross-instance transactional ordering.
+- [x] T037 Add PostgreSQL race tests for stop-vs-dispatch and approval-vs-revocation; unit tests alone do not prove cross-instance transactional ordering.
+  - Paths: `src/repositories/agent-execution-repository.mjs`, `src/application/agent-execution-service.mjs`, `src/integrations/tool-runtime.mjs`, `test/agent-execution-races.integration.test.mjs`.
   - Depends on: T033–T035.
-  - Verify: isolated PostgreSQL tests demonstrate that no dispatch occurs after a committed stop/revocation wins the ordering race.
+  - Implementation: the repository locks the execution, approved profile instance, mission, agent and Presidential approval rows in one transaction and keeps those locks until the adapter dispatch returns. Stop, profile revocation or approval cancellation either commits first and blocks dispatch, or waits until a dispatch that acquired the locks first has finished.
+  - Verify: the isolated PostgreSQL integration test proves a committed stop, paused profile instance or cancelled approval prevents adapter invocation; it also proves a concurrent stop cannot commit while an already-authorized dispatch holds the row lock, and that no later dispatch is possible after the stop commits.
 
 ## Verification evidence recorded
 
