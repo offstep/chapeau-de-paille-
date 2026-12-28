@@ -12,6 +12,7 @@ L'écran de connexion masque actuellement toute la Cité centrale. Un visiteur d
 ## Scope
 
 ### In scope
+- Déclarer l'overlay de connexion masqué dès le HTML initial, afin d'éviter un flash de l'écran de connexion avant le chargement JavaScript.
 - Ouvrir la Cité 3D directement lorsqu'aucune session n'existe.
 - Garder un bouton de connexion visible dans l'en-tête.
 - Afficher le formulaire d'authentification uniquement à la demande et pour les liens de réinitialisation de mot de passe.
@@ -51,7 +52,7 @@ En tant qu'utilisateur authentifié, je veux me connecter depuis la Cité, afin 
 
 ## Functional requirements
 
-- **FR-001**: L'application MUST masquer l'écran d'authentification par défaut avant toute restauration de session.
+- **FR-001**: Le HTML initial MUST marquer l'écran d'authentification comme masqué, avant toute exécution JavaScript ou restauration de session.
 - **FR-002**: L'application MUST afficher un bouton de connexion visible aux visiteurs non authentifiés.
 - **FR-003**: Le formulaire MUST pouvoir être ouvert depuis le bouton de connexion et recevoir le focus.
 - **FR-004**: La déconnexion MUST ramener l'application à la Cité publique, sans réafficher un écran bloquant.
