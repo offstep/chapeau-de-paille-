@@ -171,7 +171,7 @@ test("runs the durable stop/authorization guard after audit and before the adapt
     const executor = createIntegrationToolExecutor({ database });
     await executor.executeForAgent({
       agentId, toolId, input: { arguments: { query: "hello" } },
-      beforeDispatch: async () => { order.push("guard"); }
+      beforeDispatch: async dispatch => { order.push("guard"); return dispatch(); }
     });
     assert.deepEqual(order, ["audit", "guard", "adapter"]);
   } finally {
