@@ -323,6 +323,11 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
     await sql.unsafe("DELETE FROM agent_profile_instances WHERE id=$1", [profileInstanceId]);
     await sql.unsafe("DELETE FROM missions WHERE id=$1", [missionId]);
     await sql.unsafe("DELETE FROM decisions WHERE id = ANY($1::uuid[])", [[approvalId,toolDecisionId]]);
+    await sql.unsafe("DELETE FROM integration_grants WHERE agent_id=$1", [agentId]);
+    await sql.unsafe("DELETE FROM integration_permissions WHERE agent_id=$1", [agentId]);
+    await sql.unsafe("DELETE FROM integration_mcp_tool_bindings WHERE connection_id=$1 AND tool_id=$2", [connectionId,integrationToolId]);
+    await sql.unsafe("DELETE FROM integration_tools WHERE id=$1", [integrationToolId]);
+    await sql.unsafe("DELETE FROM integration_connections WHERE id=$1", [connectionId]);
     await sql.unsafe("DELETE FROM agents WHERE id=$1", [agentId]);
     await sql.unsafe("DELETE FROM organizational_units WHERE id=$1", [unitId]);
     await sql.end({ timeout: 5 });
