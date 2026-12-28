@@ -26,5 +26,5 @@ test('the authentication overlay is hidden in the initial HTML before JavaScript
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const gate = html.match(/<section id="auth-gate"[^>]*>/)?.[0];
   assert.ok(gate, 'auth gate markup exists');
-  assert.match(gate, /\\bhidden\\b/, 'auth gate starts hidden');
+  assert.match(gate, /\bhidden\b/, 'auth gate starts hidden');
 });
