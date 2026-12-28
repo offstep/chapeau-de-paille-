@@ -1,0 +1,152 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import postgres from "postgres";
+import { createAgentExecutionRepository } from "../src/repositories/agent-execution-repository.mjs";
+
+const databaseUrl = process.env.MCP_E2E_DATABASE_URL;
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+test("PostgreSQL serializes ECC dispatch against committed stop and profile revocation", {
+  skip: !databaseUrl ? "MCP_E2E_DATABASE_URL absent: race test needs an isolated PostgreSQL database with migrations 001–018." : false
+}, async () => {
+  const sql = postgres(databaseUrl, { max: 6, connect_timeout: 10 });
+  const unitId = randomUUID();
+  const agentId = randomUUID();
+  const missionId = randomUUID();
+  const approvalId = randomUUID();
+  const profileInstanceId = randomUUID();
+  const stopExecutionId = randomUUID();
+  const revokeExecutionId = randomUUID();
+  const raceExecutionId = randomUUID();
+  const repository = createAgentExecutionRepository(sql);
+
+  async function insertExecution(id, key) {
+    await sql.unsafe(
+      `INSERT INTO agent_executions
+        (id,profile_instance_id,mission_id,agent_id,idempotency_key,request_hash,status,
+         limits_json,created_by,started_at)
+       VALUES ($1,$2,$3,$4,$5,$6,'running',$7::jsonb,'t037-integration',now())`,
+      [id,profileInstanceId,missionId,agentId,key,"a".repeat(64),
+       JSON.stringify({maxSteps:3,maxDurationMs:5000,maxInputTokens:4000,maxOutputTokens:500,maxCostMicroUsd:1000})]
+    );
+  }
+
+  async function dispatch(id) {
+    return repository.withAuthorizedDispatch({
+      executionId: id, missionId, agentId, profileInstanceId,
+      dispatch: async () => ({ dispatched: true })
+    });
+  }
+
+  try {
+    await sql.unsafe(
+      "INSERT INTO organizational_units(id,name,unit_type,status) VALUES ($1,'T037 race fixture','team','active')",
+      [unitId]
+    );
+    await sql.unsafe(
+      "INSERT INTO agents(id,name,role,unit_id,status) VALUES ($1,'T037 race agent','researcher',$2,'active')",
+      [agentId,unitId]
+    );
+    await sql.unsafe(
+      `INSERT INTO decisions(id,title,description,decision_type,status,decided_by,decided_at)
+       VALUES ($1,'T037 approval','Isolated approval fixture','profile_activation','approved','t037-president',now())`,
+      [approvalId]
+    );
+    await sql.unsafe(
+      `INSERT INTO missions(id,title,objective,instructions,status,unit_id,lead_agent_id)
+       VALUES ($1,'T037 mission','Race testing','Isolated PostgreSQL race fixture','approved',$2,$3)`,
+      [missionId,unitId,agentId]
+    );
+    await sql.unsafe(
+      `INSERT INTO agent_profile_instances
+        (id,profile_id,profile_blob_sha,source_repository,source_ref,mission_id,pole_id,agent_id,
+         status,approval_decision_id,approval_reference,approved_by,approved_at,created_by)
+       VALUES ($1,'t037-fixture',$2,'https://example.invalid/t037',$3,$4,$5,$6,
+         'active',$7,'t037-approval','t037-president',now(),'t037-integration')`,
+      [profileInstanceId,"b".repeat(40),"c".repeat(40),missionId,unitId,agentId,approvalId]
+    );
+    await insertExecution(stopExecutionId,"t037-stop-first");
+    await insertExecution(revokeExecutionId,"t037-revoke-first");
+    await insertExecution(raceExecutionId,"t037-dispatch-first");
+
+    // Stop wins and commits first: the adapter callback must never run.
+    await repository.requestStop(stopExecutionId);
+    let stopDispatchCount = 0;
+    await assert.rejects(
+      repository.withAuthorizedDispatch({
+        executionId: stopExecutionId, missionId, agentId, profileInstanceId,
+        dispatch: async () => { stopDispatchCount++; }
+      }),
+      error => error.statusCode === 409
+    );
+    assert.equal(stopDispatchCount, 0, "a committed stop must prevent adapter dispatch");
+
+    // Revocation wins and commits first: the adapter callback must never run.
+    await sql.unsafe("UPDATE agent_profile_instances SET status='paused',updated_at=now() WHERE id=$1", [profileInstanceId]);
+    let revokedDispatchCount = 0;
+    await assert.rejects(
+      repository.withAuthorizedDispatch({
+        executionId: revokeExecutionId, missionId, agentId, profileInstanceId,
+        dispatch: async () => { revokedDispatchCount++; }
+      }),
+      error => error.statusCode === 403
+    );
+    assert.equal(revokedDispatchCount, 0, "a committed profile revocation must prevent adapter dispatch");
+
+    // Reset only the fixture instance. The dispatch transaction now wins the
+    // row-lock race; stop cannot commit until the external dispatch has returned.
+    await sql.unsafe("UPDATE agent_profile_instances SET status='active',updated_at=now() WHERE id=$1", [profileInstanceId]);
+    const enteredDispatch = deferred();
+    const releaseDispatch = deferred();
+    let dispatchFinished = false;
+    const dispatchPromise = repository.withAuthorizedDispatch({
+      executionId: raceExecutionId, missionId, agentId, profileInstanceId,
+      dispatch: async () => {
+        enteredDispatch.resolve();
+        await releaseDispatch.promise;
+        dispatchFinished = true;
+        return { dispatched: true };
+      }
+    });
+    await enteredDispatch.promise;
+    let stopCommitted = false;
+    const concurrentStop = repository.requestStop(raceExecutionId).then(row => {
+      stopCommitted = true;
+      return row;
+    });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(stopCommitted, false, "stop must wait while the authorized dispatch holds the execution row lock");
+    assert.equal(dispatchFinished, false);
+    releaseDispatch.resolve();
+    const dispatched = await dispatchPromise;
+    const stopped = await concurrentStop;
+    assert.equal(dispatched.dispatched, true);
+    assert.equal(dispatchFinished, true);
+    assert.ok(stopped.stop_requested_at, "the waiting stop commits after dispatch returns");
+
+    // Once that stop has committed, another process cannot dispatch again.
+    let afterStopDispatchCount = 0;
+    await assert.rejects(
+      repository.withAuthorizedDispatch({
+        executionId: raceExecutionId, missionId, agentId, profileInstanceId,
+        dispatch: async () => { afterStopDispatchCount++; }
+      }),
+      error => error.statusCode === 409
+    );
+    assert.equal(afterStopDispatchCount, 0);
+  } finally {
+    await sql.unsafe("DELETE FROM agent_executions WHERE id = ANY($1::uuid[])", [[stopExecutionId,revokeExecutionId,raceExecutionId]]);
+    await sql.unsafe("DELETE FROM agent_profile_instances WHERE id=$1", [profileInstanceId]);
+    await sql.unsafe("DELETE FROM missions WHERE id=$1", [missionId]);
+    await sql.unsafe("DELETE FROM decisions WHERE id=$1", [approvalId]);
+    await sql.unsafe("DELETE FROM agents WHERE id=$1", [agentId]);
+    await sql.unsafe("DELETE FROM organizational_units WHERE id=$1", [unitId]);
+    await sql.end({ timeout: 5 });
+  }
+});
