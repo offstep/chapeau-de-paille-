@@ -285,7 +285,6 @@ export function createAgentExecutionService({
     if (!execution || execution.mission_id !== payload.missionId || execution.agent_id !== payload.agentId) {
       throw fail("L'exécution liée à cette proposition est introuvable.", 404);
     }
-    await loadApprovedInstance(payload.missionId, execution.profile_instance_id);
     const persistedProposal = execution.result_json?.proposal;
     if (!persistedProposal || persistedProposal.decisionId !== decisionId) {
       throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
@@ -298,9 +297,10 @@ export function createAgentExecutionService({
         storedProposal.reason !== proposal.reason) {
       throw fail("La décision ne correspond pas à la proposition immuable de cette exécution.", 409);
     }
-    if (execution.stop_requested_at || await repository.isStopRequested(execution.id)) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
     if (execution.status === "completed") return Object.freeze({ decisionId, execution: safeExecution(execution), duplicate: true });
     if (execution.status !== "awaiting_approval") throw fail("L'exécution n'attend plus cette approbation.", 409);
+    if (execution.stop_requested_at || await repository.isStopRequested(execution.id)) throw fail("Cette exécution a été arrêtée ; la proposition ne sera pas exécutée.", 409);
+    await loadApprovedInstance(payload.missionId, execution.profile_instance_id);
     if (!toolExecutor) throw fail("Le runtime d'outils ECC n'est pas configuré.", 503);
     const metrics = execution.metrics_json ?? { steps: 0, elapsedMs: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
     const limits = execution.limits_json ?? {};
