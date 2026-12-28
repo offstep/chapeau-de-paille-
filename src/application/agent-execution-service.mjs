@@ -312,7 +312,7 @@ export function createAgentExecutionService({
       const outcome = await toolExecutor.executeForAgent({
         agentId: payload.agentId, toolKey: proposal.tool, input: proposal.input,
         actorType: "president", actorId: actor.actorId, missionId: payload.missionId, executionId: execution.id,
-        beforeDispatch: async dispatch => {
+        beforeDispatch: async (dispatch, authorization) => {
           const latest = await repository.getExecution(execution.id);
           if (!latest || latest.status !== "running" || latest.stop_requested_at ||
               await repository.isStopRequested(execution.id)) {
@@ -327,6 +327,7 @@ export function createAgentExecutionService({
             agentId: payload.agentId,
             profileInstanceId: latest.profile_instance_id,
             decisionId,
+            ...authorization,
             dispatch
           });
         }
