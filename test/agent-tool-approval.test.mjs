@@ -24,6 +24,7 @@ const instance = {
 
 test("ECC tool proposals are persisted pending and only execute after President approval", async () => {
   const calls = [];
+  let dispatchAttemptStatus = null;
   let decisionStatus = "pending";
   let executionStatus = "queued";
   let decisionPayload;
@@ -63,7 +64,21 @@ test("ECC tool proposals are persisted pending and only execute after President 
       result_json: { proposal: { decisionId: ids.decisionId, tool: mcpToolKey, input: { arguments: { query: "quarterly report" } }, reason: "Search the approved document server" } }
     }),
     isStopRequested: async () => false,
-    withAuthorizedDispatch: async ({ dispatch }) => dispatch()
+    withAuthorizedDispatch: async ({ dispatch }) => dispatch(),
+    reserveToolDispatch: async input => {
+      assert.equal(input.executionId, ids.executionId);
+      assert.equal(input.decisionId, ids.decisionId);
+      assert.equal(input.providerId, "mcp");
+      assert.equal(input.toolKey, mcpToolKey);
+      dispatchAttemptStatus = "reserved";
+      return { dispatchKey: "77777777-7777-4777-8777-777777777777", duplicate: false };
+    },
+    finishToolDispatch: async input => {
+      assert.equal(input.executionId, ids.executionId);
+      assert.equal(input.decisionId, ids.decisionId);
+      dispatchAttemptStatus = input.status;
+      return { status: input.status };
+    }
   };
   const service = createAgentExecutionService({
     database, repository,
@@ -76,7 +91,19 @@ test("ECC tool proposals are persisted pending and only execute after President 
       })
     },
     toolExecutor: { executeForAgent: async input => {
-      await input.beforeDispatch?.(async () => { toolCalls++; return { provider: "mcp", output: { result: { content: [{ type: "text", text: "Found report" }] } } }; });
+      await input.beforeDispatch?.(
+        async ({ idempotencyKey } = {}) => {
+          assert.equal(idempotencyKey, "77777777-7777-4777-8777-777777777777");
+          toolCalls++;
+          return { ok: true, provider: "mcp", output: { result: { content: [{ type: "text", text: "Found report" }] } } };
+        },
+        {
+          toolId: "88888888-8888-4888-8888-888888888888",
+          providerId: "mcp",
+          toolKey: mcpToolKey,
+          connectionId: "99999999-9999-4999-8999-999999999999"
+        }
+      );
       toolCalls = Math.max(toolCalls, 1);
       assert.equal(decisionStatus, "approved");
       assert.equal(input.missionId, ids.missionId);
@@ -101,6 +128,7 @@ test("ECC tool proposals are persisted pending and only execute after President 
   });
   assert.equal(approved.execution.status, "completed");
   assert.equal(toolCalls, 1);
+  assert.equal(dispatchAttemptStatus, "succeeded");
   assert.ok(calls.some(call => call.audit?.action === "ecc_tool.dispatch_requested"));
   assert.ok(calls.some(call => call.step?.stepType === "tool"));
 });
