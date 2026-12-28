@@ -24,6 +24,21 @@ async function waitForBlockedQuery(sql, fragment) {
   return false;
 }
 
+async function waitForDispatchStart(entered, dispatchPromise, label) {
+  let timer;
+  try {
+    await Promise.race([
+      entered.promise,
+      dispatchPromise.then(() => { throw new Error(`${label} returned without entering its adapter callback`); }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} did not reach its adapter callback`)), 5_000);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 test("PostgreSQL serializes ECC dispatch against committed stop and profile revocation", {
   skip: !databaseUrl ? "MCP_E2E_DATABASE_URL absent: race test needs an isolated PostgreSQL database with migrations 001–018." : false
 }, async () => {
@@ -154,7 +169,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
         return { dispatched: true };
       }
     });
-    await enteredDispatch.promise;
+    await waitForDispatchStart(enteredDispatch, dispatchPromise, "Stop race dispatch");
     let stopCommitted = false;
     const concurrentStop = repository.requestStop(raceExecutionId).then(row => {
       stopCommitted = true;
@@ -195,7 +210,7 @@ test("PostgreSQL serializes ECC dispatch against committed stop and profile revo
         return { dispatched: true };
       }
     });
-    await enteredApprovedDispatch.promise;
+    await waitForDispatchStart(enteredApprovedDispatch, approvedDispatchPromise, "Approval race dispatch");
     const revokeApproval = sql.unsafe(
       "UPDATE decisions SET status='cancelled',updated_at=now() WHERE id=$1",
       [toolDecisionId]
