@@ -83,7 +83,7 @@ export function createAgentExecutionService({
       JOIN missions m ON m.id=i.mission_id
       JOIN agents a ON a.id=i.agent_id
       JOIN decisions d ON d.id=i.approval_decision_id AND d.status='approved'
-      WHERE i.id=$1 AND i.mission_id=$2
+      WHERE i.id=$1::uuid AND i.mission_id=$2::uuid
       LIMIT 1
     `, [profileInstanceId,missionId]);
     const instance = rows[0];
@@ -107,7 +107,7 @@ export function createAgentExecutionService({
       JOIN integration_tools t ON t.id=g.tool_id AND t.provider_id='mcp' AND t.enabled=true
       JOIN integration_mcp_tool_bindings b ON b.tool_id=t.id AND b.trust_status='reviewed' AND b.approved_at IS NOT NULL
       JOIN integration_connections c ON c.id=b.connection_id AND c.status='connected'
-      WHERE a.id=$1 AND a.status='active'
+      WHERE a.id=$1::uuid AND a.status='active'
       ORDER BY t.name
       LIMIT 50
     `, [agentId]);
@@ -259,14 +259,14 @@ export function createAgentExecutionService({
       throw fail("Identifiant de décision ou justification invalide.");
     }
     const rows = await database.unsafe(
-      "SELECT id,status,decision_type,payload FROM decisions WHERE id=$1 AND decision_type='ecc_tool_execution' LIMIT 1",
+      "SELECT id,status,decision_type,payload FROM decisions WHERE id=$1::uuid AND decision_type='ecc_tool_execution' LIMIT 1",
       [decisionId]
     );
     const decision = rows[0];
     if (!decision) throw fail("Proposition d'outil ECC introuvable.", 404);
     if (decision.status === "pending") {
       const updated = await database.unsafe(
-        "UPDATE decisions SET status='approved',decided_by=$2,rationale=$3,decided_at=now(),updated_at=now() WHERE id=$1 AND status='pending' RETURNING id",
+        "UPDATE decisions SET status='approved',decided_by=$2,rationale=$3,decided_at=now(),updated_at=now() WHERE id=$1::uuid AND status='pending' RETURNING id",
         [decisionId, actor.actorId, rationale.trim()]
       );
       if (!updated[0]) throw fail("Cette décision a déjà été traitée.", 409);
