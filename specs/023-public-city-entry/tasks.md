@@ -9,7 +9,7 @@
 
 ## Phase 2 — User Story 1: public entry
 - [x] T004 Add regression tests for the UI administrative-access policy (3 policy cases; CI city diagnostic suite passed).
-- [x] T005 Implement public-by-default city entry and optional sign-in entry point in `city-3d/src/main.js`.
+- [x] T005 Hide the auth gate in the initial `city-3d/index.html` and implement public-by-default entry plus optional sign-in in `city-3d/src/main.js`.
 - [x] T006 Keep account sign-out available without reinstating the blocking gate.
 
 ## Phase 3 — User Story 2: least privilege
@@ -17,7 +17,7 @@
 - [x] T008 Verify `apiRequest` still rejects requests without a token; server-side authorization and backend routes were not changed.
 
 ## Phase 4 — Final verification
-- [x] T009 CI validation: Chapeau de Paille CI run `52348695197` success (151/151 root tests, city build and syntax check); 3D City Build run `52348695227` success; Pages run `52348695214` success (city diagnostic 4/4, dashboard tests 10/10, city and dashboard builds).
+- [x] T009 CI validation: Chapeau de Paille CI run `52348695197` success (151/151 root tests, city build and syntax check); 3D City Build run `52348695227` success; Pages run `52348695214` success (city diagnostic 5/5, dashboard tests 10/10, city and dashboard builds).
 - [x] T010 Review final diff: only registry, city UI policy/test, and Spec-Kit docs changed; no backend, migration, auth-provider, secret or workflow changes.
 - [x] T011 Update the registry with tested head SHA, CI evidence, PR #58 and remaining coordination notes.
 
@@ -28,6 +28,8 @@
 
 
 ## Validation evidence
+
+- Initial HTML now marks `#auth-gate` as `hidden`; a regression test checks that this is true before JavaScript loads, preventing a flash of the login page.
 
 - Tested commit: `78e6ac83c293473682c423ada02deb7ef835fec9`.
 - Chapeau de Paille CI: run [52348695197](https://github.com/offstep/chapeau-de-paille-/actions/runs/52348695197) — success; 151/151 tests passed, city frontend build and repository syntax check passed.
