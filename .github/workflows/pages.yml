@@ -132,3 +132,5 @@ jobs:
           curl --fail --location --silent --show-error "$DASHBOARD_URL$ASSET_QUERY" -o /tmp/dashboard.js
           grep -Fq 'Diagnostic fournisseur' /tmp/dashboard.js
           echo "GitHub Pages serves the dashboard at /dashboard/ without replacing the city homepage."
+
+# Deployment trigger: keep GitHub Pages publication on the main branch.
