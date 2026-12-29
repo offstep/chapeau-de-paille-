@@ -1,0 +1,483 @@
+diff --git a/.env.example b/.env.example
+index 2498af7..47fe967 100644
+--- a/.env.example
++++ b/.env.example
+@@ -35,3 +35,6 @@ SOCIAL_GOOGLE_CLIENT_ID=
+ SOCIAL_GOOGLE_CLIENT_SECRET=
+ SOCIAL_LINKEDIN_CLIENT_ID=
+ SOCIAL_LINKEDIN_CLIENT_SECRET=
++
++# 32 bytes (hex or base64). Encrypts provider API keys at rest.
++INTEGRATION_VAULT_KEY=
+diff --git a/dashboard-integration/overrides/src/pages/Missions.tsx b/dashboard-integration/overrides/src/pages/Missions.tsx
+index 640feb2..20d5450 100644
+--- a/dashboard-integration/overrides/src/pages/Missions.tsx
++++ b/dashboard-integration/overrides/src/pages/Missions.tsx
+@@ -88,6 +88,9 @@ export function DirectMissionsPage() {
+     setError("");
+     setDraft("");
+     const requestStartedAt = Date.now();
++    // Show the question at once, like a normal chat.
++    const localId = "local-" + requestStartedAt;
++    setMessages(current => [...current, { id: localId, role: "user", content: message } as ChatMessage]);
+     try {
+       const key = pendingRequest?.message === message ? pendingRequest.key : crypto.randomUUID();
+       setPendingRequest({ message, key });
+@@ -97,7 +100,7 @@ export function DirectMissionsPage() {
+       if (!activeConversation && result.conversation) setActiveConversation(result.conversation as Conversation);
+       const userMessage = result.userMessage as ChatMessage | undefined;
+       const assistantMessage = result.assistantMessage as ChatMessage | undefined;
+-      if (userMessage && assistantMessage) setMessages(current => [...current, userMessage, assistantMessage]);
++      if (userMessage && assistantMessage) setMessages(current => [...current.filter(item => item.id !== localId), userMessage, assistantMessage]);
+       setPendingRequest(null);
+       setConversations(await direct.conversations());
+     } catch (cause) {
+@@ -107,7 +110,7 @@ export function DirectMissionsPage() {
+       if (history) setConversations(history);
+       let candidate = activeConversation;
+       if (!candidate && history) {
+-        const expectedTitle = message.replace(/\\s+/g, " ").slice(0, 100);
++        const expectedTitle = message.replace(/\s+/g, " ").slice(0, 100);
+         candidate = history.find(item =>
+           item.provider_id === selectedProvider?.providerId &&
+           item.model === selectedModel &&
+@@ -116,7 +119,14 @@ export function DirectMissionsPage() {
+         ) ?? null;
+       }
+       if (candidate) {
+-        const latest = await direct.messages(candidate.id).catch(() => null);
++        // The server may still be working: keep checking for up to about 3 minutes.
++        let latest = await direct.messages(candidate.id).catch(() => null);
++        for (let attempt = 0; attempt < 45; attempt++) {
++          const index = latest?.messages.map(item => item.role === "user" && item.content === message).lastIndexOf(true) ?? -1;
++          if (latest && (index < 0 || latest.messages[index].status !== "pending")) break;
++          await new Promise(resolve => setTimeout(resolve, 4000));
++          latest = await direct.messages(candidate.id).catch(() => null) ?? latest;
++        }
+         const userIndex = latest?.messages.map(item => item.role === "user" && item.content === message).lastIndexOf(true) ?? -1;
+         if (latest && userIndex >= 0) {
+           setActiveConversation(latest.conversation);
+@@ -128,13 +138,15 @@ export function DirectMissionsPage() {
+             setError("");
+           } else {
+             setDraft(message);
+-            setError("Ta demande est enregistrée. La réponse n'est pas encore disponible : tu peux actualiser la conversation avant de réessayer.");
++            setError(cause instanceof Error ? `Pas de réponse : ${cause.message}` : "Pas de réponse du fournisseur.");
+           }
+         } else {
++          setMessages(current => current.filter(item => item.id !== localId));
+           setDraft(message);
+           setError(cause instanceof Error ? cause.message : "L'envoi a échoué.");
+         }
+       } else {
++        setMessages(current => current.filter(item => item.id !== localId));
+         setDraft(message);
+         setError(cause instanceof Error ? cause.message : "L'envoi a échoué.");
+       }
+diff --git a/docs/api.md b/docs/api.md
+index 76ecca8..0f7e8b1 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -118,3 +118,11 @@ Les coûts IA doivent être transmis par l'orchestrateur à partir des données
+ | GET | `/api/skill-usage/overview` | Président, Premier ministre, État-major | Totaux mensuels par agent, skill et phase |
+ 
+ Les appels `generate_text` peuvent joindre un objet `skillContext` au corps de `/api/agents/:agentId/tools/:toolId/execute` (`phase`, `skillId`, `skillVersion`, `missionId`). Les tokens retournés par le fournisseur sont alors automatiquement associés à l'agent du chemin. Les opérations locales de recherche et de lecture ne doivent pas déclarer de tokens : elles utilisent `tokenCountSource: "not_applicable"` et des compteurs nuls. Voir [docs/skill-usage.md](./skill-usage.md) pour les formats détaillés.
++
++## Plafonds des conversations directes (Président actif)
++
++- `GET /api/direct-ai/budgets` : dépense du mois (UTC), restant, alerte atteinte, coût confirmé/estimé par modèle.
++- `PUT /api/direct-ai/budgets/{global|openai|anthropic|…}` : `{"limitMicroUsd": 20000000, "alertThresholds": [50,80,100]}` (20 USD). `limitMicroUsd: null` retire le plafond.
++- Un appel qui ferait dépasser un plafond applicable est refusé (HTTP 402). Sans plafond configuré, rien n'est bloqué.
++- Ces plafonds ne couvrent pas les budgets des agents (`/api/ai/budgets`).
++- Déploiement : appliquer `migrations/018_direct_ai_budgets.sql` **avant** le code. La tarification reste `DIRECT_AI_MODEL_PRICING_JSON` ; le coffre exige `INTEGRATION_VAULT_KEY` (32 octets).
+diff --git a/migrations/018_direct_ai_budgets.sql b/migrations/018_direct_ai_budgets.sql
+new file mode 100644
+index 0000000..8c64c08
+--- /dev/null
++++ b/migrations/018_direct_ai_budgets.sql
+@@ -0,0 +1,8 @@
++-- 018: monthly caps (UTC) for direct conversations. No row means no cap.
++CREATE TABLE IF NOT EXISTS direct_ai_budgets (
++  scope text PRIMARY KEY,
++  limit_micro_usd bigint NOT NULL CHECK (limit_micro_usd >= 0),
++  alert_thresholds text NOT NULL DEFAULT '50,80,100',
++  updated_by text NOT NULL,
++  updated_at timestamptz NOT NULL DEFAULT now()
++);
+diff --git a/package.json b/package.json
+index 3dc7706..ee4041b 100644
+--- a/package.json
++++ b/package.json
+@@ -10,7 +10,7 @@
+   "scripts": {
+     "start": "node src/server.mjs",
+     "test": "node --test",
+-    "check": "node --check src/domain/policy.mjs && node --check src/domain/wallet.mjs && node --check src/domain/staffing.mjs && node --check src/domain/audit.mjs && node --check src/domain/opportunity.mjs && node --check src/domain/prime-minister.mjs && node --check src/infrastructure/database.mjs && node --check src/repositories/decision-repository.mjs && node --check src/repositories/wallet-repository.mjs && node --check src/repositories/finance-repository.mjs && node --check src/application/prime-minister-service.mjs && node --check src/repositories/operations-repository.mjs && node --check src/repositories/report-repository.mjs && node --check src/http/auth.mjs && node --check src/integrations/adapter-registry.mjs && node --check src/integrations/provider-adapters.mjs && node --check src/integrations/secret-vault.mjs && node --check src/server.mjs && node --check src/integrations/tool-runtime.mjs && node --check src/integrations/direct-conversation.mjs && node --check src/domain/skill-usage.mjs && node --check src/repositories/skill-usage-repository.mjs && node --check src/domain/orchestration.mjs && node --check src/application/orchestration-service.mjs && node --check src/application/command-center-service.mjs && node --check src/ai/budget-admin.mjs && node --check src/ai/usage-governor.mjs && node --check src/ai/openai-runtime.mjs && node --check city-3d/src/ai-admin.js && node --check city-3d/src/diagnostic.js && node --check src/ai/reconciliation.mjs && node --check src/ai/idempotency.mjs && node --check src/ai/idempotency-recovery.mjs"
++    "check": "node --check src/domain/policy.mjs && node --check src/domain/wallet.mjs && node --check src/domain/staffing.mjs && node --check src/domain/audit.mjs && node --check src/domain/opportunity.mjs && node --check src/domain/prime-minister.mjs && node --check src/infrastructure/database.mjs && node --check src/repositories/decision-repository.mjs && node --check src/repositories/wallet-repository.mjs && node --check src/repositories/finance-repository.mjs && node --check src/application/prime-minister-service.mjs && node --check src/repositories/operations-repository.mjs && node --check src/repositories/report-repository.mjs && node --check src/http/auth.mjs && node --check src/integrations/adapter-registry.mjs && node --check src/integrations/provider-adapters.mjs && node --check src/integrations/secret-vault.mjs && node --check src/server.mjs && node --check src/integrations/tool-runtime.mjs && node --check src/integrations/direct-conversation.mjs && node --check src/domain/skill-usage.mjs && node --check src/repositories/skill-usage-repository.mjs && node --check src/domain/orchestration.mjs && node --check src/application/orchestration-service.mjs && node --check src/application/command-center-service.mjs && node --check src/ai/budget-admin.mjs && node --check src/ai/usage-governor.mjs && node --check src/ai/openai-runtime.mjs && node --check city-3d/src/ai-admin.js && node --check city-3d/src/diagnostic.js && node --check src/ai/reconciliation.mjs && node --check src/ai/idempotency.mjs && node --check src/ai/idempotency-recovery.mjs && node --check src/ai/direct-budget.mjs && node --check src/integrations/conversation-history.mjs"
+   },
+   "dependencies": {
+     "jose": "^6.1.3",
+diff --git a/src/ai/direct-budget.mjs b/src/ai/direct-budget.mjs
+new file mode 100644
+index 0000000..89850e6
+--- /dev/null
++++ b/src/ai/direct-budget.mjs
+@@ -0,0 +1,75 @@
++const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode, publicMessage: message });
++const periodStart = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
++
++export function validateDirectBudget(scope, body) {
++  if (!/^[a-z0-9][a-z0-9._-]{1,60}$/.test(scope)) throw fail(400, "Portée de budget invalide.");
++  if (body?.limitMicroUsd === null) return { scope, limitMicroUsd: null };
++  const { limitMicroUsd, alertThresholds = [50, 80, 100] } = body ?? {};
++  if (!Number.isSafeInteger(limitMicroUsd) || limitMicroUsd < 0) throw fail(400, "limitMicroUsd doit être un entier positif ou nul, ou null pour retirer le plafond.");
++  if (!Array.isArray(alertThresholds) || alertThresholds.length > 10 ||
++      !alertThresholds.every(t => Number.isInteger(t) && t >= 1 && t <= 100)) {
++    throw fail(400, "Les seuils d'alerte doivent être des entiers de 1 à 100.");
++  }
++  return { scope, limitMicroUsd, alertThresholds: [...new Set(alertThresholds)].sort((a, b) => a - b) };
++}
++
++async function loadUsage(sql, start) {
++  const rows = await sql.unsafe(`
++    SELECT c.provider_id, c.model,
++      COALESCE(sum(u.actual_cost_micro_usd) FILTER (WHERE u.usage::text LIKE '%inputTokens%'),0) AS confirmed,
++      COALESCE(sum(CASE
++        WHEN u.usage::text LIKE '%inputTokens%' AND u.actual_cost_micro_usd IS NOT NULL THEN 0
++        WHEN u.actual_cost_micro_usd IS NOT NULL THEN u.actual_cost_micro_usd
++        WHEN u.status IN ('pending','uncertain') THEN u.estimated_cost_micro_usd
++        ELSE 0 END),0) AS estimated
++    FROM direct_ai_messages u JOIN direct_ai_conversations c ON c.id=u.conversation_id
++    WHERE u.role='user' AND u.created_at >= $1
++    GROUP BY c.provider_id, c.model`, [start]);
++  return rows.map(r => ({ providerId: r.provider_id, model: r.model, confirmedMicroUsd: Number(r.confirmed), estimatedMicroUsd: Number(r.estimated) }));
++}
++
++const total = (usage, scope) => usage
++  .filter(r => scope === "global" || r.providerId === scope)
++  .reduce((sum, r) => sum + r.confirmedMicroUsd + r.estimatedMicroUsd, 0);
++
++export const lockDirectBudget = sql => sql.unsafe("SELECT pg_advisory_xact_lock(hashtext('direct_ai_budget'))");
++
++// Throws 402 when spend plus the extra amount would pass an applicable cap.
++export async function assertDirectBudget(sql, { providerId, extraMicroUsd = 0, now = new Date() }) {
++  const budgets = await sql.unsafe("SELECT scope, limit_micro_usd FROM direct_ai_budgets WHERE scope IN ('global',$1)", [providerId]);
++  if (!budgets.length) return;
++  const usage = await loadUsage(sql, periodStart(now));
++  for (const budget of budgets) {
++    if (total(usage, budget.scope) + extraMicroUsd > Number(budget.limit_micro_usd)) {
++      const label = budget.scope === "global" ? "global" : `du fournisseur ${budget.scope}`;
++      throw fail(402, `Plafond mensuel ${label} atteint. Aucun appel n'a été lancé.`);
++    }
++  }
++}
++
++export async function getDirectBudgetReport(sql, now = new Date()) {
++  const start = periodStart(now);
++  const rows = await sql.unsafe("SELECT scope, limit_micro_usd, alert_thresholds FROM direct_ai_budgets ORDER BY scope");
++  const usage = await loadUsage(sql, start);
++  const budgets = rows.map(row => {
++    const limit = Number(row.limit_micro_usd);
++    const spent = total(usage, row.scope);
++    const percent = limit === 0 ? 100 : Math.floor(spent * 100 / limit);
++    const thresholds = row.alert_thresholds ? row.alert_thresholds.split(",").map(Number) : [];
++    return { scope: row.scope, limitMicroUsd: limit, spentMicroUsd: spent, remainingMicroUsd: Math.max(0, limit - spent), percent,
++      alertThresholds: thresholds, alert: thresholds.filter(t => percent >= t).at(-1) ?? null };
++  });
++  return { periodStart: start, currency: "USD", budgets, byModel: usage, totalSpentMicroUsd: total(usage, "global") };
++}
++
++export async function saveDirectBudget(sql, budget, actorId) {
++  await sql.begin(async tx => {
++    await lockDirectBudget(tx);
++    if (budget.limitMicroUsd === null) await tx.unsafe("DELETE FROM direct_ai_budgets WHERE scope=$1", [budget.scope]);
++    else await tx.unsafe(`INSERT INTO direct_ai_budgets(scope,limit_micro_usd,alert_thresholds,updated_by) VALUES($1,$2,$3,$4)
++      ON CONFLICT(scope) DO UPDATE SET limit_micro_usd=EXCLUDED.limit_micro_usd, alert_thresholds=EXCLUDED.alert_thresholds, updated_by=EXCLUDED.updated_by, updated_at=now()`,
++      [budget.scope, budget.limitMicroUsd, budget.alertThresholds.join(","), actorId]);
++    await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'direct_ai.budget.updated','direct_ai_budget',$2,$3::jsonb)",
++      [actorId, budget.scope, JSON.stringify(budget)]);
++  });
++}
+diff --git a/src/integrations/conversation-history.mjs b/src/integrations/conversation-history.mjs
+new file mode 100644
+index 0000000..1974ef5
+--- /dev/null
++++ b/src/integrations/conversation-history.mjs
+@@ -0,0 +1,28 @@
++export const MAX_HISTORY_CHARS = 60000;
++const MAX_HISTORY_TURNS = 20;
++
++// Only complete question/answer pairs, so roles always alternate.
++export async function loadHistory(sql, conversationId) {
++  const rows = await sql.unsafe(
++    "SELECT u.content AS user_content, a.content AS assistant_content FROM direct_ai_messages u JOIN direct_ai_messages a ON a.reply_to_message_id=u.id WHERE u.conversation_id=$1 AND u.status='completed' ORDER BY u.created_at DESC LIMIT $2",
++    [conversationId, MAX_HISTORY_TURNS]
++  );
++  const turns = [];
++  let size = 0;
++  for (const row of rows) { // newest first; stop at the first turn that does not fit
++    size += row.user_content.length + row.assistant_content.length;
++    if (size > MAX_HISTORY_CHARS) break;
++    turns.unshift({ role: "user", content: row.user_content }, { role: "assistant", content: row.assistant_content });
++  }
++  return turns;
++}
++
++// Releases abandoned requests (still counted as spend) and refuses parallel sends.
++export async function assertConversationIdle(sql, conversationId, idempotencyKey) {
++  await sql.unsafe("UPDATE direct_ai_messages SET status='uncertain' WHERE conversation_id=$1 AND role='user' AND status='pending' AND created_at < now() - interval '5 minutes'", [conversationId]);
++  const busy = await sql.unsafe("SELECT id FROM direct_ai_messages WHERE conversation_id=$1 AND role='user' AND status='pending' AND idempotency_key IS DISTINCT FROM $2 LIMIT 1", [conversationId, idempotencyKey]);
++  if (busy.length) {
++    const message = "Une réponse est déjà en cours dans cette conversation.";
++    throw Object.assign(new Error(message), { statusCode: 409, publicMessage: message });
++  }
++}
+diff --git a/src/integrations/provider-adapters.mjs b/src/integrations/provider-adapters.mjs
+index 0a8f4a1..bb0d3de 100644
+--- a/src/integrations/provider-adapters.mjs
++++ b/src/integrations/provider-adapters.mjs
+@@ -45,6 +45,15 @@ function validatePromptInput(input) {
+   return { prompt, model, maxOutputTokens };
+ }
+ 
++function validateMessages(messages, prompt) {
++  if (messages === undefined) return [{ role: "user", content: prompt }];
++  const valid = Array.isArray(messages) && messages.length > 0 && messages.length <= 41 &&
++    messages.every(m => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim()) &&
++    messages.at(-1).role === "user" && messages.reduce((size, m) => size + m.content.length, 0) <= 80000;
++  if (!valid) throw Object.assign(new Error("Historique de conversation invalide."), { statusCode: 400 });
++  return messages.map(({ role, content }) => ({ role, content }));
++}
++
+ function validateSearchInput(input) {
+   const query = typeof input?.query === "string" ? input.query.trim() : "";
+   const maxResults = input?.maxResults ?? 5;
+@@ -142,17 +151,18 @@ function createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs }
+ 
+     if (["openai", "anthropic", "google-gemini", "mistral"].includes(providerId) && toolKey === "generate_text") {
+       const { prompt, model, maxOutputTokens } = validatePromptInput(input);
+-      if (providerId === "openai") body = { model, input: prompt, max_output_tokens: maxOutputTokens };
++      const messages = validateMessages(input.messages, prompt);
++      if (providerId === "openai") body = { model, input: messages.length === 1 ? prompt : messages, max_output_tokens: maxOutputTokens };
+       if (providerId === "anthropic") {
+         headers = { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" };
+-        body = { model, max_tokens: maxOutputTokens, messages: [{ role: "user", content: prompt }] };
++        body = { model, max_tokens: maxOutputTokens, messages };
+       }
+       if (providerId === "google-gemini") {
+         url += `${encodeURIComponent(model)}:generateContent`;
+         headers = { "x-goog-api-key": apiKey, "content-type": "application/json" };
+-        body = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens } };
++        body = { contents: messages.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), generationConfig: { maxOutputTokens } };
+       }
+-      if (providerId === "mistral") body = { model, messages: [{ role: "user", content: prompt }], max_tokens: maxOutputTokens };
++      if (providerId === "mistral") body = { model, messages, max_tokens: maxOutputTokens };
+     } else if (["tavily", "brave-search"].includes(providerId) && toolKey === "web_search") {
+       const { query, maxResults } = validateSearchInput(input);
+       if (providerId === "tavily") body = { query, search_depth: "basic", max_results: maxResults, include_answer: false };
+diff --git a/src/server.mjs b/src/server.mjs
+index 7041d0c..cd41b64 100644
+--- a/src/server.mjs
++++ b/src/server.mjs
+@@ -790,6 +790,16 @@ export function createAppServer({ env = process.env, logger = console, databaseF
+       }
+ 
+ 
++      const directBudgetPath = url.pathname.match(/^\/api\/direct-ai\/budgets(?:\/([^/]+))?$/);
++      if (directBudgetPath && ((request.method === "GET" && !directBudgetPath[1]) || (request.method === "PUT" && directBudgetPath[1]))) {
++        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active" || !actor.actorId) throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
++        const { validateDirectBudget, saveDirectBudget, getDirectBudgetReport } = await import("./ai/direct-budget.mjs");
++        const budget = request.method === "PUT" ? validateDirectBudget(directBudgetPath[1], await readJsonBody(request)) : null;
++        const sql = databaseFactory(env);
++        if (budget) await saveDirectBudget(sql, budget, actor.actorId);
++        return sendJson(response, 200, await getDirectBudgetReport(sql));
++      }
++
+       // Direct President-to-provider conversations. This path deliberately bypasses
+       // agent orchestration and never exposes provider credentials to the browser.
+       const directConversationPath = url.pathname.match(/^\/api\/direct-conversations\/([0-9a-f-]{36})\/messages$/i);
+@@ -859,12 +869,13 @@ export function createAppServer({ env = process.env, logger = console, databaseF
+           return sendJson(response, 200, { conversations });
+         }
+ 
++        const { loadHistory, assertConversationIdle } = await import("./integrations/conversation-history.mjs");
++        const { assertDirectBudget, lockDirectBudget } = await import("./ai/direct-budget.mjs");
++
+         const sendDirectMessage = async ({ conversation, message, idempotencyKey }) => {
+           const config = getDirectAiPricingConfig(env);
+-          const pricing = estimateDirectCostMicroUsd({
+-            providerId: conversation.provider_id, model: conversation.model, prompt: message,
+-            maxOutputTokens: 8192, pricing: config.pricing
+-          });
++          let pricing;
++          let messages;
+           const connectionRows = await sql.unsafe(
+             "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
+             [conversation.connection_id]
+@@ -884,11 +895,22 @@ export function createAppServer({ env = process.env, logger = console, databaseF
+           }
+ 
+           const reservation = await sql.begin(async tx => {
++            await lockDirectBudget(tx);
++            await assertConversationIdle(tx, conversation.id, idempotencyKey);
++            messages = [...await loadHistory(tx, conversation.id), { role: "user", content: message }];
++            pricing = estimateDirectCostMicroUsd({
++              providerId: conversation.provider_id, model: conversation.model,
++              prompt: messages.map(item => item.content).join("\n"), maxOutputTokens: 8192, pricing: config.pricing
++            });
+             const inserted = await tx.unsafe(
+               "INSERT INTO direct_ai_messages(conversation_id,actor_id,role,content,status,idempotency_key,estimated_cost_micro_usd) VALUES($1,$2,'user',$3,'pending',$4,$5) ON CONFLICT(actor_id,idempotency_key) WHERE role='user' AND idempotency_key IS NOT NULL DO NOTHING RETURNING id,created_at",
+               [conversation.id,actor.actorId,message,idempotencyKey,pricing.estimatedCostMicroUsd]
+             );
+-            if (inserted[0]) return { messageId: inserted[0].id, duplicate: false };
++            if (inserted[0]) {
++              // The pending row is already counted; throwing rolls it back.
++              await assertDirectBudget(tx, { providerId: conversation.provider_id });
++              return { messageId: inserted[0].id, duplicate: false };
++            }
+             const existing = await tx.unsafe(
+               "SELECT id,status,conversation_id FROM direct_ai_messages WHERE actor_id=$1 AND idempotency_key=$2 AND role='user' LIMIT 1",
+               [actor.actorId,idempotencyKey]
+@@ -914,7 +936,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
+           try {
+             outcome = await adapter.execute({
+               toolKey: "generate_text",
+-              input: { prompt: message, model: conversation.model, maxOutputTokens: 8192 },
++              input: { prompt: message, messages, model: conversation.model, maxOutputTokens: 8192 },
+               secret,
+               connection: { id: connection.id, providerId: connection.provider_id }
+             });
+@@ -1016,9 +1038,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
+           const secret = decryptSecret(connection, env);
+           const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId: connection.provider_id } });
+           if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
+-          // Validate verified model pricing for accurate cost tracking; no monthly spend cap is applied.
++          // A verified price is required to reserve against the monthly caps.
+           const directPricing = getDirectAiPricingConfig(env);
+-          estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 8192, pricing: directPricing.pricing });
++          const quote = estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 8192, pricing: directPricing.pricing });
+           const existingRequest = await sql.unsafe(
+             "SELECT u.id,u.content,u.status,u.conversation_id,c.connection_id,c.provider_id,c.model,a.id AS assistant_id,a.content AS assistant_content,u.usage,u.actual_cost_micro_usd FROM direct_ai_messages u JOIN direct_ai_conversations c ON c.id=u.conversation_id LEFT JOIN direct_ai_messages a ON a.reply_to_message_id=u.id WHERE u.actor_id=$1 AND u.idempotency_key=$2 AND u.role='user' LIMIT 1",
+             [actor.actorId,idempotencyKey]
+@@ -1037,6 +1059,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
+               usage: prior.usage, costMicroUsd: prior.actual_cost_micro_usd
+             });
+           }
++          // Check before creating the conversation so a refusal leaves no empty thread.
++          await assertDirectBudget(sql, { providerId: connection.provider_id, extraMicroUsd: quote.estimatedCostMicroUsd });
+           const title = message.replace(/\s+/g," ").slice(0,100);
+           const created = await sql.unsafe(
+             "INSERT INTO direct_ai_conversations(actor_id,connection_id,provider_id,model,title) VALUES($1,$2,$3,$4,$5) RETURNING id,title,provider_id,model,created_at,updated_at",
+diff --git a/test/conversation-history.test.mjs b/test/conversation-history.test.mjs
+new file mode 100644
+index 0000000..01b911f
+--- /dev/null
++++ b/test/conversation-history.test.mjs
+@@ -0,0 +1,31 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { loadHistory, assertConversationIdle } from "../src/integrations/conversation-history.mjs";
++import { createProviderAdapters } from "../src/integrations/provider-adapters.mjs";
++
++const pair = (q, a) => ({ user_content: q, assistant_content: a });
++
++test("history is chronological and drops turns that exceed the size limit", async () => {
++  const sql = { unsafe: async () => [pair("q2", "a2"), pair("q1", "a1"), pair("x".repeat(70000), "a0")] };
++  assert.deepEqual((await loadHistory(sql, "c")).map(m => m.content), ["q1", "a1", "q2", "a2"]);
++});
++
++test("a parallel send is refused", async () => {
++  const sql = { unsafe: async q => q.startsWith("SELECT") ? [{ id: "1" }] : [] };
++  await assert.rejects(assertConversationIdle(sql, "c", "key-12345"), { statusCode: 409 });
++});
++
++test("each provider receives the history in its own format", async () => {
++  const messages = [{ role: "user", content: "a" }, { role: "assistant", content: "b" }, { role: "user", content: "c" }];
++  for (const id of ["openai", "anthropic", "google-gemini", "mistral"]) {
++    let body;
++    const adapters = createProviderAdapters({ fetchImpl: async (url, options) => {
++      body = JSON.parse(options.body);
++      return new Response(JSON.stringify({ output_text: "ok", content: [{ type: "text", text: "ok" }], candidates: [{ content: { parts: [{ text: "ok" }] } }], choices: [{ message: { content: "ok" } }] }));
++    } });
++    await adapters[id].execute({ toolKey: "generate_text", input: { prompt: "c", messages, model: "m" }, secret: { apiKey: "test-key-123" } });
++    const sent = body.messages ?? body.input ?? body.contents;
++    assert.equal(sent.length, 3, id);
++    assert.equal(sent[1].role, id === "google-gemini" ? "model" : "assistant", id);
++  }
++});
+diff --git a/test/direct-budget.test.mjs b/test/direct-budget.test.mjs
+new file mode 100644
+index 0000000..5d08161
+--- /dev/null
++++ b/test/direct-budget.test.mjs
+@@ -0,0 +1,30 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { assertDirectBudget, getDirectBudgetReport, validateDirectBudget } from "../src/ai/direct-budget.mjs";
++
++const db = (budgets, usage) => ({ async unsafe(query) { return query.includes("FROM direct_ai_budgets") ? budgets : usage; } });
++const usage = [{ provider_id: "openai", model: "m1", confirmed: "600", estimated: "200" }, { provider_id: "anthropic", model: "m2", confirmed: "100", estimated: "0" }];
++const cap = (scope, limit) => ({ scope, limit_micro_usd: String(limit), alert_thresholds: "50,80,100" });
++
++test("no configured cap means no block", async () => {
++  await assertDirectBudget(db([], usage), { providerId: "openai", extraMicroUsd: 10 ** 12 });
++});
++
++test("global and provider caps block with 402; reaching the exact limit is allowed", async () => {
++  await assertDirectBudget(db([cap("global", 1000)], usage), { providerId: "openai", extraMicroUsd: 100 });
++  await assert.rejects(assertDirectBudget(db([cap("global", 1000)], usage), { providerId: "openai", extraMicroUsd: 101 }), { statusCode: 402 });
++  await assert.rejects(assertDirectBudget(db([cap("openai", 800)], usage), { providerId: "openai", extraMicroUsd: 1 }), { statusCode: 402 });
++});
++
++test("report gives spend, remainder, highest alert and cost per model", async () => {
++  const report = await getDirectBudgetReport(db([cap("global", 1000), cap("openai", 2000)], usage), new Date("2026-12-29T12:00:00Z"));
++  assert.equal(report.periodStart, "2026-12-01T00:00:00.000Z");
++  assert.deepEqual(report.budgets.map(b => [b.spentMicroUsd, b.remainingMicroUsd, b.alert]), [[900, 100, 80], [800, 1200, null]]);
++  assert.equal(report.byModel.length, 2);
++});
++
++test("budget input is validated", () => {
++  assert.throws(() => validateDirectBudget("global", { limitMicroUsd: -1 }), { statusCode: 400 });
++  assert.throws(() => validateDirectBudget("global", { limitMicroUsd: 1, alertThresholds: [101] }), { statusCode: 400 });
++  assert.equal(validateDirectBudget("openai", { limitMicroUsd: null }).limitMicroUsd, null);
++});
+diff --git a/test/direct-conversation-api.test.mjs b/test/direct-conversation-api.test.mjs
+index 481abc0..a2ab7d7 100644
+--- a/test/direct-conversation-api.test.mjs
++++ b/test/direct-conversation-api.test.mjs
+@@ -296,3 +296,35 @@ test("direct conversation records a definite provider rejection as failed", asyn
+     });
+   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+ });
++test("a reached monthly cap refuses the call before the provider is contacted", async () => {
++  const { env, database } = createDatabase();
++  const original = database.unsafe.bind(database);
++  let inserted = false;
++  database.unsafe = async (query, params) => {
++    if (query.startsWith("SELECT scope, limit_micro_usd")) return [{ scope: "global", limit_micro_usd: "0" }];
++    if (query.startsWith("INSERT INTO direct_ai_conversations")) inserted = true;
++    return original(query, params);
++  };
++  let calls = 0;
++  const unregister = registerIntegrationAdapter("anthropic", {
++    test: async () => ({ ok: true }),
++    listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
++    execute: async () => { calls += 1; return { ok: false }; }
++  });
++  try {
++    await withServer(env, database, async baseUrl => {
++      const response = await fetch(`${baseUrl}/api/direct-conversations`, {
++        method: "POST",
++        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "direct-cap-123456" },
++        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
++      });
++      assert.equal(response.status, 402);
++      assert.match((await response.json()).error, /Plafond mensuel global/);
++      assert.equal(calls, 0);
++      assert.equal(inserted, false);
++    });
++  } finally {
++    unregister();
++    registerBuiltInIntegrationAdapters();
++  }
++});
