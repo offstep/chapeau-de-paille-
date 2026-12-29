@@ -59,6 +59,121 @@ function PlatformCard({ platform, accounts, busy, onConnect, onDisconnect }: {
   </Card>;
 }
 
+
+function PinterestWorkspace({ accounts }: { accounts: Account[] }) {
+  const connected = accounts.filter(account => account.platform === "pinterest" && account.status === "connected");
+  const [accountId, setAccountId] = useState("");
+  const [boards, setBoards] = useState<Array<{id:string;name:string;description?:string;pin_count?:number}>>([]);
+  const [boardId, setBoardId] = useState("");
+  const [pins, setPins] = useState<Array<{id:string;title?:string;description?:string;link?:string;media?:Record<string,unknown>}>>([]);
+  const [boardName, setBoardName] = useState("");
+  const [boardDescription, setBoardDescription] = useState("");
+  const [pinTitle, setPinTitle] = useState("");
+  const [pinDescription, setPinDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [destinationUrl, setDestinationUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    setAccountId(current => connected.some(account => account.id === current) ? current : connected[0]?.id ?? "");
+  }, [accounts]);
+
+  const loadBoards = useCallback(async () => {
+    if (!accountId) { setBoards([]); setBoardId(""); return; }
+    setBusy(true); setError("");
+    try {
+      const result = await socialApi.pinterestBoards(accountId);
+      setBoards(result.items);
+      setBoardId(current => result.items.some(board => board.id === current) ? current : result.items[0]?.id ?? "");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Impossible de charger les tableaux Pinterest."); }
+    finally { setBusy(false); }
+  }, [accountId]);
+
+  const loadPins = useCallback(async () => {
+    if (!accountId || !boardId) { setPins([]); return; }
+    setBusy(true); setError("");
+    try { const result = await socialApi.pinterestPins(accountId, boardId); setPins(result.items); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Impossible de charger les Pins."); }
+    finally { setBusy(false); }
+  }, [accountId, boardId]);
+
+  useEffect(() => { void loadBoards(); }, [loadBoards]);
+  useEffect(() => { void loadPins(); }, [loadPins]);
+
+  async function createBoard(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!accountId || !boardName.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await socialApi.createPinterestBoard(accountId, { name: boardName.trim(), description: boardDescription.trim(), privacy: "PUBLIC" });
+      setBoards(current => [result.board, ...current]); setBoardId(result.board.id); setBoardName(""); setBoardDescription("");
+      setNotice("Tableau Pinterest créé.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Création du tableau impossible."); }
+    finally { setBusy(false); }
+  }
+
+  async function createPin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!accountId || !boardId) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await socialApi.createPinterestPin(accountId, { board_id: boardId, title: pinTitle.trim(), description: pinDescription.trim(), image_url: imageUrl.trim(), ...(destinationUrl.trim() ? { link: destinationUrl.trim() } : {}) });
+      setPins(current => [result.pin, ...current]); setPinTitle(""); setPinDescription(""); setImageUrl(""); setDestinationUrl("");
+      setNotice("Pin publié sur Pinterest.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Publication du Pin impossible."); }
+    finally { setBusy(false); }
+  }
+
+  async function deletePin(pinId: string) {
+    if (!window.confirm("Supprimer définitivement ce Pin de Pinterest ?")) return;
+    setBusy(true); setError(""); setNotice("");
+    try { await socialApi.deletePinterestPin(accountId, pinId); setPins(current => current.filter(pin => pin.id !== pinId)); setNotice("Pin supprimé."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Suppression du Pin impossible."); }
+    finally { setBusy(false); }
+  }
+
+  if (!connected.length) return <EmptyPanel icon={lu.LuLink} title="Connecte d'abord un compte Pinterest" detail="La gestion des tableaux et la publication seront disponibles dès qu'un compte Pinterest sera autorisé." />;
+
+  return <div className="space-y-4">
+    <Card>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label className="grid min-w-56 flex-1 gap-1.5 text-xs font-medium text-muted">Compte Pinterest
+          <select value={accountId} onChange={event => setAccountId(event.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong">{connected.map(account => <option key={account.id} value={account.id}>{account.display_name}{account.username ? " · @" + account.username : ""}</option>)}</select>
+        </label>
+        <button type="button" onClick={() => { void loadBoards(); void loadPins(); }} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold disabled:opacity-50"><lu.LuRefreshCw className="size-3.5"/>Actualiser</button>
+      </div>
+    </Card>
+    {error && <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300">{error}</div>}
+    {notice && <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-300">{notice}</div>}
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Card>
+        <h3 className="font-semibold">Créer un tableau</h3>
+        <form onSubmit={createBoard} className="mt-3 space-y-3">
+          <label className="grid gap-1 text-xs font-medium text-muted">Nom du tableau<input required maxLength={50} value={boardName} onChange={event => setBoardName(event.target.value)} placeholder="Idées et inspirations" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
+          <label className="grid gap-1 text-xs font-medium text-muted">Description<input maxLength={500} value={boardDescription} onChange={event => setBoardDescription(event.target.value)} placeholder="Description facultative" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
+          <button disabled={busy || !boardName.trim()} className="min-h-10 rounded-lg bg-accent px-4 text-xs font-semibold text-white disabled:opacity-50">Créer le tableau</button>
+        </form>
+      </Card>
+      <Card>
+        <h3 className="font-semibold">Publier un Pin image</h3>
+        <form onSubmit={createPin} className="mt-3 space-y-3">
+          <label className="grid gap-1 text-xs font-medium text-muted">Tableau<select required value={boardId} onChange={event => setBoardId(event.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"><option value="">Choisir un tableau</option>{boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}</select></label>
+          <label className="grid gap-1 text-xs font-medium text-muted">Titre<input maxLength={100} value={pinTitle} onChange={event => setPinTitle(event.target.value)} placeholder="Titre du Pin" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
+          <label className="grid gap-1 text-xs font-medium text-muted">Description<textarea maxLength={800} rows={3} value={pinDescription} onChange={event => setPinDescription(event.target.value)} placeholder="Décris le contenu…" className="rounded-lg border border-line bg-surface p-3 text-sm text-strong"/></label>
+          <label className="grid gap-1 text-xs font-medium text-muted">URL de l'image (HTTPS)<input required type="url" value={imageUrl} onChange={event => setImageUrl(event.target.value)} placeholder="https://exemple.com/image.jpg" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
+          <label className="grid gap-1 text-xs font-medium text-muted">Lien de destination (facultatif)<input type="url" value={destinationUrl} onChange={event => setDestinationUrl(event.target.value)} placeholder="https://exemple.com/produit" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
+          <button disabled={busy || !boardId || !imageUrl.trim()} className="min-h-10 rounded-lg bg-accent px-4 text-xs font-semibold text-white disabled:opacity-50">Publier le Pin</button>
+        </form>
+        <p className="mt-3 text-xs text-muted">Cette version publie des Pins image à partir d'une URL HTTPS publiquement accessible. La vidéo et la programmation seront ajoutées séparément.</p>
+      </Card>
+    </div>
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Pins du tableau</h3><p className="mt-1 text-xs text-muted">{pins.length} Pin(s) chargés</p></div><select value={boardId} onChange={event => setBoardId(event.target.value)} className="h-10 min-w-48 rounded-lg border border-line bg-surface px-3 text-sm text-strong"><option value="">Choisir un tableau</option>{boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}</select></div>
+      {!boards.length ? <EmptyPanel icon={lu.LuFolder} title="Aucun tableau disponible" detail="Crée ton premier tableau pour organiser tes Pins."/> : !pins.length ? <EmptyPanel icon={lu.LuImage} title="Aucun Pin dans ce tableau" detail="Publie une image pour commencer à alimenter ce tableau."/> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{pins.map(pin => <div key={pin.id} className="rounded-xl border border-line p-3"><p className="font-medium">{pin.title || "Pin sans titre"}</p><p className="mt-1 text-xs text-muted">{pin.description || "Sans description"}</p><div className="mt-3 flex items-center justify-between gap-2"><a href={"https://www.pinterest.com/pin/" + pin.id + "/"} target="_blank" rel="noreferrer" className="text-xs font-semibold text-accent">Voir sur Pinterest</a><button type="button" disabled={busy} onClick={() => void deletePin(pin.id)} className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-red-600 disabled:opacity-50">Supprimer</button></div></div>)}</div>}
+    </Card>
+  </div>;
+}
+
 export function SocialStudioPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [platforms, setPlatforms] = useState<Platform[]>([]);
@@ -161,7 +276,7 @@ export function SocialStudioPage() {
 
     {tab === "accounts" && <><div className="mb-4"><h2 className="font-semibold">Comptes et autorisations</h2><p className="mt-1 text-sm text-muted">Les comptes enregistrés sont chargés depuis le backend. Aucun mot de passe de réseau social n'est demandé à Chapeau de Paille.</p></div>{loading ? <EmptyPanel icon={lu.LuLoaderCircle} title="Chargement des comptes" detail="Lecture des comptes liés à ton accès Président."/> : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{cards}</div>}<Card><h3 className="font-semibold">À savoir</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted"><li>Chaque connexion ouvre la page officielle du fournisseur.</li><li>Les identifiants OAuth et les jetons restent côté serveur et sont chiffrés.</li><li>Les permissions effectivement accordées sont celles retournées par la plateforme.</li><li>Une déconnexion retire le jeton stocké dans Chapeau de Paille ; elle ne révoque pas nécessairement l'accès dans le compte du fournisseur.</li></ul></Card></>}
 
-    {tab === "content" && <><div className="mb-4"><h2 className="font-semibold">Bibliothèque & calendrier éditorial</h2><p className="mt-1 text-sm text-muted">Cette partie sera reliée au stockage média et au pipeline de montage dans une prochaine étape.</p></div><EmptyPanel icon={lu.LuClapperboard} title="Aucun contenu enregistré" detail="Les scripts, rushs, montages, miniatures, sous-titres et légendes seront centralisés ici avec leur statut : brouillon, à valider, planifié, publié ou en erreur."/></>}
+    {tab === "content" && <><div className="mb-4"><h2 className="font-semibold">Publication Pinterest</h2><p className="mt-1 text-sm text-muted">Gère les tableaux, publie des Pins image et supprime les contenus depuis le compte connecté.</p></div><PinterestWorkspace accounts={accounts}/></>}
 
     {tab === "analytics" && <><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Performances des contenus</h2><p className="mt-1 text-sm text-muted">Les statistiques ne sont pas encore synchronisées. Aucune métrique n'est simulée.</p></div><select value={analyticsRange} onChange={event => setAnalyticsRange(event.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm"><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option></select></div><div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Vues" value="—" detail="Non synchronisées" icon={lu.LuEye}/><Metric label="Durée moyenne" value="—" detail="Selon plateforme" icon={lu.LuTimer}/><Metric label="Taux d'engagement" value="—" detail="Selon métriques disponibles" icon={lu.LuHeart}/><Metric label="Clics / prospects" value="—" detail="À relier au CRM" icon={lu.LuMousePointerClick}/></div><EmptyPanel icon={lu.LuChartNoAxesCombined} title="Statistiques indisponibles" detail={"La collecte analytique n'est pas encore implémentée pour les " + analyticsRange + " derniers jours. Les données apparaîtront après intégration des API de statistiques."}/></>}
 
