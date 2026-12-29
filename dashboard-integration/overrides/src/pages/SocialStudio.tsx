@@ -73,6 +73,8 @@ function PinterestWorkspace({ accounts }: { accounts: Account[] }) {
   const [pinDescription, setPinDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [destinationUrl, setDestinationUrl] = useState("");
+  const [scheduledFor, setScheduledFor] = useState("");
+  const [scheduledPins, setScheduledPins] = useState<Array<{id:string;title:string;board_id:string;scheduled_for:string;status:string;pin_id?:string|null}>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -100,8 +102,15 @@ function PinterestWorkspace({ accounts }: { accounts: Account[] }) {
     finally { setBusy(false); }
   }, [accountId, boardId]);
 
+  const loadScheduledPins = useCallback(async () => {
+    if (!accountId) { setScheduledPins([]); return; }
+    try { const result = await socialApi.pinterestScheduledPins(accountId); setScheduledPins(result.items); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Impossible de charger les publications programmées."); }
+  }, [accountId]);
+
   useEffect(() => { void loadBoards(); }, [loadBoards]);
   useEffect(() => { void loadPins(); }, [loadPins]);
+  useEffect(() => { void loadScheduledPins(); }, [loadScheduledPins]);
 
   async function createBoard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!accountId || !boardName.trim()) return;
@@ -122,6 +131,32 @@ function PinterestWorkspace({ accounts }: { accounts: Account[] }) {
       setPins(current => [result.pin, ...current]); setPinTitle(""); setPinDescription(""); setImageUrl(""); setDestinationUrl("");
       setNotice("Pin publié sur Pinterest.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Publication du Pin impossible."); }
+    finally { setBusy(false); }
+  }
+
+  async function schedulePin() {
+    if (!accountId || !boardId || !scheduledFor) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await socialApi.schedulePinterestPin(accountId, {
+        board_id: boardId, title: pinTitle.trim(), description: pinDescription.trim(),
+        image_url: imageUrl.trim(), ...(destinationUrl.trim() ? { link: destinationUrl.trim() } : {}),
+        scheduled_for: new Date(scheduledFor).toISOString()
+      });
+      setScheduledPins(current => [result.item, ...current]);
+      setScheduledFor("");
+      setNotice("Pin ajouté au calendrier Pinterest.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Programmation du Pin impossible."); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelScheduledPin(scheduleId: string) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await socialApi.cancelPinterestScheduledPin(accountId, scheduleId);
+      setScheduledPins(current => current.map(pin => pin.id === scheduleId ? { ...pin, status: "cancelled" } : pin));
+      setNotice("Publication programmée annulée.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Annulation impossible."); }
     finally { setBusy(false); }
   }
 
@@ -163,14 +198,20 @@ function PinterestWorkspace({ accounts }: { accounts: Account[] }) {
           <label className="grid gap-1 text-xs font-medium text-muted">Description<textarea maxLength={800} rows={3} value={pinDescription} onChange={event => setPinDescription(event.target.value)} placeholder="Décris le contenu…" className="rounded-lg border border-line bg-surface p-3 text-sm text-strong"/></label>
           <label className="grid gap-1 text-xs font-medium text-muted">URL de l'image (HTTPS)<input required type="url" value={imageUrl} onChange={event => setImageUrl(event.target.value)} placeholder="https://exemple.com/image.jpg" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
           <label className="grid gap-1 text-xs font-medium text-muted">Lien de destination (facultatif)<input type="url" value={destinationUrl} onChange={event => setDestinationUrl(event.target.value)} placeholder="https://exemple.com/produit" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
-          <button disabled={busy || !boardId || !imageUrl.trim()} className="min-h-10 rounded-lg bg-accent px-4 text-xs font-semibold text-white disabled:opacity-50">Publier le Pin</button>
+          <button disabled={busy || !boardId || !imageUrl.trim()} className="min-h-10 rounded-lg bg-accent px-4 text-xs font-semibold text-white disabled:opacity-50">Publier maintenant</button>
+          <label className="grid gap-1 text-xs font-medium text-muted">Date et heure de publication (heure locale)<input required type="datetime-local" min={new Date(Date.now() + 5 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16)} value={scheduledFor} onChange={event => setScheduledFor(event.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm text-strong"/></label>
+          <button type="button" onClick={() => void schedulePin()} disabled={busy || !boardId || !imageUrl.trim() || !scheduledFor} className="min-h-10 rounded-lg border border-accent px-4 text-xs font-semibold text-accent disabled:opacity-50">Programmer le Pin</button>
         </form>
-        <p className="mt-3 text-xs text-muted">Cette version publie des Pins image à partir d'une URL HTTPS publiquement accessible. La vidéo et la programmation seront ajoutées séparément.</p>
+        <p className="mt-3 text-xs text-muted">Les images doivent être accessibles publiquement en HTTPS. Les publications programmées sont vérifiées toutes les cinq minutes ; un léger décalage est possible.</p>
       </Card>
     </div>
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Pins du tableau</h3><p className="mt-1 text-xs text-muted">{pins.length} Pin(s) chargés</p></div><select value={boardId} onChange={event => setBoardId(event.target.value)} className="h-10 min-w-48 rounded-lg border border-line bg-surface px-3 text-sm text-strong"><option value="">Choisir un tableau</option>{boards.map(board => <option key={board.id} value={board.id}>{board.name}</option>)}</select></div>
       {!boards.length ? <EmptyPanel icon={lu.LuFolder} title="Aucun tableau disponible" detail="Crée ton premier tableau pour organiser tes Pins."/> : !pins.length ? <EmptyPanel icon={lu.LuImage} title="Aucun Pin dans ce tableau" detail="Publie une image pour commencer à alimenter ce tableau."/> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{pins.map(pin => <div key={pin.id} className="rounded-xl border border-line p-3"><p className="font-medium">{pin.title || "Pin sans titre"}</p><p className="mt-1 text-xs text-muted">{pin.description || "Sans description"}</p><div className="mt-3 flex items-center justify-between gap-2"><a href={"https://www.pinterest.com/pin/" + pin.id + "/"} target="_blank" rel="noreferrer" className="text-xs font-semibold text-accent">Voir sur Pinterest</a><button type="button" disabled={busy} onClick={() => void deletePin(pin.id)} className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-red-600 disabled:opacity-50">Supprimer</button></div></div>)}</div>}
+    </Card>
+    <Card>
+      <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-semibold">Calendrier des publications</h3><p className="mt-1 text-xs text-muted">{scheduledPins.length} publication(s) programmée(s) ou récentes</p></div><button type="button" onClick={() => void loadScheduledPins()} disabled={busy} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold disabled:opacity-50">Actualiser</button></div>
+      {!scheduledPins.length ? <EmptyPanel icon={lu.LuCalendarClock} title="Aucune publication programmée" detail="Les Pins planifiés apparaîtront ici avec leur statut."/> : <div className="space-y-2">{scheduledPins.map(pin => <div key={pin.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{pin.title || "Pin sans titre"}</p><p className="mt-1 text-xs text-muted">{new Date(pin.scheduled_for).toLocaleString()} · {({pending:"En attente",publishing:"Publication en cours",published:"Publié",failed:"Échec",cancelled:"Annulé"} as Record<string,string>)[pin.status] || pin.status}</p></div>{pin.status === "pending" && <button type="button" disabled={busy} onClick={() => void cancelScheduledPin(pin.id)} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-50">Annuler</button>}{pin.status === "published" && pin.pin_id && <a href={"https://www.pinterest.com/pin/" + pin.pin_id + "/"} target="_blank" rel="noreferrer" className="text-xs font-semibold text-accent">Voir le Pin</a>}</div>)}</div>}
     </Card>
   </div>;
 }
