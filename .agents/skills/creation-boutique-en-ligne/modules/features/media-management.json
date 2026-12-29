@@ -1,0 +1,30 @@
+{
+  "id": "media-management",
+  "layer": "features",
+  "name": "Gestion des médias",
+  "description": "Import, recadrage, choix des mises en avant.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "admin"
+  ],
+  "requires_capabilities": [
+    "file-storage"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour media-management."
+  ],
+  "code": null
+}
