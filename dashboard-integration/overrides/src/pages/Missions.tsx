@@ -87,6 +87,7 @@ export function DirectMissionsPage() {
     setBusy(true);
     setError("");
     setDraft("");
+    const requestStartedAt = Date.now();
     try {
       const key = pendingRequest?.message === message ? pendingRequest.key : crypto.randomUUID();
       setPendingRequest({ message, key });
@@ -107,12 +108,11 @@ export function DirectMissionsPage() {
       let candidate = activeConversation;
       if (!candidate && history) {
         const expectedTitle = message.replace(/\\s+/g, " ").slice(0, 100);
-        const startedAt = Date.now() - 5_000;
         candidate = history.find(item =>
           item.provider_id === selectedProvider?.providerId &&
           item.model === selectedModel &&
           item.title === expectedTitle &&
-          Date.parse(item.created_at) >= startedAt
+          Date.parse(item.created_at) >= requestStartedAt - 5_000
         ) ?? null;
       }
       if (candidate) {
