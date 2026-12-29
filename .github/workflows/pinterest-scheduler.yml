@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Publish due Pinterest Pins
         env:
-          API_URL: ${{ vars.CHAPEAU_API_URL }}
+          API_URL: ${{ vars.CHAPEAU_API_URL || 'https://chapeau-de-paille.vercel.app' }}
           SCHEDULER_TOKEN: ${{ secrets.PINTEREST_SCHEDULER_TOKEN }}
         run: |
           set -euo pipefail
