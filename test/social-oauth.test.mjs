@@ -67,7 +67,7 @@ test("OAuth configuration is enabled only when HTTPS callback and success URLs a
   };
   await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/platforms"),actor:president,env});
   const payload=JSON.parse(response.body);
-  assert.deepEqual(payload.platforms.map(p=>p.configured),[true,true,true,true,true]);
+  assert.deepEqual(payload.platforms.map(p=>p.configured),[true,true,true,true,true,true]);
   const instagram=payload.platforms.find(p=>p.id==="instagram");
   assert.equal(instagram.loginMode,"unified");
   assert.deepEqual(instagram.requestedScopes,[]);
