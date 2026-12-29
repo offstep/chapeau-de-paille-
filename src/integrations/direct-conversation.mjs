@@ -1,5 +1,5 @@
 const MAX_PROMPT_CHARS = 16000;
-const MAX_OUTPUT_TOKENS = 2048;
+const MAX_OUTPUT_TOKENS = 8192;
 
 export function validateDirectMessage(input) {
   const message = typeof input?.message === "string" ? input.message.trim() : "";
@@ -16,18 +16,14 @@ export function validateIdempotencyKey(value) {
   return value;
 }
 
-export function getDirectAiBudgetConfig(env = process.env) {
-  const limit = Number(env.DIRECT_AI_MONTHLY_BUDGET_MICRO_USD);
-  if (!Number.isSafeInteger(limit) || limit < 1) {
-    throw Object.assign(new Error("Plafond mensuel direct IA non configuré. Définissez DIRECT_AI_MONTHLY_BUDGET_MICRO_USD côté serveur."), { statusCode: 503 });
-  }
+export function getDirectAiPricingConfig(env = process.env) {
   let pricing;
   try { pricing = JSON.parse(env.DIRECT_AI_MODEL_PRICING_JSON ?? ""); }
   catch { pricing = null; }
   if (!pricing || typeof pricing !== "object" || Array.isArray(pricing)) {
     throw Object.assign(new Error("Tarification directe IA non configurée. Définissez DIRECT_AI_MODEL_PRICING_JSON côté serveur."), { statusCode: 503 });
   }
-  return { monthlyLimitMicroUsd: limit, pricing };
+  return { pricing };
 }
 
 export function estimateDirectCostMicroUsd({ providerId, model, prompt, maxOutputTokens, pricing }) {

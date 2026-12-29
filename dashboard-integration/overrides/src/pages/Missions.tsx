@@ -9,7 +9,7 @@ type ProviderConnection = {
 type Conversation = { id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string };
 type ChatMessage = { id: string; role: "user" | "assistant"; content: string; status?: string; error_message?: string; created_at?: string };
 type DirectApi = {
-  catalog: () => Promise<{ providers: ProviderConnection[]; budgetConfigured: boolean; maxOutputTokens: number }>;
+  catalog: () => Promise<{ providers: ProviderConnection[]; pricingConfigured: boolean; maxOutputTokens: number }>;
   conversations: () => Promise<Conversation[]>;
   messages: (id: string) => Promise<{ conversation: Conversation; messages: ChatMessage[] }>;
   createConversation: (input: { connectionId: string; model: string; message: string }, key: string) => Promise<Record<string, any>>;
@@ -28,7 +28,7 @@ export function DirectMissionsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [budgetConfigured, setBudgetConfigured] = useState(false);
+  const [pricingConfigured, setPricingConfigured] = useState(false);
   const [pendingRequest, setPendingRequest] = useState<{ message: string; key: string } | null>(null);
 
   const selectedProvider = providers.find(provider => provider.connectionId === selectedConnection) ?? null;
@@ -45,7 +45,7 @@ export function DirectMissionsPage() {
       const [catalog, history] = await Promise.all([direct.catalog(), direct.conversations()]);
       setProviders(catalog.providers);
       setConversations(history);
-      setBudgetConfigured(catalog.budgetConfigured);
+      setPricingConfigured(catalog.pricingConfigured);
       const eligible = catalog.providers.find(provider => provider.models.some(model => model.pricingConfigured));
       if (eligible) {
         setSelectedConnection(current => current || eligible.connectionId);
@@ -82,7 +82,7 @@ export function DirectMissionsPage() {
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = draft.trim();
-    if (!message || busy || !budgetConfigured) return;
+    if (!message || busy || !pricingConfigured) return;
     if (!activeConversation && (!selectedConnection || !selectedModel)) return;
     setBusy(true);
     setError("");
@@ -194,11 +194,10 @@ export function DirectMissionsPage() {
           {selectedProvider && availableModels.length > 0 && !availableModels.some(model => model.pricingConfigured) && <p className="text-xs text-muted sm:col-span-2">Aucun tarif serveur vérifié n'est configuré pour les modèles de cette connexion. Aucun envoi ne sera autorisé.</p>}
         </div>}
 
-        {!budgetConfigured && <div role="alert" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-          <b>Envoi verrouillé pour protéger le budget.</b>
-          <p className="mt-1 text-xs text-muted">Le backend doit recevoir le plafond mensuel et les tarifs vérifiés des modèles avant tout appel facturable.</p>
-          <code className="mt-2 block break-all text-[11px]">DIRECT_AI_MONTHLY_BUDGET_MICRO_USD</code>
-          <code className="mt-1 block break-all text-[11px]">DIRECT_AI_MODEL_PRICING_JSON</code>
+        {!pricingConfigured && <div role="alert" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+          <b>Envoi verrouillé : tarifs du modèle manquants.</b>
+          <p className="mt-1 text-xs text-muted">Configure les tarifs vérifiés du fournisseur pour conserver un suivi fiable des coûts.</p>
+          <code className="mt-2 block break-all text-[11px]">DIRECT_AI_MODEL_PRICING_JSON</code>
         </div>}
 
         <div className="mb-4 flex min-h-[300px] max-h-[56vh] flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-raised/40 p-3 sm:p-4">
@@ -221,8 +220,8 @@ export function DirectMissionsPage() {
             placeholder="Écris ta question à Claude ou à un autre modèle…"
             className="w-full resize-y rounded-2xl border border-line bg-transparent p-4 text-sm outline-none focus:border-accent" />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-muted">{draft.length.toLocaleString()} / 16 000 caractères · Sortie plafonnée à 2 048 tokens</span>
-            <button type="submit" disabled={busy || !budgetConfigured || !activeModelReady || !draft.trim() || (!activeConversation && (!selectedConnection || !selectedModel))}
+            <span className="text-xs text-muted">{draft.length.toLocaleString()} / 16 000 caractères · Sortie maximale configurée : 8 192 tokens</span>
+            <button type="submit" disabled={busy || !pricingConfigured || !activeModelReady || !draft.trim() || (!activeConversation && (!selectedConnection || !selectedModel))}
               className="rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
               {busy ? "Envoi…" : "Envoyer au modèle"}
             </button>
