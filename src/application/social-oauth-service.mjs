@@ -215,12 +215,84 @@ async function persistAccounts(sql,actorId,provider,accounts,tokenData,scopes,en
   });
 }
 
-export async function handleSocialOAuthRequest({request,response,url,actor,env=process.env,databaseFactory}) {
+async function pinterestRequest(path,token,{method="GET",body,query}={}) {
+  const target=new URL("https://api.pinterest.com/v5"+path);
+  if(query) for(const [key,value] of Object.entries(query)) if(value!==undefined && value!==null && value!=="") target.searchParams.set(key,String(value));
+  const response=await fetch(target.toString(),{method,headers:{authorization:"Bearer "+token,accept:"application/json",...(body?{"content-type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000),redirect:"error"});
+  if(response.status===204) return {};
+  let payload={}; try { payload=await response.json(); } catch {}
+  if(!response.ok) {
+    const error=fail(response.status===429 ? "Pinterest limite temporairement les requêtes. Réessaie plus tard." : "Pinterest a refusé l'opération. Vérifie les autorisations du compte et les données envoyées.",502);
+    error.providerDetails={httpStatus:response.status}; throw error;
+  }
+  return payload;
+}
+async function pinterestAccountToken(sql,actorId,accountId,env) {
+  const rows=await sql.unsafe("SELECT a.id,a.scopes,v.ciphertext,v.iv,v.auth_tag FROM social_accounts a JOIN integration_secret_vault v ON v.id=a.token_secret_ref WHERE a.id=$1 AND a.actor_id=$2 AND a.platform='pinterest' AND a.status='connected' LIMIT 1",[accountId,actorId]);
+  if(!rows[0]) throw fail("Compte Pinterest connecté introuvable.",404);
+  const scopes=Array.isArray(rows[0].scopes) ? rows[0].scopes : [];
+  const secret=decryptSecret(rows[0],env);
+  if(!secret.accessToken) throw fail("Jeton Pinterest indisponible. Reconnecte le compte.",409);
+  return {token:secret.accessToken,scopes};
+}
+async function handlePinterestContent({request,response,url,actor,env,databaseFactory,match,readBody}) {
+  const [,accountId,resource,id,subresource]=match;
+  const sql=databaseFactory(env);
+  const {token,scopes}=await pinterestAccountToken(sql,actor.actorId,accountId,env);
+  const requireScope=scope=>{if(scopes.length && !scopes.includes(scope)) throw fail("Le compte Pinterest n'a pas accordé la permission "+scope+". Reconnecte-le avec les autorisations nécessaires.",403);};
+  if(resource==="boards" && !id && request.method==="GET") {
+    requireScope("boards:read");
+    const pageSize=Math.min(250,Math.max(1,Number(url.searchParams.get("page_size")||50)));
+    const result=await pinterestRequest("/boards",token,{query:{page_size:pageSize,bookmark:url.searchParams.get("bookmark")}});
+    return sendJson(response,200,{items:Array.isArray(result.items)?result.items:[],bookmark:result.bookmark||null});
+  }
+  if(resource==="boards" && !id && request.method==="POST") {
+    requireScope("boards:write");
+    const input=await readBody(), name=String(input?.name||"").trim(), description=String(input?.description||"").trim(), privacy=String(input?.privacy||"PUBLIC").toUpperCase();
+    if(name.length<1 || name.length>50) throw fail("Le nom du tableau doit contenir entre 1 et 50 caractères.");
+    if(description.length>500) throw fail("La description du tableau ne peut pas dépasser 500 caractères.");
+    if(!["PUBLIC","SECRET"].includes(privacy)) throw fail("Confidentialité du tableau invalide.");
+    const board=await pinterestRequest("/boards",token,{method:"POST",body:{name,description,privacy}});
+    return sendJson(response,201,{board});
+  }
+  if(resource==="boards" && id && subresource==="pins" && request.method==="GET") {
+    requireScope("boards:read"); requireScope("pins:read");
+    const pageSize=Math.min(250,Math.max(1,Number(url.searchParams.get("page_size")||50)));
+    const result=await pinterestRequest("/boards/"+encodeURIComponent(id)+"/pins",token,{query:{page_size:pageSize,bookmark:url.searchParams.get("bookmark"),pin_metrics:true}});
+    return sendJson(response,200,{items:Array.isArray(result.items)?result.items:[],bookmark:result.bookmark||null});
+  }
+  if(resource==="pins" && !id && request.method==="POST") {
+    requireScope("pins:write");
+    const input=await readBody(), boardId=String(input?.board_id||"").trim(), title=String(input?.title||"").trim(), description=String(input?.description||"").trim(), imageUrl=String(input?.image_url||"").trim(), link=String(input?.link||"").trim(), altText=String(input?.alt_text||"").trim();
+    if(!/^\\d+$/.test(boardId)) throw fail("Sélectionne un tableau Pinterest valide.");
+    if(title.length>100) throw fail("Le titre du Pin ne peut pas dépasser 100 caractères.");
+    if(description.length>800) throw fail("La description du Pin ne peut pas dépasser 800 caractères.");
+    let image,destination;
+    try { image=new URL(imageUrl); } catch { throw fail("L'image doit être une URL HTTPS publique."); }
+    if(image.protocol!=="https:") throw fail("L'image doit être une URL HTTPS publique.");
+    if(link) { try { destination=new URL(link); } catch { throw fail("Le lien de destination doit être une URL HTTPS valide."); } if(destination.protocol!=="https:") throw fail("Le lien de destination doit être une URL HTTPS valide."); }
+    if(altText.length>500) throw fail("Le texte alternatif ne peut pas dépasser 500 caractères.");
+    const payload={board_id:boardId,title,description,media_source:{source_type:"image_url",url:image.toString(),is_standard:true}};
+    if(link) payload.link=destination.toString(); if(altText) payload.alt_text=altText;
+    const pin=await pinterestRequest("/pins",token,{method:"POST",body:payload});
+    return sendJson(response,201,{pin});
+  }
+  if(resource==="pins" && id && request.method==="DELETE") {
+    requireScope("pins:write");
+    if(!/^\\d+$/.test(id)) throw fail("Identifiant de Pin invalide.");
+    await pinterestRequest("/pins/"+encodeURIComponent(id),token,{method:"DELETE"});
+    return sendJson(response,200,{deleted:true,id});
+  }
+  return sendJson(response,404,{error:"Action Pinterest non prise en charge."});
+}
+
+export async function handleSocialOAuthRequest({request,response,url,actor,env=process.env,databaseFactory,readBody=async()=>({})}) {
   const cb=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/callback$/);
   const start=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/start$/);
   const acct=url.pathname.match(/^\/api\/social\/accounts\/([0-9a-f-]{36})$/i);
+  const pinterestContent=url.pathname.match(/^\\/api\\/social\\/pinterest\\/accounts\\/([0-9a-f-]{36})\\/(boards|pins)(?:\\/([0-9]+)(?:\\/(pins))?)?$/i);
   const platforms=url.pathname==="/api/social/platforms", accounts=url.pathname==="/api/social/accounts";
-  if(!cb && !start && !acct && !platforms && !accounts) return false;
+  if(!cb && !start && !acct && !platforms && !accounts && !pinterestContent) return false;
 
   if(cb && request.method==="GET") {
     const provider=cb[1];
@@ -292,6 +364,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
   }
 
   requirePresident(actor);
+  if(pinterestContent && ["GET","POST","DELETE"].includes(request.method)) return handlePinterestContent({request,response,url,actor,env,databaseFactory,match:pinterestContent,readBody});
   if(platforms && request.method==="GET") {
     return sendJson(response,200,{platforms:PLATFORMS.map(id=>{
       const unifiedInstagram=id==="instagram" && Boolean(String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim());
