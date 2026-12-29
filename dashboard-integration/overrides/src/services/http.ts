@@ -34,7 +34,7 @@ type DirectAiApi = {
   createConversation: (input: { connectionId: string; model: string; message: string }, idempotencyKey: string) => Promise<Record<string, unknown>>;
   sendMessage: (id: string, message: string, idempotencyKey: string) => Promise<Record<string, unknown>>;
 };
-type SocialProvider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin";
+type SocialProvider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin" | "pinterest";
 type SocialApi = {
   platforms: () => Promise<{ platforms: Array<{ id: SocialProvider; name: string; configured: boolean; requestedScopes: string[] }> }>;
   accounts: () => Promise<{ accounts: Array<{ id: string; platform: SocialProvider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> }> }>;
