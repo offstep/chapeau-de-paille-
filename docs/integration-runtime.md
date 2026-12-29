@@ -4,7 +4,7 @@ Les fournisseurs API-key intégrés exposent actuellement les outils suivants :
 
 | Fournisseur | Clé d’outil | Fonction |
 | --- | --- | --- |
-| OpenAI, Anthropic, Google Gemini, Mistral | `generate_text` | Génération de texte avec un identifiant de modèle fourni par l’appelant |
+| OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Grok (xAI) | `generate_text` | Génération de texte avec un identifiant de modèle fourni par l’appelant |
 | Tavily, Brave Search | `web_search` | Recherche web limitée à cinq résultats |
 | Firecrawl | `scrape_url` | Extraction Markdown d’une URL HTTPS publique |
 
@@ -51,4 +51,4 @@ La réponse renvoie le fournisseur, la clé de l’outil, l’agent, le résulta
 
 ## Activation de la base
 
-Le fichier `migrations/008_builtin_integration_tools.sql` ajoute les sept outils au catalogue. Il doit être appliqué à la branche Neon principale avant utilisation. Les outils restent inutilisables tant que les autorisations et délégations n’ont pas été explicitement accordées.
+Le fichier `migrations/008_builtin_integration_tools.sql` ajoute les fournisseurs et outils initiaux. La migration `020_deepseek_grok_providers.sql` ajoute DeepSeek et Grok (xAI) au catalogue. Elle doit être appliquée à la base cible avant utilisation. Les outils restent inutilisables tant que les autorisations et délégations n’ont pas été explicitement accordées.

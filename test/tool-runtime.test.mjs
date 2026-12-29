@@ -5,6 +5,8 @@ import { registerIntegrationAdapter } from "../src/integrations/adapter-registry
 
 test("only the built-in tool for a provider can be executed", () => {
   assert.deepEqual(validateIntegrationToolInput("openai","generate_text",{model:"x",prompt:"hello"}),{model:"x",prompt:"hello"});
+  assert.deepEqual(validateIntegrationToolInput("deepseek","generate_text",{model:"deepseek-flash",prompt:"hello"}),{model:"deepseek-flash",prompt:"hello"});
+  assert.deepEqual(validateIntegrationToolInput("xai","generate_text",{model:"grok-test",prompt:"hello"}),{model:"grok-test",prompt:"hello"});
   assert.deepEqual(validateIntegrationToolInput("tavily","web_search",{query:"hello"}),{query:"hello"});
   assert.deepEqual(validateIntegrationToolInput("firecrawl","scrape_url",{url:"https://example.com"}),{url:"https://example.com"});
   assert.throws(()=>validateIntegrationToolInput("openai","web_search",{query:"hello"}),/non autorisé/);
