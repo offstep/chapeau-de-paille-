@@ -59,7 +59,7 @@ export function DirectMissionsPage() {
   useEffect(() => { void refresh(); }, []);
 
   async function openConversation(conversation: Conversation) {
-    setPendingRequest(null);
+    if (activeConversation?.id !== conversation.id) setPendingRequest(null);
     setError("");
     setBusy(true);
     try {
@@ -117,7 +117,7 @@ export function DirectMissionsPage() {
       }
       if (candidate) {
         const latest = await direct.messages(candidate.id).catch(() => null);
-        const userIndex = latest?.messages.findIndex(item => item.role === "user" && item.content === message) ?? -1;
+        const userIndex = latest?.messages.map(item => item.role === "user" && item.content === message).lastIndexOf(true) ?? -1;
         if (latest && userIndex >= 0) {
           setActiveConversation(latest.conversation);
           setMessages(latest.messages);
