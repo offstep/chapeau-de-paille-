@@ -228,11 +228,31 @@ async function pinterestRequest(path,token,{method="GET",body,query}={}) {
   return payload;
 }
 async function pinterestAccountToken(sql,actorId,accountId,env) {
-  const rows=await sql.unsafe("SELECT a.id,a.scopes,v.ciphertext,v.iv,v.auth_tag FROM social_accounts a JOIN integration_secret_vault v ON v.id=a.token_secret_ref WHERE a.id=$1 AND a.actor_id=$2 AND a.platform='pinterest' AND a.status='connected' LIMIT 1",[accountId,actorId]);
+  const rows=await sql.unsafe("SELECT a.id,a.scopes,a.expires_at,a.token_secret_ref,v.ciphertext,v.iv,v.auth_tag FROM social_accounts a JOIN integration_secret_vault v ON v.id=a.token_secret_ref WHERE a.id=$1 AND a.actor_id=$2 AND a.platform='pinterest' AND a.status='connected' LIMIT 1",[accountId,actorId]);
   if(!rows[0]) throw fail("Compte Pinterest connecté introuvable.",404);
-  const scopes=Array.isArray(rows[0].scopes) ? rows[0].scopes : [];
-  const secret=decryptSecret(rows[0],env);
+  let scopes=Array.isArray(rows[0].scopes) ? rows[0].scopes : [];
+  let secret=decryptSecret(rows[0],env);
   if(!secret.accessToken) throw fail("Jeton Pinterest indisponible. Reconnecte le compte.",409);
+  const expiresAt=rows[0].expires_at ? new Date(rows[0].expires_at).getTime() : 0;
+  if(expiresAt && expiresAt<=Date.now()+5*60*1000) {
+    if(!secret.refreshToken) throw fail("Le jeton Pinterest a expiré. Reconnecte le compte.",409);
+    const cfg=configFor("pinterest",env);
+    const basic=Buffer.from(cfg.clientId+":"+cfg.clientSecret,"utf8").toString("base64");
+    const form=new URLSearchParams({grant_type:"refresh_token",refresh_token:secret.refreshToken});
+    const refreshed=await jsonFetch(cfg.token,{method:"POST",headers:{authorization:"Basic "+basic,"content-type":"application/x-www-form-urlencoded"},body:form.toString()});
+    if(!refreshed.access_token) throw fail("Pinterest n'a pas retourné de nouveau jeton d'accès.",502);
+    const nextSecret=encryptSecret({accessToken:refreshed.access_token,refreshToken:refreshed.refresh_token || secret.refreshToken},env);
+    const seconds=Number(refreshed.expires_in);
+    const nextExpiry=Number.isFinite(seconds)&&seconds>0 ? new Date(Date.now()+seconds*1000) : null;
+    const nextScopes=String(refreshed.scope||"").split(/[ ,]+/).filter(Boolean);
+    await sql.begin(async tx=>{
+      const vault=await tx.unsafe("INSERT INTO integration_secret_vault(ciphertext,iv,auth_tag,key_version,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[nextSecret.ciphertext,nextSecret.iv,nextSecret.authTag,nextSecret.keyVersion,actorId]);
+      await tx.unsafe("UPDATE social_accounts SET token_secret_ref=$1,expires_at=$2,scopes=$3,updated_at=now() WHERE id=$4 AND actor_id=$5",[vault[0].id,nextExpiry,nextScopes.length?nextScopes:scopes,accountId,actorId]);
+      await tx.unsafe("DELETE FROM integration_secret_vault WHERE id=$1",[rows[0].token_secret_ref]);
+    });
+    secret={accessToken:refreshed.access_token,refreshToken:refreshed.refresh_token || secret.refreshToken};
+    if(nextScopes.length) scopes=nextScopes;
+  }
   return {token:secret.accessToken,scopes};
 }
 async function handlePinterestContent({request,response,url,actor,env,databaseFactory,match,readBody}) {
