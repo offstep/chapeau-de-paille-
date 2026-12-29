@@ -31,7 +31,6 @@ test("direct calls require verified prices but no monthly budget", () => {
 
 test("direct request estimate reserves input and maximum output cost", () => {
   const config = getDirectAiPricingConfig({
-    DIRECT_AI_MONTHLY_BUDGET_MICRO_USD: "100000000",
     DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify(pricing)
   });
   const estimate = estimateDirectCostMicroUsd({
