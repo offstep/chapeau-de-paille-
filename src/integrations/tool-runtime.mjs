@@ -8,7 +8,7 @@ function fail(message, statusCode = 400) {
 
 export function validateIntegrationToolInput(providerId, toolKey, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) fail("Un objet input est obligatoire.");
-  const valid = (["openai","anthropic","google-gemini","mistral"].includes(providerId) && toolKey === "generate_text") ||
+  const valid = (["openai","anthropic","google-gemini","mistral","deepseek","xai"].includes(providerId) && toolKey === "generate_text") ||
     (["tavily","brave-search"].includes(providerId) && toolKey === "web_search") ||
     (providerId === "firecrawl" && toolKey === "scrape_url") ||
     (providerId === "mcp" && /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/.test(toolKey) && input.arguments && typeof input.arguments === "object" && !Array.isArray(input.arguments));
