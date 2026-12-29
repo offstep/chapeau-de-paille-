@@ -1,0 +1,32 @@
+{
+  "id": "supabase",
+  "layer": "integrations",
+  "name": "Supabase",
+  "description": "Base, comptes, fichiers, fonctions.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [
+    "database",
+    "auth",
+    "file-storage",
+    "server"
+  ],
+  "conflicts": [],
+  "compatibility": "Les prix ne sont sûrs que si une fonction ou du SQL les recalcule : déclarer server-pricing après vérification.",
+  "integration": [
+    "Lire la configuration existante avant toute modification.",
+    "Ne rien migrer ni supprimer sans accord."
+  ],
+  "tests": [
+    "À écrire : contrat des données et droits d'accès."
+  ],
+  "code": null
+}
