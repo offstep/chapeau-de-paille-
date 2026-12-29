@@ -264,7 +264,7 @@ async function handlePinterestContent({request,response,url,actor,env,databaseFa
   if(resource==="pins" && !id && request.method==="POST") {
     requireScope("pins:write");
     const input=await readBody(), boardId=String(input?.board_id||"").trim(), title=String(input?.title||"").trim(), description=String(input?.description||"").trim(), imageUrl=String(input?.image_url||"").trim(), link=String(input?.link||"").trim(), altText=String(input?.alt_text||"").trim();
-    if(!/^\\d+$/.test(boardId)) throw fail("Sélectionne un tableau Pinterest valide.");
+    if(!/^\d+$/.test(boardId)) throw fail("Sélectionne un tableau Pinterest valide.");
     if(title.length>100) throw fail("Le titre du Pin ne peut pas dépasser 100 caractères.");
     if(description.length>800) throw fail("La description du Pin ne peut pas dépasser 800 caractères.");
     let image,destination;
@@ -279,7 +279,7 @@ async function handlePinterestContent({request,response,url,actor,env,databaseFa
   }
   if(resource==="pins" && id && request.method==="DELETE") {
     requireScope("pins:write");
-    if(!/^\\d+$/.test(id)) throw fail("Identifiant de Pin invalide.");
+    if(!/^\d+$/.test(id)) throw fail("Identifiant de Pin invalide.");
     await pinterestRequest("/pins/"+encodeURIComponent(id),token,{method:"DELETE"});
     return sendJson(response,200,{deleted:true,id});
   }
@@ -290,7 +290,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
   const cb=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/callback$/);
   const start=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/start$/);
   const acct=url.pathname.match(/^\/api\/social\/accounts\/([0-9a-f-]{36})$/i);
-  const pinterestContent=url.pathname.match(/^\\/api\\/social\\/pinterest\\/accounts\\/([0-9a-f-]{36})\\/(boards|pins)(?:\\/([0-9]+)(?:\\/(pins))?)?$/i);
+  const pinterestContent=url.pathname.match(/^\/api\/social\/pinterest\/accounts\/([0-9a-f-]{36})\/(boards|pins)(?:\/([0-9]+)(?:\/(pins))?)?$/i);
   const platforms=url.pathname==="/api/social/platforms", accounts=url.pathname==="/api/social/accounts";
   if(!cb && !start && !acct && !platforms && !accounts && !pinterestContent) return false;
 
