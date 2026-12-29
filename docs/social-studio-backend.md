@@ -154,7 +154,7 @@ Appliquer migrations/017_social_oauth_accounts.sql, puis migrations/019_pinteres
 - TikTok peut limiter les publications publiques tant que l'application n'a pas passé son audit.
 - YouTube peut exiger la vérification du projet Google avant de lever les restrictions d'upload.
 - LinkedIn peut exiger l'approbation de l'accès Community Management pour les Pages et statistiques.
-- Les jetons sont stockés chiffrés; le renouvellement automatique, la révocation auprès du fournisseur, la publication, les médias, les statistiques et les permissions d'agents restent hors de cette phase.
+- Les jetons Pinterest sont stockés chiffrés et renouvelés automatiquement ; les Pins image peuvent être publiés immédiatement ou programmés. Les Pins vidéo, les analytics détaillés et les permissions d'agents restent hors de cette phase.
 - La déconnexion actuelle coupe l'accès dans Chapeau de Paille; elle ne prétend pas révoquer la session OAuth dans le compte du fournisseur.
 
 ## Vérifications
