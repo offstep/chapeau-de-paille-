@@ -1,0 +1,27 @@
+{
+  "id": "html",
+  "layer": "shared",
+  "name": "Rendu HTML sûr",
+  "description": "Échappement du texte et filtrage des URL.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Passer tout texte dynamique par esc() et toute URL par safeUrl().",
+    "Aucun onclick avec des données : data-action + délégation."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : échappement et URL dangereuses"
+  ],
+  "code": "lib/shared/html.js"
+}
