@@ -16,7 +16,6 @@ const vaultKey = "a".repeat(64);
 function createDatabase({ spent = 0 } = {}) {
   const env = {
     INTEGRATION_VAULT_KEY: vaultKey,
-    DIRECT_AI_MONTHLY_BUDGET_MICRO_USD: "100000000",
     DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify({
       "anthropic:claude-test": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 }
     })
@@ -74,7 +73,7 @@ test("direct conversation calls only the selected mock provider and persists bot
       calls += 1;
       assert.equal(toolKey, "generate_text");
       assert.equal(input.model, "claude-test");
-      assert.equal(input.maxOutputTokens, 2048);
+      assert.equal(input.maxOutputTokens, 8192);
       assert.equal(secret.apiKey, "mock-provider-secret");
       return { ok: true, output: { text: "Réponse simulée de Claude." }, usage: { input_tokens: 10, output_tokens: 20 } };
     }
@@ -100,7 +99,7 @@ test("direct conversation calls only the selected mock provider and persists bot
   }
 });
 
-test("direct conversation refuses an exhausted monthly ceiling before provider execution", async () => {
+test("direct conversation does not block provider execution when historical spend exceeds the former ceiling", async () => {
   const { env, database } = createDatabase({ spent: 100000000 });
   let calls = 0;
   const unregister = registerIntegrationAdapter("anthropic", {
@@ -115,9 +114,9 @@ test("direct conversation refuses an exhausted monthly ceiling before provider e
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "direct-chat-budget-123" },
         body: JSON.stringify({ connectionId, model: "claude-test", message: "Encore une question" })
       });
-      assert.equal(response.status, 429);
-      assert.match((await response.json()).error, /Plafond mensuel/);
-      assert.equal(calls, 0);
+      assert.equal(response.status, 201);
+      assert.equal((await response.json()).assistantMessage.content, "should not run");
+      assert.equal(calls, 1);
     });
   } finally {
     unregister();
