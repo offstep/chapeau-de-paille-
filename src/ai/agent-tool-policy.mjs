@@ -1,4 +1,6 @@
 const MAX_QUERY_LENGTH = 500;
+const MAX_MCP_ARGUMENT_BYTES = 32 * 1024;
+const MCP_TOOL_KEY = /^mcp_[a-f0-9]{32}_[a-f0-9]{16}$/;
 
 function fail(message, statusCode = 400) {
   throw Object.assign(new Error(message), { statusCode });
@@ -17,26 +19,47 @@ export function validateAgentToolProposal(proposal, { missionId, agentId } = {})
   if (!plainObject(proposal) || typeof missionId !== "string" || typeof agentId !== "string") {
     fail("Contexte de proposition ECC invalide.");
   }
-  if (proposal.tool !== "web_search") fail("Cet outil n'est pas autorisé pour les spécialistes ECC.", 403);
-  if (!plainObject(proposal.input) || Object.keys(proposal.input).some(key => !["query","maxResults"].includes(key))) {
-    fail("Paramètres de recherche non autorisés.");
-  }
-  const query = typeof proposal.input.query === "string" ? proposal.input.query.trim() : "";
-  const maxResults = proposal.input.maxResults ?? 5;
-  if (!query || query.length > MAX_QUERY_LENGTH) fail("La recherche doit contenir entre 1 et 500 caractères.");
-  if (!Number.isSafeInteger(maxResults) || maxResults < 1 || maxResults > 5) fail("maxResults doit être compris entre 1 et 5.");
   if (typeof proposal.reason !== "string" || proposal.reason.trim().length < 1 || proposal.reason.length > 2000) {
     fail("La justification de l'action est invalide.");
   }
-  return Object.freeze({
-    tool: "web_search",
-    input: Object.freeze({ query, maxResults }),
-    reason: proposal.reason.trim(),
-    missionId,
-    agentId,
-    risk: "low",
-    approvalRequired: true
-  });
+  if (proposal.tool === "web_search") {
+    if (!plainObject(proposal.input) || Object.keys(proposal.input).some(key => !["query","maxResults"].includes(key))) {
+      fail("Paramètres de recherche non autorisés.");
+    }
+    const query = typeof proposal.input.query === "string" ? proposal.input.query.trim() : "";
+    const maxResults = proposal.input.maxResults ?? 5;
+    if (!query || query.length > MAX_QUERY_LENGTH) fail("La recherche doit contenir entre 1 et 500 caractères.");
+    if (!Number.isSafeInteger(maxResults) || maxResults < 1 || maxResults > 5) fail("maxResults doit être compris entre 1 et 5.");
+    return Object.freeze({
+      tool: "web_search",
+      input: Object.freeze({ query, maxResults }),
+      reason: proposal.reason.trim(),
+      missionId,
+      agentId,
+      risk: "low",
+      approvalRequired: true
+    });
+  }
+  if (MCP_TOOL_KEY.test(proposal.tool)) {
+    if (!plainObject(proposal.input) || Object.keys(proposal.input).length !== 1 ||
+        !Object.hasOwn(proposal.input, "arguments") || !plainObject(proposal.input.arguments)) {
+      fail("Un outil MCP exige un objet input.arguments.");
+    }
+    let bytes;
+    try { bytes = Buffer.byteLength(JSON.stringify(proposal.input.arguments), "utf8"); }
+    catch { fail("Arguments MCP invalides."); }
+    if (bytes > MAX_MCP_ARGUMENT_BYTES) fail("Arguments MCP trop volumineux.", 413);
+    return Object.freeze({
+      tool: proposal.tool,
+      input: Object.freeze({ arguments: Object.freeze({ ...proposal.input.arguments }) }),
+      reason: proposal.reason.trim(),
+      missionId,
+      agentId,
+      risk: "high",
+      approvalRequired: true
+    });
+  }
+  fail("Cet outil n'est pas autorisé pour les spécialistes ECC.", 403);
 }
 
 export function sanitizeAgentToolResult(value, depth = 0) {

@@ -1,0 +1,25 @@
+# Tasks: Governed MCP Native Runtime
+
+- [x] Add official MCP client SDK dependency.
+- [x] Add Ajv for local JSON Schema validation.
+- [x] Implement HTTPS endpoint hostname allowlisting.
+- [x] Implement dynamic tool discovery.
+- [x] Implement per-operation authorization hooks.
+- [x] Implement bounded arguments/results and secret redaction.
+- [x] Add unit tests for discovery, grants, schema validation and secret rejection.
+- [x] Document runtime boundaries and exclusions.
+- [x] Add migration for the MCP provider and per-connection discovered-tool bindings as migration 018, preserving Social Studio migration 017.
+- [x] Store optional bearer credentials in the existing encrypted integration vault.
+- [x] Persist discovery into the existing integration tool catalog without enabling tools.
+- [x] Add explicit President approval endpoint; schema changes revoke prior approval.
+- [x] Route agent execution through the existing integration executor, provider permissions and tool grants.
+- [x] Add adapter tests for persistent grants and rejection of unapproved tools.
+- [x] Add in-process SDK-to-SDK Streamable HTTP protocol test with bearer forwarding and real tool invocation.
+- [x] Add database-backed end-to-end test for discovery persistence, President approval, provider permission, tool grant, schema-change invalidation and revocation.
+- [x] Configure CI to provision an isolated PostgreSQL 17 service and apply migrations automatically for the database-backed test.
+- [x] Expose only approved and granted MCP tools in the ECC reasoning context.
+- [x] Validate bounded MCP action proposals and require a separate President decision before dispatching through the shared executor.
+- [x] Permit unauthenticated MCP connections without weakening credential requirements for other providers.
+- [ ] Confirm the new isolated-database CI run passes after this workflow change.
+- [ ] Obtain security review before enabling any production connection.
+- [ ] Add OAuth lifecycle and UI.
