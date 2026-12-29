@@ -40,6 +40,10 @@ These entries are a snapshot of open PRs observed on 2026-12-26. The GitHub acco
 
 ## New task reservations
 
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---|---|---|---|---|---|
+| CDP-2026-1229-002 | gpt6-session-2026-12-29-b | reserved | `fix/pr47-mcp-ssrf-gpt6-20261229` → `feat/mcp-native-runtime` | follow-up PR pending | starts at `c352755cd55183ae75780be7046617b175fafdb2` | `src/integrations/mcp-client.mjs`, `test/mcp-client.test.mjs`, this reservation/progress entry in `agents/WORK_REGISTRY.md` | PR #47, PR #34 | 2026-12-29T11:16:29.642Z | President explicitly authorized takeover of LEGACY-PR-47. Work is isolated from original branch. Registry split: this reservation is placed in the dedicated New task reservations section; PR #55's separate YouTube reservation section at the file end is preserved untouched. No merge, deployment, production migration, provider call or paid model call authorized. |
+
 No new task reservations have been made by this initialisation PR. Contributors must add a reservation here before beginning new work.
 
 ## Coordination policy
