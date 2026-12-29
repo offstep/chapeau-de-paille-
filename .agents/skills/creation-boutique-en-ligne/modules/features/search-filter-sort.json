@@ -1,0 +1,27 @@
+{
+  "id": "search-filter-sort",
+  "layer": "features",
+  "name": "Recherche, filtres et tri",
+  "description": "Recherche sans accents, filtre par catégorie, tri par prix.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "barre",
+    "panneau"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/catalog.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/catalog.js"
+}
