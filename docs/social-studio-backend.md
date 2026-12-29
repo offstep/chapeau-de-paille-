@@ -94,6 +94,27 @@ Pour une ancienne application Meta qui utilise encore le flux Instagram legacy, 
 4. L’échange du code OAuth utilise l’authentification HTTP Basic côté serveur ; le compte est découvert via `GET /v5/user_account`.
 5. Les jetons d'accès sont renouvelés côté serveur avant expiration à l'aide du refresh token Pinterest, puis rechiffrés dans le coffre.
 
+### Programmation des Pins Pinterest
+
+La programmation repose sur une file PostgreSQL persistante et un worker déclenché toutes les cinq minutes par GitHub Actions. L'envoi peut donc avoir quelques minutes de décalage ; ce n'est pas une garantie à la seconde.
+
+- `GET /api/social/pinterest/accounts/:accountId/scheduled-pins` : liste les publications programmées du compte.
+- `POST /api/social/pinterest/accounts/:accountId/scheduled-pins` : programme une image Pin avec `board_id`, `title`, `description`, `image_url`, `link`, `alt_text` et `scheduled_for` (ISO 8601).
+- `DELETE /api/social/pinterest/accounts/:accountId/scheduled-pins/:scheduleId` : annule une publication encore en attente.
+- `POST /api/cron/pinterest-scheduled-pins` : worker interne protégé par `PINTEREST_SCHEDULER_TOKEN`, appelé par GitHub Actions.
+
+La fenêtre de programmation est limitée à 5 minutes–90 jours. Les tâches sont revendiquées transactionnellement pour éviter les doubles prises en charge. Un échec de publication est marqué `failed` et n'est pas relancé automatiquement, afin d'éviter de créer un Pin en double lorsqu'une réponse Pinterest est perdue.
+
+#### Configuration du planificateur
+
+1. Ajouter `PINTEREST_SCHEDULER_TOKEN` dans les variables d'environnement du backend Vercel.
+2. Ajouter `PINTEREST_SCHEDULER_TOKEN` comme secret GitHub Actions du dépôt.
+3. Ajouter `CHAPEAU_API_URL=https://chapeau-de-paille.vercel.app` comme variable GitHub Actions du dépôt.
+4. Appliquer `migrations/020_pinterest_scheduled_pins.sql` à la base utilisée par le backend.
+5. Activer le workflow GitHub Actions **Pinterest scheduled Pins**. Il tourne toutes les cinq minutes et peut aussi être déclenché manuellement.
+
+Générer un token aléatoire long et unique. Ne jamais mettre sa valeur dans le dépôt ou dans le frontend.
+
 ### Routes de gestion Pinterest (phase 2)
 Toutes les routes ci-dessous exigent un JWT valide et un acteur Président actif. Le backend vérifie que le compte Pinterest appartient à l'acteur et conserve les jetons uniquement dans le coffre chiffré.
 
@@ -103,7 +124,7 @@ Toutes les routes ci-dessous exigent un JWT valide et un acteur Président actif
 - `POST /api/social/pinterest/accounts/:accountId/pins` : publie un Pin image à partir d'une URL HTTPS publique (`board_id`, `title`, `description`, `image_url`, `link`, `alt_text`).
 - `DELETE /api/social/pinterest/accounts/:accountId/pins/:pinId` : supprime un Pin.
 
-Les URLs d'images et de destination sont validées en HTTPS côté serveur. Les appels Pinterest sont effectués exclusivement côté backend. La programmation, l'upload vidéo et les analytics détaillés restent hors de cette phase.
+Les URLs d'images et de destination sont validées en HTTPS côté serveur. Les appels Pinterest sont effectués exclusivement côté backend. L'upload vidéo et les analytics détaillés restent hors de cette phase.
 
 ### Variables secrètes à ajouter dans Vercel
 Ne pas les coller dans GitHub, dans le frontend ou dans un message. Les saisir uniquement dans Settings → Environment Variables du projet backend `chapeau-de-paille` :
@@ -125,7 +146,7 @@ Ne pas modifier `INTEGRATION_VAULT_KEY` : les comptes connectés sont chiffrés 
 Les routes de démarrage, de lecture et de déconnexion sont réservées au Président actif. Les callbacks ne font confiance qu'à un state non expiré, non consommé et associé au fournisseur attendu.
 
 ## Migration
-Appliquer migrations/017_social_oauth_accounts.sql après les migrations précédentes. Cette PR ne lance aucune migration de production et ne déploie rien.
+Appliquer migrations/017_social_oauth_accounts.sql, puis migrations/019_pinterest_social_platform.sql et migrations/020_pinterest_scheduled_pins.sql après les migrations précédentes. Cette PR ne lance aucune migration de production et ne déploie rien.
 
 ## Limites connues — pas encore activé
 - Les applications développeur, permissions de configuration Meta, validations et accès avancés doivent être configurés et approuvés chez chaque fournisseur.
