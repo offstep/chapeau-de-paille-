@@ -157,7 +157,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
       const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
-      const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory });
+      const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory, readBody: () => readJsonBody(request) });
       if (socialHandled) return;
 
 
