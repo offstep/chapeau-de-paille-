@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Agent } from "undici";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMcpConnector } from "../src/integrations/mcp-client.mjs";
@@ -278,6 +279,24 @@ test("MCP connector pins normalized DNS answers and enforces origin and redirect
   assert.equal(networkCalls, 1);
   assert.ok(passedDispatcher);
   assert.equal(passedRedirect, "error");
+});
+
+test("MCP connector uses a dedicated Undici Agent by default", async () => {
+  let passedDispatcher;
+  const fake = fakeClient();
+  const { connector } = setup({
+    fetchImpl: async (_input, init) => {
+      passedDispatcher = init.dispatcher;
+      return new Response("{}");
+    },
+    clientFactory: async ({ fetchImpl }) => {
+      await fetchImpl("https://mcp.example.com/mcp", {});
+      return fake;
+    }
+  });
+
+  await connector.discover({ connectionId: "connection-1", actor: { id: "president-1" } });
+  assert.ok(passedDispatcher instanceof Agent);
 });
 
 test("MCP connector fails closed when DNS lookup rejects", async () => {
