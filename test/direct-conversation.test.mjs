@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  validateDirectMessage, validateIdempotencyKey, getDirectAiBudgetConfig,
+  validateDirectMessage, validateIdempotencyKey, getDirectAiPricingConfig,
   estimateDirectCostMicroUsd, normalizeDirectUsage, calculateDirectActualCost
 } from "../src/integrations/direct-conversation.mjs";
 
@@ -12,8 +12,8 @@ const pricing = {
   }
 };
 
-test("direct messages are bounded and normalized", () => {
-  assert.deepEqual(validateDirectMessage({ message: "  Bonjour  " }), { message: "Bonjour", maxOutputTokens: 2048 });
+test("direct messages are bounded and allow up to 8192 output tokens", () => {
+  assert.deepEqual(validateDirectMessage({ message: "  Bonjour  " }), { message: "Bonjour", maxOutputTokens: 8192 });
   assert.throws(() => validateDirectMessage({ message: " " }), /entre 1 et 16 000/);
   assert.throws(() => validateDirectMessage({ message: "x".repeat(16001) }), /entre 1 et 16 000/);
 });
@@ -24,27 +24,25 @@ test("direct requests require a bounded idempotency key", () => {
   assert.throws(() => validateIdempotencyKey("x".repeat(129)), /Idempotency-Key/);
 });
 
-test("direct calls fail closed when monthly budget or verified prices are absent", () => {
-  assert.throws(() => getDirectAiBudgetConfig({}), /DIRECT_AI_MONTHLY_BUDGET_MICRO_USD/);
-  assert.throws(() => getDirectAiBudgetConfig({
-    DIRECT_AI_MONTHLY_BUDGET_MICRO_USD: "1000000"
-  }), /DIRECT_AI_MODEL_PRICING_JSON/);
+test("direct calls require verified prices but no monthly budget", () => {
+  assert.deepEqual(getDirectAiPricingConfig({ DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify(pricing) }), { pricing });
+  assert.throws(() => getDirectAiPricingConfig({}), /DIRECT_AI_MODEL_PRICING_JSON/);
 });
 
 test("direct request estimate reserves input and maximum output cost", () => {
-  const config = getDirectAiBudgetConfig({
+  const config = getDirectAiPricingConfig({
     DIRECT_AI_MONTHLY_BUDGET_MICRO_USD: "100000000",
     DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify(pricing)
   });
   const estimate = estimateDirectCostMicroUsd({
     providerId: "anthropic", model: "claude-test", prompt: "abcd".repeat(100),
-    maxOutputTokens: 2048, pricing: config.pricing
+    maxOutputTokens: 8192, pricing: config.pricing
   });
   assert.equal(estimate.estimatedInputTokens, 400);
-  assert.equal(estimate.estimatedCostMicroUsd, 31920);
+  assert.equal(estimate.estimatedCostMicroUsd, 124080);
   assert.throws(() => estimateDirectCostMicroUsd({
     providerId: "anthropic", model: "unknown", prompt: "hello",
-    maxOutputTokens: 2048, pricing: config.pricing
+    maxOutputTokens: 8192, pricing: config.pricing
   }), /Tarification vérifiée absente/);
 });
 
