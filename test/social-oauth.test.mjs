@@ -713,3 +713,36 @@ test("Pinterest Pin creation rejects non-HTTPS image URLs before contacting Pint
     );
   } finally {globalThis.fetch=originalFetch;}
 });
+
+
+test("Pinterest content routes refresh an expiring access token and rotate the encrypted vault secret", async()=> {
+  const originalFetch=globalThis.fetch;
+  const env={INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64"),SOCIAL_PINTEREST_CLIENT_ID:"client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/social"};
+  const secret=encryptSecret({accessToken:"expired-access-token",refreshToken:"pinr-refresh-token"},env);
+  const sqlCalls=[];
+  const sql={
+    unsafe:async query=>{sqlCalls.push(query);return [{id:"11111111-1111-4111-8111-111111111111",scopes:["boards:read"],expires_at:new Date(Date.now()-1000).toISOString(),token_secret_ref:"old-vault",ciphertext:secret.ciphertext,iv:secret.iv,auth_tag:secret.authTag}];},
+    begin:async callback=>callback({unsafe:async(query)=>{sqlCalls.push(query);if(query.startsWith("INSERT INTO integration_secret_vault"))return [{id:"new-vault"}];return [];}})
+  };
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const parsed=new URL(url);calls.push({url:parsed.toString(),method:options.method||"GET",authorization:options.headers?.authorization,body:options.body});
+    if(parsed.pathname==="/v5/oauth/token")return new Response(JSON.stringify({access_token:"fresh-access-token",refresh_token:"pinr-rotated-token",expires_in:2592000,scope:"boards:read"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/boards")return new Response(JSON.stringify({items:[],bookmark:null}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Pinterest endpoint "+parsed.pathname);
+  };
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/11111111-1111-4111-8111-111111111111/boards"),actor:president,env,databaseFactory:()=>sql});
+    assert.equal(response.status,200);
+    const refresh=calls.find(call=>call.url.endsWith("/v5/oauth/token"));
+    assert.ok(refresh);
+    assert.equal(refresh.authorization,"Basic "+Buffer.from("client-id:client-secret").toString("base64"));
+    assert.equal(new URLSearchParams(refresh.body).get("grant_type"),"refresh_token");
+    assert.equal(new URLSearchParams(refresh.body).get("refresh_token"),"pinr-refresh-token");
+    const list=calls.find(call=>call.url.endsWith("/v5/boards"));
+    assert.equal(list.authorization,"Bearer fresh-access-token");
+    assert.ok(sqlCalls.some(query=>query.startsWith("UPDATE social_accounts SET token_secret_ref")));
+    assert.ok(sqlCalls.some(query=>query.startsWith("DELETE FROM integration_secret_vault")));
+  } finally {globalThis.fetch=originalFetch;}
+});
