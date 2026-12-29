@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${API_URL}" ] || [ -z "${SCHEDULER_TOKEN}" ]; then
-            echo "::error::Configure CHAPEAU_API_URL (Actions variable) and PINTEREST_SCHEDULER_TOKEN (Actions secret)."
+            echo "::error::Configure PINTEREST_SCHEDULER_TOKEN (Actions secret); CHAPEAU_API_URL is optional and defaults to the production API URL."
             exit 1
           fi
           curl --fail-with-body --silent --show-error \
