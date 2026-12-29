@@ -6,7 +6,7 @@ import { createHttpApi } from "../services/http";
 
 declare const __API_URL__: string;
 
-type Provider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin";
+type Provider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin" | "pinterest";
 type Platform = { id: Provider; name: string; initials: string; tone: string; kind: string; capabilities: string; note: string; configured: boolean; requestedScopes: string[] };
 type Account = { id: string; platform: Provider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> };
 const socialApi = createHttpApi(__API_URL__).social;
@@ -16,7 +16,8 @@ const platformInfo: Record<Provider, Omit<Platform, "configured" | "requestedSco
   facebook: { id: "facebook", name: "Facebook", initials: "f", tone: "bg-blue-500/10 text-blue-600", kind: "Meta Graph API", capabilities: "Pages, publications et statistiques autorisées", note: "Tu dois administrer au moins une Page Facebook." },
   tiktok: { id: "tiktok", name: "TikTok", initials: "♪", tone: "bg-slate-900/10 text-slate-800 dark:text-white", kind: "TikTok for Developers", capabilities: "Identité du compte et fonctions autorisées par TikTok", note: "La publication publique dépend de l'approbation de l'application TikTok." },
   youtube: { id: "youtube", name: "YouTube", initials: "▶", tone: "bg-red-500/10 text-red-600", kind: "YouTube Data + Analytics APIs", capabilities: "Chaîne YouTube et données accessibles par OAuth", note: "Le projet Google doit activer les API et scopes nécessaires." },
-  linkedin: { id: "linkedin", name: "LinkedIn", initials: "in", tone: "bg-sky-600/10 text-sky-700", kind: "LinkedIn API", capabilities: "Identité et accès autorisés par LinkedIn", note: "Les accès aux Pages et à la publication nécessitent des produits LinkedIn approuvés." }
+  linkedin: { id: "linkedin", name: "LinkedIn", initials: "in", tone: "bg-sky-600/10 text-sky-700", kind: "LinkedIn API", capabilities: "Identité et accès autorisés par LinkedIn", note: "Les accès aux Pages et à la publication nécessitent des produits LinkedIn approuvés." },
+  pinterest: { id: "pinterest", name: "Pinterest", initials: "P", tone: "bg-rose-500/10 text-rose-600", kind: "Pinterest API v5", capabilities: "Compte, tableaux, Pins et statistiques selon les autorisations accordées", note: "L’application Pinterest doit être enregistrée et approuvée pour les accès demandés." }
 };
 const tabs = [
   { id: "overview", label: "Vue d'ensemble", icon: lu.LuLayoutDashboard },
@@ -134,7 +135,7 @@ export function SocialStudioPage() {
   return <>
     <PageHeader title="Social Studio" lead="Connecte les réseaux de tes entreprises, orchestre la création de contenu et mesure les résultats depuis Chapeau de Paille." />
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-raised/60 p-4">
-      <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><lu.LuRadioTower className="size-5" /></span><div><p className="text-sm font-semibold">Centre de pilotage social</p><p className="mt-0.5 text-xs text-muted">5 réseaux · {connectedCount} compte(s) connecté(s)</p></div></div>
+      <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><lu.LuRadioTower className="size-5" /></span><div><p className="text-sm font-semibold">Centre de pilotage social</p><p className="mt-0.5 text-xs text-muted">6 réseaux · {connectedCount} compte(s) connecté(s)</p></div></div>
       <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold disabled:opacity-50"><lu.LuRefreshCw className={"size-3.5 " + (loading ? "animate-spin" : "")}/>Actualiser</button>
     </div>
     {error && <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-300"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Fermer">×</button></div>}
