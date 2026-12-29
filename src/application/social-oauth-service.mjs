@@ -1,20 +1,22 @@
 import { createHash, randomBytes } from "node:crypto";
 import { encryptSecret, decryptSecret } from "../integrations/secret-vault.mjs";
 
-const PLATFORMS = ["instagram", "facebook", "tiktok", "youtube", "linkedin"];
+const PLATFORMS = ["instagram", "facebook", "tiktok", "youtube", "linkedin", "pinterest"];
 const SCOPES = {
   instagram: ["pages_show_list","pages_read_engagement","instagram_basic","instagram_manage_insights","instagram_content_publish"],
   facebook: ["pages_show_list","pages_read_engagement","pages_manage_posts","read_insights"],
   tiktok: ["user.info.basic","video.list","video.publish"],
   youtube: ["openid","profile","email","https://www.googleapis.com/auth/youtube.readonly","https://www.googleapis.com/auth/yt-analytics.readonly","https://www.googleapis.com/auth/youtube.upload"],
-  linkedin: ["openid","profile","w_member_social","r_organization_social","w_organization_social","rw_organization_admin"]
+  linkedin: ["openid","profile","w_member_social","r_organization_social","w_organization_social","rw_organization_admin"],
+  pinterest: ["user_accounts:read","boards:read","boards:write","pins:read","pins:write"]
 };
 const DEFINITIONS = {
   instagram: { auth:"https://www.facebook.com/v23.0/dialog/oauth", token:"https://graph.facebook.com/v23.0/oauth/access_token", id:"SOCIAL_META_CLIENT_ID", secret:"SOCIAL_META_CLIENT_SECRET", kind:"meta" },
   facebook: { auth:"https://www.facebook.com/v23.0/dialog/oauth", token:"https://graph.facebook.com/v23.0/oauth/access_token", id:"SOCIAL_META_CLIENT_ID", secret:"SOCIAL_META_CLIENT_SECRET", kind:"meta" },
   tiktok: { auth:"https://www.tiktok.com/v2/auth/authorize/", token:"https://open.tiktokapis.com/v2/oauth/token/", id:"SOCIAL_TIKTOK_CLIENT_KEY", secret:"SOCIAL_TIKTOK_CLIENT_SECRET", kind:"tiktok" },
   youtube: { auth:"https://accounts.google.com/o/oauth2/v2/auth", token:"https://oauth2.googleapis.com/token", id:"SOCIAL_GOOGLE_CLIENT_ID", secret:"SOCIAL_GOOGLE_CLIENT_SECRET", kind:"google" },
-  linkedin: { auth:"https://www.linkedin.com/oauth/v2/authorization", token:"https://www.linkedin.com/oauth/v2/accessToken", id:"SOCIAL_LINKEDIN_CLIENT_ID", secret:"SOCIAL_LINKEDIN_CLIENT_SECRET", kind:"linkedin" }
+  linkedin: { auth:"https://www.linkedin.com/oauth/v2/authorization", token:"https://www.linkedin.com/oauth/v2/accessToken", id:"SOCIAL_LINKEDIN_CLIENT_ID", secret:"SOCIAL_LINKEDIN_CLIENT_SECRET", kind:"linkedin" },
+  pinterest: { auth:"https://www.pinterest.com/oauth/", token:"https://api.pinterest.com/v5/oauth/token", id:"SOCIAL_PINTEREST_CLIENT_ID", secret:"SOCIAL_PINTEREST_CLIENT_SECRET", kind:"pinterest" }
 };
 const fail = (message, statusCode=400) => Object.assign(new Error(message), { statusCode });
 const isPkce = p => ["tiktok","youtube","linkedin"].includes(p);
@@ -111,6 +113,11 @@ async function exchange(provider,cfg,code,verifier) {
     return jsonFetch(u.toString());
   }
   if(cfg.kind==="tiktok") { body.set("client_key",cfg.clientId); body.delete("client_id"); }
+  if(cfg.kind==="pinterest") {
+    const basic=Buffer.from(cfg.clientId+":"+cfg.clientSecret,"utf8").toString("base64");
+    const pinterestBody=new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:cfg.callback});
+    return jsonFetch(cfg.token,{method:"POST",headers:{authorization:"Basic "+basic,"content-type":"application/x-www-form-urlencoded"},body:pinterestBody.toString()});
+  }
   return jsonFetch(cfg.token,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:body.toString()});
 }
 async function bearer(url,token,fields) {
@@ -181,6 +188,12 @@ async function discover(provider,token,env,setStage=()=>{}) {
     if(!r.sub) throw fail("Identité LinkedIn introuvable.",502);
     return [{id:r.sub,name:r.name || "LinkedIn",username:null,token,metadata:{picture:r.picture || null}}];
   }
+  if(provider==="pinterest") {
+    setStage("identity");
+    const account=await bearer("https://api.pinterest.com/v5/user_account",token);
+    if(!account.id || !account.username) throw fail("Identité du compte Pinterest introuvable.",502);
+    return [{id:account.id,name:account.business_name || account.username,username:account.username,token,metadata:{accountType:account.account_type || null,profileImage:account.profile_image || null,websiteUrl:account.website_url || null,boardCount:account.board_count ?? null,pinCount:account.pin_count ?? null,monthlyViews:account.monthly_views ?? null}}];
+  }
   return [];
 }
 async function persistAccounts(sql,actorId,provider,accounts,tokenData,scopes,env) {
@@ -203,8 +216,8 @@ async function persistAccounts(sql,actorId,provider,accounts,tokenData,scopes,en
 }
 
 export async function handleSocialOAuthRequest({request,response,url,actor,env=process.env,databaseFactory}) {
-  const cb=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/callback$/);
-  const start=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/start$/);
+  const cb=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/callback$/);
+  const start=url.pathname.match(/^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/start$/);
   const acct=url.pathname.match(/^\/api\/social\/accounts\/([0-9a-f-]{36})$/i);
   const platforms=url.pathname==="/api/social/platforms", accounts=url.pathname==="/api/social/accounts";
   if(!cb && !start && !acct && !platforms && !accounts) return false;
@@ -284,7 +297,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
       const unifiedInstagram=id==="instagram" && Boolean(String(env.SOCIAL_META_INSTAGRAM_CONFIG_ID || "").trim());
       const legacyInstagram=id==="instagram" && String(env.SOCIAL_META_INSTAGRAM_LEGACY_ENABLED || "").toLowerCase()==="true";
       const configured=Boolean(env[DEFINITIONS[id].id] && env[DEFINITIONS[id].secret] && String(env.SOCIAL_OAUTH_CALLBACK_BASE_URL || "").startsWith("https://") && String(env.SOCIAL_OAUTH_SUCCESS_URL || "").startsWith("https://") && (DEFINITIONS[id].kind!=="meta" || /^v[0-9]+[.]0$/.test(String(env.SOCIAL_META_GRAPH_VERSION || ""))) && (id!=="instagram" || unifiedInstagram || legacyInstagram));
-      return {id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn"})[id],configured,loginMode:id==="instagram" ? (unifiedInstagram ? "unified" : legacyInstagram ? "legacy" : null) : undefined,requestedScopes:unifiedInstagram ? [] : SCOPES[id]};
+      return {id,name:({instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",linkedin:"LinkedIn",pinterest:"Pinterest"})[id],configured,loginMode:id==="instagram" ? (unifiedInstagram ? "unified" : legacyInstagram ? "legacy" : null) : undefined,requestedScopes:unifiedInstagram ? [] : SCOPES[id]};
     })});
   }
   if(accounts && request.method==="GET") {
@@ -295,6 +308,7 @@ export async function handleSocialOAuthRequest({request,response,url,actor,env=p
   if(start && request.method==="POST") {
     const provider=start[1], cfg=configFor(provider,env), state=randomBytes(32).toString("base64url");
     const params=new URLSearchParams({client_id:cfg.clientId,redirect_uri:cfg.callback,response_type:"code",state});
+    if(provider==="pinterest") params.set("scope",SCOPES[provider].join(","));
     if(provider==="instagram" && cfg.unifiedLogin) {
       params.set("config_id",cfg.instagramConfigId);
       params.set("display","popup");
