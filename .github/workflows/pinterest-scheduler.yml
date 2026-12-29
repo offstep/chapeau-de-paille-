@@ -1,0 +1,33 @@
+name: Pinterest scheduled Pins
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinterest-scheduled-pins
+  cancel-in-progress: false
+
+jobs:
+  publish-due-pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Publish due Pinterest Pins
+        env:
+          API_URL: ${{ vars.CHAPEAU_API_URL || 'https://chapeau-de-paille.vercel.app' }}
+          SCHEDULER_TOKEN: ${{ secrets.PINTEREST_SCHEDULER_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_URL}" ] || [ -z "${SCHEDULER_TOKEN}" ]; then
+            echo "::error::Configure PINTEREST_SCHEDULER_TOKEN (Actions secret); CHAPEAU_API_URL is optional and defaults to the production API URL."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --request POST "${API_URL%/}/api/cron/pinterest-scheduled-pins" \
+            --header "Authorization: Bearer ${SCHEDULER_TOKEN}" \
+            --header "Accept: application/json"

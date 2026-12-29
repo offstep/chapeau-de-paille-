@@ -34,12 +34,23 @@ type DirectAiApi = {
   createConversation: (input: { connectionId: string; model: string; message: string }, idempotencyKey: string) => Promise<Record<string, unknown>>;
   sendMessage: (id: string, message: string, idempotencyKey: string) => Promise<Record<string, unknown>>;
 };
-type SocialProvider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin";
+type SocialProvider = "instagram" | "facebook" | "tiktok" | "youtube" | "linkedin" | "pinterest";
+type PinterestBoard = { id: string; name: string; description?: string; privacy?: string; pin_count?: number };
+type PinterestPin = { id: string; title?: string; description?: string; link?: string; created_at?: string; media?: Record<string, unknown>; pin_metrics?: Record<string, number> | null };
+type PinterestScheduledPin = { id: string; board_id: string; title: string; description: string; image_url: string; link: string | null; scheduled_for: string; status: "pending" | "publishing" | "published" | "failed" | "cancelled"; pin_id?: string | null; error_code?: string | null; attempts: number; created_at: string; published_at?: string | null };
 type SocialApi = {
   platforms: () => Promise<{ platforms: Array<{ id: SocialProvider; name: string; configured: boolean; requestedScopes: string[] }> }>;
   accounts: () => Promise<{ accounts: Array<{ id: string; platform: SocialProvider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> }> }>;
   startOAuth: (provider: SocialProvider) => Promise<{ provider: SocialProvider; authorizationUrl: string; expiresInSeconds: number }>;
   disconnect: (accountId: string) => Promise<{ account: { id: string; platform: SocialProvider; status: string } }>;
+  pinterestBoards: (accountId: string) => Promise<{ items: PinterestBoard[]; bookmark: string | null }>;
+  createPinterestBoard: (accountId: string, input: { name: string; description?: string; privacy?: "PUBLIC" | "SECRET" }) => Promise<{ board: PinterestBoard }>;
+  pinterestPins: (accountId: string, boardId: string) => Promise<{ items: PinterestPin[]; bookmark: string | null }>;
+  createPinterestPin: (accountId: string, input: { board_id: string; title: string; description?: string; image_url: string; link?: string; alt_text?: string }) => Promise<{ pin: PinterestPin }>;
+  deletePinterestPin: (accountId: string, pinId: string) => Promise<{ deleted: boolean; id: string }>;
+  pinterestScheduledPins: (accountId: string) => Promise<{ items: PinterestScheduledPin[] }>;
+  schedulePinterestPin: (accountId: string, input: { board_id: string; title: string; description: string; image_url: string; link?: string; scheduled_for: string }) => Promise<{ item: PinterestScheduledPin }>;
+  cancelPinterestScheduledPin: (accountId: string, scheduleId: string) => Promise<{ item: { id: string; status: string } }>;
 };
 type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; workspace: WorkspaceApi; directAi: DirectAiApi; social: SocialApi };
 
@@ -106,7 +117,15 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
       platforms: () => call<{ platforms: Array<{ id: SocialProvider; name: string; configured: boolean; requestedScopes: string[] }> }>("GET", "/api/social/platforms"),
       accounts: () => call<{ accounts: Array<{ id: string; platform: SocialProvider; provider_account_id: string; display_name: string; username: string | null; scopes: string[]; expires_at: string | null; status: string; metadata: Record<string, unknown> }> }>("GET", "/api/social/accounts"),
       startOAuth: provider => call<{ provider: SocialProvider; authorizationUrl: string; expiresInSeconds: number }>("POST", "/api/social/oauth/" + e(provider) + "/start", {}),
-      disconnect: accountId => call<{ account: { id: string; platform: SocialProvider; status: string } }>("DELETE", "/api/social/accounts/" + e(accountId))
+      disconnect: accountId => call<{ account: { id: string; platform: SocialProvider; status: string } }>("DELETE", "/api/social/accounts/" + e(accountId)),
+      pinterestBoards: accountId => call<{ items: PinterestBoard[]; bookmark: string | null }>("GET", "/api/social/pinterest/accounts/" + e(accountId) + "/boards"),
+      createPinterestBoard: (accountId, input) => call<{ board: PinterestBoard }>("POST", "/api/social/pinterest/accounts/" + e(accountId) + "/boards", input),
+      pinterestPins: (accountId, boardId) => call<{ items: PinterestPin[]; bookmark: string | null }>("GET", "/api/social/pinterest/accounts/" + e(accountId) + "/boards/" + e(boardId) + "/pins"),
+      createPinterestPin: (accountId, input) => call<{ pin: PinterestPin }>("POST", "/api/social/pinterest/accounts/" + e(accountId) + "/pins", input),
+      deletePinterestPin: (accountId, pinId) => call<{ deleted: boolean; id: string }>("DELETE", "/api/social/pinterest/accounts/" + e(accountId) + "/pins/" + e(pinId)),
+      pinterestScheduledPins: accountId => call<{ items: PinterestScheduledPin[] }>("GET", "/api/social/pinterest/accounts/" + e(accountId) + "/scheduled-pins"),
+      schedulePinterestPin: (accountId, input) => call<{ item: PinterestScheduledPin }>("POST", "/api/social/pinterest/accounts/" + e(accountId) + "/scheduled-pins", input),
+      cancelPinterestScheduledPin: (accountId, scheduleId) => call<{ item: { id: string; status: string } }>("DELETE", "/api/social/pinterest/accounts/" + e(accountId) + "/scheduled-pins/" + e(scheduleId))
     },
     workspace: {
       overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),

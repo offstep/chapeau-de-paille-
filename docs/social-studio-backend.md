@@ -17,6 +17,7 @@
 - SOCIAL_TIKTOK_CLIENT_KEY et SOCIAL_TIKTOK_CLIENT_SECRET.
 - SOCIAL_GOOGLE_CLIENT_ID et SOCIAL_GOOGLE_CLIENT_SECRET.
 - SOCIAL_LINKEDIN_CLIENT_ID et SOCIAL_LINKEDIN_CLIENT_SECRET.
+- SOCIAL_PINTEREST_CLIENT_ID et SOCIAL_PINTEREST_CLIENT_SECRET.
 - INTEGRATION_VAULT_KEY: clé AES-256-GCM déjà utilisée par le coffre-fort.
 
 Ne jamais préfixer ces variables avec NEXT_PUBLIC_. Les valeurs ne doivent exister que dans les variables d'environnement du backend Vercel.
@@ -39,6 +40,7 @@ Callbacks exacts à copier dans les consoles :
 - TikTok : `https://chapeau-de-paille.vercel.app/api/social/oauth/tiktok/callback`
 - YouTube : `https://chapeau-de-paille.vercel.app/api/social/oauth/youtube/callback`
 - LinkedIn : `https://chapeau-de-paille.vercel.app/api/social/oauth/linkedin/callback`
+- Pinterest : `https://chapeau-de-paille.vercel.app/api/social/oauth/pinterest/callback`
 
 L'URL de succès est fixe, HTTPS et renvoie vers la route hash `#/social` du dashboard. Les callbacks doivent correspondre caractère pour caractère à ceux enregistrés chez chaque fournisseur.
 
@@ -85,12 +87,51 @@ Pour une ancienne application Meta qui utilise encore le flux Instagram legacy, 
 4. Demander l'accès au produit Community Management API pour les fonctions Pages et statistiques.
 5. Scopes prévus : `openid`, `profile`, `w_member_social`, `r_organization_social`, `w_organization_social`, `rw_organization_admin`. Les permissions de gestion de Page dépendent de l'approbation LinkedIn.
 
+### Pinterest
+1. Créer une application dans le portail développeur Pinterest.
+2. Enregistrer le callback exact ci-dessus comme Redirect URI.
+3. Demander les scopes `user_accounts:read`, `boards:read`, `boards:write`, `pins:read` et `pins:write`.
+4. L’échange du code OAuth utilise l’authentification HTTP Basic côté serveur ; le compte est découvert via `GET /v5/user_account`.
+5. Les jetons d'accès sont renouvelés côté serveur avant expiration à l'aide du refresh token Pinterest, puis rechiffrés dans le coffre.
+
+### Programmation des Pins Pinterest
+
+La programmation repose sur une file PostgreSQL persistante et un worker déclenché toutes les cinq minutes par GitHub Actions. L'envoi peut donc avoir quelques minutes de décalage ; ce n'est pas une garantie à la seconde.
+
+- `GET /api/social/pinterest/accounts/:accountId/scheduled-pins` : liste les publications programmées du compte.
+- `POST /api/social/pinterest/accounts/:accountId/scheduled-pins` : programme une image Pin avec `board_id`, `title`, `description`, `image_url`, `link`, `alt_text` et `scheduled_for` (ISO 8601).
+- `DELETE /api/social/pinterest/accounts/:accountId/scheduled-pins/:scheduleId` : annule une publication encore en attente.
+- `POST /api/cron/pinterest-scheduled-pins` : worker interne protégé par `PINTEREST_SCHEDULER_TOKEN`, appelé par GitHub Actions.
+
+La fenêtre de programmation est limitée à 5 minutes–90 jours. Les tâches sont revendiquées transactionnellement pour éviter les doubles prises en charge. Un échec de publication est marqué `failed` et n'est pas relancé automatiquement, afin d'éviter de créer un Pin en double lorsqu'une réponse Pinterest est perdue.
+
+#### Configuration du planificateur
+
+1. Ajouter `PINTEREST_SCHEDULER_TOKEN` dans les variables d'environnement du backend Vercel.
+2. Ajouter `PINTEREST_SCHEDULER_TOKEN` comme secret GitHub Actions du dépôt. Le workflow accepte aussi `CHAPEAU_API_URL` comme variable facultative ; à défaut, il utilise `https://chapeau-de-paille.vercel.app`.
+3. Appliquer `migrations/019_pinterest_social_platform.sql` puis `migrations/020_pinterest_scheduled_pins.sql` à la base utilisée par le backend.
+4. Activer le workflow GitHub Actions **Pinterest scheduled Pins**. Il tourne toutes les cinq minutes et peut aussi être déclenché manuellement.
+
+Générer un token aléatoire long et unique. Ne jamais mettre sa valeur dans le dépôt ou dans le frontend.
+
+### Routes de gestion Pinterest (phase 2)
+Toutes les routes ci-dessous exigent un JWT valide et un acteur Président actif. Le backend vérifie que le compte Pinterest appartient à l'acteur et conserve les jetons uniquement dans le coffre chiffré.
+
+- `GET /api/social/pinterest/accounts/:accountId/boards` : liste les tableaux.
+- `POST /api/social/pinterest/accounts/:accountId/boards` : crée un tableau public ou secret (`name`, `description`, `privacy`).
+- `GET /api/social/pinterest/accounts/:accountId/boards/:boardId/pins` : liste les Pins d'un tableau.
+- `POST /api/social/pinterest/accounts/:accountId/pins` : publie un Pin image à partir d'une URL HTTPS publique (`board_id`, `title`, `description`, `image_url`, `link`, `alt_text`).
+- `DELETE /api/social/pinterest/accounts/:accountId/pins/:pinId` : supprime un Pin.
+
+Les URLs d'images et de destination sont validées en HTTPS côté serveur. Les appels Pinterest sont effectués exclusivement côté backend. L'upload vidéo et les analytics détaillés restent hors de cette phase.
+
 ### Variables secrètes à ajouter dans Vercel
 Ne pas les coller dans GitHub, dans le frontend ou dans un message. Les saisir uniquement dans Settings → Environment Variables du projet backend `chapeau-de-paille` :
 - Meta : `SOCIAL_META_CLIENT_ID`, `SOCIAL_META_CLIENT_SECRET`, `SOCIAL_META_INSTAGRAM_CONFIG_ID` (Instagram Unified Login)
 - TikTok : `SOCIAL_TIKTOK_CLIENT_KEY`, `SOCIAL_TIKTOK_CLIENT_SECRET`
 - Google : `SOCIAL_GOOGLE_CLIENT_ID`, `SOCIAL_GOOGLE_CLIENT_SECRET`
 - LinkedIn : `SOCIAL_LINKEDIN_CLIENT_ID`, `SOCIAL_LINKEDIN_CLIENT_SECRET`
+- Pinterest : `SOCIAL_PINTEREST_CLIENT_ID`, `SOCIAL_PINTEREST_CLIENT_SECRET`
 
 Ne pas modifier `INTEGRATION_VAULT_KEY` : les comptes connectés sont chiffrés avec la clé existante. Ne jamais partager les valeurs des secrets.
 
@@ -104,7 +145,7 @@ Ne pas modifier `INTEGRATION_VAULT_KEY` : les comptes connectés sont chiffrés 
 Les routes de démarrage, de lecture et de déconnexion sont réservées au Président actif. Les callbacks ne font confiance qu'à un state non expiré, non consommé et associé au fournisseur attendu.
 
 ## Migration
-Appliquer migrations/017_social_oauth_accounts.sql après les migrations précédentes. Cette PR ne lance aucune migration de production et ne déploie rien.
+Appliquer migrations/017_social_oauth_accounts.sql, puis migrations/019_pinterest_social_platform.sql et migrations/020_pinterest_scheduled_pins.sql après les migrations précédentes. Cette PR ne lance aucune migration de production et ne déploie rien.
 
 ## Limites connues — pas encore activé
 - Les applications développeur, permissions de configuration Meta, validations et accès avancés doivent être configurés et approuvés chez chaque fournisseur.
@@ -112,11 +153,11 @@ Appliquer migrations/017_social_oauth_accounts.sql après les migrations précé
 - TikTok peut limiter les publications publiques tant que l'application n'a pas passé son audit.
 - YouTube peut exiger la vérification du projet Google avant de lever les restrictions d'upload.
 - LinkedIn peut exiger l'approbation de l'accès Community Management pour les Pages et statistiques.
-- Les jetons sont stockés chiffrés; le renouvellement automatique, la révocation auprès du fournisseur, la publication, les médias, les statistiques et les permissions d'agents restent hors de cette phase.
+- Les jetons Pinterest sont stockés chiffrés et renouvelés automatiquement ; les Pins image peuvent être publiés immédiatement ou programmés. Les Pins vidéo, les analytics détaillés et les permissions d'agents restent hors de cette phase.
 - La déconnexion actuelle coupe l'accès dans Chapeau de Paille; elle ne prétend pas révoquer la session OAuth dans le compte du fournisseur.
 
 ## Vérifications
-Tests unitaires sur les cinq plateformes, les frontières Président, l'absence de credentials et le refus fermé lorsque les applications OAuth ne sont pas configurées. Les tests n'effectuent aucun appel vers les fournisseurs.
+Tests unitaires sur les six plateformes, les frontières Président, l'absence de credentials et le refus fermé lorsque les applications OAuth ne sont pas configurées. Les tests n'effectuent aucun appel vers les fournisseurs.
 
 
 ## Diagnostic des échecs OAuth

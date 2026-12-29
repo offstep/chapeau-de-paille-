@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
 import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
@@ -137,11 +137,25 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
       const url = new URL(request.url, "http://localhost");
 
+      if (request.method === "POST" && url.pathname === "/api/cron/pinterest-scheduled-pins") {
+        const configured = String(env.PINTEREST_SCHEDULER_TOKEN || "");
+        const supplied = String(request.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+        const a = Buffer.from(configured), b = Buffer.from(supplied);
+        if (!configured || a.length !== b.length || !timingSafeEqual(a, b)) {
+          return sendJson(response, 401, { error: "Authentification du planificateur invalide." });
+        }
+        const { processDuePinterestPins } = await import("./application/social-oauth-service.mjs");
+        const result = await processDuePinterestPins({ env, databaseFactory });
+        return sendJson(response, 200, { ok: true, ...result });
+      }
+
+
+
       if (request.method === "GET" && url.pathname === "/health") {
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
       }
 
-      if (request.method === "GET" && /^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/callback$/.test(url.pathname)) {
+      if (request.method === "GET" && /^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/callback$/.test(url.pathname)) {
         const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
         await handleSocialOAuthRequest({ request, response, url, actor: null, env, databaseFactory });
         return;
@@ -157,7 +171,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
 
       const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
-      const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory });
+      const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory, readBody: () => readJsonBody(request) });
       if (socialHandled) return;
 
 

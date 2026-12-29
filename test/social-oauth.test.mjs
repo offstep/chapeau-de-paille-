@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleSocialOAuthRequest } from "../src/application/social-oauth-service.mjs";
+import { encryptSecret } from "../src/integrations/secret-vault.mjs";
 
 function responseStub() {
   return {
@@ -11,13 +12,13 @@ function responseStub() {
 }
 const president={role:"president",status:"active",actorId:"president-test"};
 
-test("Social Studio platforms endpoint lists five networks without exposing credentials", async()=>{
+test("Social Studio platforms endpoint lists six networks without exposing credentials", async()=>{
   const response=responseStub();
   const handled=await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.test/api/social/platforms"),actor:president,env:{}});
   assert.equal(handled,true);
   assert.equal(response.status,200);
   const payload=JSON.parse(response.body);
-  assert.deepEqual(payload.platforms.map(x=>x.id),["instagram","facebook","tiktok","youtube","linkedin"]);
+  assert.deepEqual(payload.platforms.map(x=>x.id),["instagram","facebook","tiktok","youtube","linkedin","pinterest"]);
   assert.equal(JSON.stringify(payload).includes("CLIENT_SECRET"),false);
 });
 
@@ -59,6 +60,7 @@ test("OAuth configuration is enabled only when HTTPS callback and success URLs a
     SOCIAL_TIKTOK_CLIENT_KEY:"tt-key", SOCIAL_TIKTOK_CLIENT_SECRET:"tt-secret",
     SOCIAL_GOOGLE_CLIENT_ID:"google-id", SOCIAL_GOOGLE_CLIENT_SECRET:"google-secret",
     SOCIAL_LINKEDIN_CLIENT_ID:"li-id", SOCIAL_LINKEDIN_CLIENT_SECRET:"li-secret",
+    SOCIAL_PINTEREST_CLIENT_ID:"pinterest-id", SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-secret",
     SOCIAL_META_GRAPH_VERSION:"v27.0",
     SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",
     SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
@@ -66,7 +68,7 @@ test("OAuth configuration is enabled only when HTTPS callback and success URLs a
   };
   await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/platforms"),actor:president,env});
   const payload=JSON.parse(response.body);
-  assert.deepEqual(payload.platforms.map(p=>p.configured),[true,true,true,true,true]);
+  assert.deepEqual(payload.platforms.map(p=>p.configured),[true,true,true,true,true,true]);
   const instagram=payload.platforms.find(p=>p.id==="instagram");
   assert.equal(instagram.loginMode,"unified");
   assert.deepEqual(instagram.requestedScopes,[]);
@@ -584,4 +586,163 @@ test("YouTube Google API diagnostics identify structured account-discovery failu
     globalThis.fetch=originalFetch;
     console.error=originalError;
   }
+});
+
+
+test("Pinterest OAuth start requests the account, board and Pin scopes", async()=> {
+  const response=responseStub();
+  let insertedState=false;
+  const sql={begin:async callback=>callback({unsafe:async query=>{if(query.startsWith("INSERT INTO social_oauth_states")) insertedState=true;return [];}})};
+  const env={SOCIAL_PINTEREST_CLIENT_ID:"pinterest-client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/#/social"};
+  await handleSocialOAuthRequest({request:{method:"POST"},response,url:new URL("https://api.example.com/api/social/oauth/pinterest/start"),actor:president,env,databaseFactory:()=>sql});
+  assert.equal(response.status,200);
+  assert.equal(insertedState,true);
+  const payload=JSON.parse(response.body);
+  const auth=new URL(payload.authorizationUrl);
+  assert.equal(auth.origin,"https://www.pinterest.com");
+  assert.equal(auth.pathname,"/oauth/");
+  assert.equal(auth.searchParams.get("client_id"),"pinterest-client-id");
+  assert.equal(auth.searchParams.get("redirect_uri"),"https://api.example.com/api/social/oauth/pinterest/callback");
+  assert.deepEqual(auth.searchParams.get("scope").split(","),["user_accounts:read","boards:read","boards:write","pins:read","pins:write"]);
+  assert.ok(auth.searchParams.get("state"));
+});
+
+test("Pinterest OAuth callback exchanges code with HTTP Basic and discovers the user account", async()=> {
+  const originalFetch=globalThis.fetch;
+  const originalError=console.error;
+  const logs=[];
+  console.error=value=>logs.push(String(value));
+  const saved=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async query=>{
+      if(query.startsWith("SELECT s.id")) return [{id:"state-pinterest",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null}];
+      if(query.startsWith("INSERT INTO integration_secret_vault")) return [{id:"vault-pinterest"}];
+      if(query.startsWith("INSERT INTO social_accounts")) {saved.push({platform:"pinterest",provider_account_id:"pinterest-user-1"});return [{id:"account-pinterest",platform:"pinterest",provider_account_id:"pinterest-user-1"}];}
+      return [];
+    }}),
+    unsafe:async()=>[]
+  };
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    calls.push({url:String(url),options});
+    if(String(url)==="https://api.pinterest.com/v5/oauth/token") return new Response(JSON.stringify({access_token:"pina-access-token",refresh_token:"pinr-refresh-token",expires_in:3600,scope:"user_accounts:read,boards:read,boards:write,pins:read,pins:write"}),{status:200,headers:{"content-type":"application/json"}});
+    if(String(url)==="https://api.pinterest.com/v5/user_account") return new Response(JSON.stringify({id:"pinterest-user-1",username:"test-pinner",business_name:"Test Business",account_type:"BUSINESS",board_count:4,pin_count:25,monthly_views:900}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Pinterest endpoint");
+  };
+  const env={SOCIAL_PINTEREST_CLIENT_ID:"pinterest-client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/#/social",INTEGRATION_VAULT_KEY:"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"};
+  const response=responseStub();
+  try {
+    await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/oauth/pinterest/callback?state=pinterest-state&code=pinterest-code"),actor:null,env,databaseFactory:()=>sql});
+    const tokenCall=calls.find(call=>call.url==="https://api.pinterest.com/v5/oauth/token");
+    assert.ok(tokenCall);
+    assert.equal(tokenCall.options.method,"POST");
+    assert.equal(tokenCall.options.headers.authorization,"Basic "+Buffer.from("pinterest-client-id:pinterest-client-secret").toString("base64"));
+    assert.equal(new URLSearchParams(tokenCall.options.body).get("grant_type"),"authorization_code");
+    assert.equal(new URLSearchParams(tokenCall.options.body).get("code"),"pinterest-code");
+    assert.ok(calls.some(call=>call.url==="https://api.pinterest.com/v5/user_account"));
+    assert.equal(response.status,302);
+    assert.equal(new URL(response.headers.location).searchParams.get("social_oauth"),"success");
+    assert.equal(saved.length,1);
+    assert.equal(saved[0].platform,"pinterest");
+    assert.equal(saved[0].provider_account_id,"pinterest-user-1");
+    assert.equal(logs.length,0);
+  } finally {globalThis.fetch=originalFetch;console.error=originalError;}
+});
+
+
+test("Pinterest content routes enforce account ownership and proxy board and Pin operations", async()=> {
+  const originalFetch=globalThis.fetch;
+  const env={INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64")};
+  const secret=encryptSecret({accessToken:"pinterest-access-token",refreshToken:"pinterest-refresh-token"},env);
+  const accountId="11111111-1111-4111-8111-111111111111";
+  const sql={unsafe:async query=>query.startsWith("SELECT a.id")?[{id:accountId,scopes:["boards:read","boards:write","pins:read","pins:write"],ciphertext:secret.ciphertext,iv:secret.iv,auth_tag:secret.authTag}]:[]};
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const parsed=new URL(url);calls.push({url:parsed.toString(),method:options.method||"GET",body:options.body?JSON.parse(options.body):null,authorization:options.headers?.authorization});
+    if(parsed.pathname==="/v5/boards" && (!options.method||options.method==="GET")) return new Response(JSON.stringify({items:[{id:"123456",name:"Inspiration"}],bookmark:null}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/boards" && options.method==="POST") return new Response(JSON.stringify({id:"654321",name:"Nouveau tableau"}),{status:201,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/boards/123456/pins") return new Response(JSON.stringify({items:[{id:"987654",title:"Test Pin"}],bookmark:null}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/pins" && options.method==="POST") return new Response(JSON.stringify({id:"987654",title:"Test Pin"}),{status:201,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/pins/987654" && options.method==="DELETE") return new Response(null,{status:204});
+    throw new Error("Unexpected Pinterest endpoint "+parsed.pathname);
+  };
+  try {
+    const base={actor:president,env,databaseFactory:()=>sql,readBody:async()=>({name:"Nouveau tableau",description:"Test",privacy:"PUBLIC"})};
+    let response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/boards")});
+    assert.equal(response.status,200);assert.equal(JSON.parse(response.body).items[0].id,"123456");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"POST"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/boards")});
+    assert.equal(response.status,201);assert.equal(JSON.parse(response.body).board.id,"654321");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/boards/123456/pins")});
+    assert.equal(response.status,200);assert.equal(JSON.parse(response.body).items[0].id,"987654");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"POST"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/pins"),readBody:async()=>({board_id:"123456",title:"Test Pin",image_url:"https://images.example.com/pin.jpg",link:"https://example.com/item"})});
+    assert.equal(response.status,201);
+    const createPin=calls.find(call=>call.url.endsWith("/v5/pins")&&call.method==="POST");
+    assert.equal(createPin.body.board_id,"123456");
+    assert.deepEqual(createPin.body.media_source,{source_type:"image_url",url:"https://images.example.com/pin.jpg",is_standard:true});
+    assert.equal(createPin.body.link,"https://example.com/item");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"DELETE"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/pins/987654")});
+    assert.equal(response.status,200);assert.equal(JSON.parse(response.body).deleted,true);
+    assert.ok(calls.every(call=>call.authorization==="Bearer pinterest-access-token"));
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+test("Pinterest content routes reject accounts not owned by the current President", async()=> {
+  const response=responseStub();
+  const sql={unsafe:async()=>[]};
+  await assert.rejects(
+    ()=>handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/11111111-1111-4111-8111-111111111111/boards"),actor:president,env:{},databaseFactory:()=>sql}),
+    /Compte Pinterest connecté introuvable/
+  );
+});
+
+test("Pinterest Pin creation rejects non-HTTPS image URLs before contacting Pinterest", async()=> {
+  const originalFetch=globalThis.fetch;
+  const env={INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64")};
+  const secret=encryptSecret({accessToken:"pinterest-access-token"},env);
+  const sql={unsafe:async()=>[{id:"11111111-1111-4111-8111-111111111111",scopes:["pins:write"],ciphertext:secret.ciphertext,iv:secret.iv,auth_tag:secret.authTag}]};
+  globalThis.fetch=async()=>{throw new Error("Pinterest should not be called");};
+  try {
+    await assert.rejects(
+      ()=>handleSocialOAuthRequest({request:{method:"POST"},response:responseStub(),url:new URL("https://api.example.com/api/social/pinterest/accounts/11111111-1111-4111-8111-111111111111/pins"),actor:president,env,databaseFactory:()=>sql,readBody:async()=>({board_id:"123",image_url:"http://not-secure.example/pin.jpg"})}),
+      /URL HTTPS/
+    );
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+
+test("Pinterest content routes refresh an expiring access token and rotate the encrypted vault secret", async()=> {
+  const originalFetch=globalThis.fetch;
+  const env={INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64"),SOCIAL_PINTEREST_CLIENT_ID:"client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/social"};
+  const secret=encryptSecret({accessToken:"expired-access-token",refreshToken:"pinr-refresh-token"},env);
+  const sqlCalls=[];
+  const sql={
+    unsafe:async query=>{sqlCalls.push(query);return [{id:"11111111-1111-4111-8111-111111111111",scopes:["boards:read"],expires_at:new Date(Date.now()-1000).toISOString(),token_secret_ref:"old-vault",ciphertext:secret.ciphertext,iv:secret.iv,auth_tag:secret.authTag}];},
+    begin:async callback=>callback({unsafe:async(query)=>{sqlCalls.push(query);if(query.startsWith("INSERT INTO integration_secret_vault"))return [{id:"new-vault"}];return [];}})
+  };
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const parsed=new URL(url);calls.push({url:parsed.toString(),method:options.method||"GET",authorization:options.headers?.authorization,body:options.body});
+    if(parsed.pathname==="/v5/oauth/token")return new Response(JSON.stringify({access_token:"fresh-access-token",refresh_token:"pinr-rotated-token",expires_in:2592000,scope:"boards:read"}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/boards")return new Response(JSON.stringify({items:[],bookmark:null}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Pinterest endpoint "+parsed.pathname);
+  };
+  try {
+    const response=responseStub();
+    await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/11111111-1111-4111-8111-111111111111/boards"),actor:president,env,databaseFactory:()=>sql});
+    assert.equal(response.status,200);
+    const refresh=calls.find(call=>call.url.endsWith("/v5/oauth/token"));
+    assert.ok(refresh);
+    assert.equal(refresh.authorization,"Basic "+Buffer.from("client-id:client-secret").toString("base64"));
+    assert.equal(new URLSearchParams(refresh.body).get("grant_type"),"refresh_token");
+    assert.equal(new URLSearchParams(refresh.body).get("refresh_token"),"pinr-refresh-token");
+    const list=calls.find(call=>new URL(call.url).pathname==="/v5/boards");
+    assert.equal(list.authorization,"Bearer fresh-access-token");
+    assert.ok(sqlCalls.some(query=>query.startsWith("UPDATE social_accounts SET token_secret_ref")));
+    assert.ok(sqlCalls.some(query=>query.startsWith("DELETE FROM integration_secret_vault")));
+  } finally {globalThis.fetch=originalFetch;}
 });
