@@ -1,0 +1,32 @@
+{
+  "id": "money",
+  "layer": "shared",
+  "name": "Montants",
+  "description": "Format des prix en entiers.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {
+    "currency": {
+      "type": "string",
+      "default": "FCFA",
+      "required": false
+    }
+  },
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Stocker les prix en entiers, formater à l'affichage."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : format"
+  ],
+  "code": "lib/shared/money.js"
+}
