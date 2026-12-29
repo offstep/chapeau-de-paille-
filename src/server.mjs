@@ -809,7 +809,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
         const { decryptSecret } = await import("./integrations/secret-vault.mjs");
         const {
-          validateDirectMessage, validateIdempotencyKey, getDirectAiBudgetConfig,
+          validateDirectMessage, validateIdempotencyKey, getDirectAiPricingConfig,
           estimateDirectCostMicroUsd, normalizeDirectUsage, calculateDirectActualCost
         } = await import("./integrations/direct-conversation.mjs");
 
@@ -818,8 +818,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
           );
           const providers = [];
-          let directBudget = null;
-          try { directBudget = getDirectAiBudgetConfig(env); } catch {}
+          let directPricing = null;
+          try { directPricing = getDirectAiPricingConfig(env); } catch {}
           for (const row of rows) {
             const adapter = getIntegrationAdapter(row.provider_id);
             if (typeof adapter?.listModels !== "function" || !row.secret_ref || !row.ciphertext) continue;
@@ -828,9 +828,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               const discovered = await adapter.listModels({ secret, connection: { id: row.connection_id, providerId: row.provider_id } });
               const models = discovered.map(model => {
                 let pricingConfigured = false;
-                if (directBudget) {
+                if (directPricing) {
                   try {
-                    estimateDirectCostMicroUsd({ providerId: row.provider_id, model: model.id, prompt: "x", maxOutputTokens: 2048, pricing: directBudget.pricing });
+                    estimateDirectCostMicroUsd({ providerId: row.provider_id, model: model.id, prompt: "x", maxOutputTokens: 8192, pricing: directPricing.pricing });
                     pricingConfigured = true;
                   } catch {}
                 }
@@ -848,7 +848,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               });
             }
           }
-          return sendJson(response, 200, { providers, budgetConfigured: directBudget !== null, maxOutputTokens: 2048 });
+          return sendJson(response, 200, { providers, pricingConfigured: directPricing !== null, maxOutputTokens: 8192 });
         }
 
         if (isDirectConversationCollection && request.method === "GET") {
@@ -860,10 +860,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         }
 
         const sendDirectMessage = async ({ conversation, message, idempotencyKey }) => {
-          const config = getDirectAiBudgetConfig(env);
+          const config = getDirectAiPricingConfig(env);
           const pricing = estimateDirectCostMicroUsd({
             providerId: conversation.provider_id, model: conversation.model, prompt: message,
-            maxOutputTokens: 2048, pricing: config.pricing
+            maxOutputTokens: 8192, pricing: config.pricing
           });
           const connectionRows = await sql.unsafe(
             "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
@@ -884,15 +884,6 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
 
           const reservation = await sql.begin(async tx => {
-            await tx.unsafe("SELECT pg_advisory_xact_lock(hashtext('chapeau-direct-ai-monthly-budget'))");
-            const totals = await tx.unsafe(
-              "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND (status IN ('pending','completed','uncertain') OR (status='failed' AND actual_cost_micro_usd IS NOT NULL))",
-              [actor.actorId]
-            );
-            const spent = Number(totals[0]?.spent ?? 0);
-            if (spent + pricing.estimatedCostMicroUsd > config.monthlyLimitMicroUsd) {
-              throw Object.assign(new Error("Plafond mensuel direct IA atteint. Aucun appel fournisseur n'a été lancé."), { statusCode: 429 });
-            }
             const inserted = await tx.unsafe(
               "INSERT INTO direct_ai_messages(conversation_id,actor_id,role,content,status,idempotency_key,estimated_cost_micro_usd) VALUES($1,$2,'user',$3,'pending',$4,$5) ON CONFLICT(actor_id,idempotency_key) WHERE role='user' AND idempotency_key IS NOT NULL DO NOTHING RETURNING id,created_at",
               [conversation.id,actor.actorId,message,idempotencyKey,pricing.estimatedCostMicroUsd]
@@ -923,7 +914,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           try {
             outcome = await adapter.execute({
               toolKey: "generate_text",
-              input: { prompt: message, model: conversation.model, maxOutputTokens: 2048 },
+              input: { prompt: message, model: conversation.model, maxOutputTokens: 8192 },
               secret,
               connection: { id: connection.id, providerId: connection.provider_id }
             });
@@ -1003,9 +994,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           const secret = decryptSecret(connection, env);
           const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId: connection.provider_id } });
           if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
-          // Validate budget and model pricing before creating any persistent conversation.
-          const directBudget = getDirectAiBudgetConfig(env);
-          estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 2048, pricing: directBudget.pricing });
+          // Validate verified model pricing for accurate cost tracking; no monthly spend cap is applied.
+          const directPricing = getDirectAiPricingConfig(env);
+          estimateDirectCostMicroUsd({ providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 8192, pricing: directPricing.pricing });
           const existingRequest = await sql.unsafe(
             "SELECT u.id,u.content,u.status,u.conversation_id,c.connection_id,c.provider_id,c.model,a.id AS assistant_id,a.content AS assistant_content,u.usage,u.actual_cost_micro_usd FROM direct_ai_messages u JOIN direct_ai_conversations c ON c.id=u.conversation_id LEFT JOIN direct_ai_messages a ON a.reply_to_message_id=u.id WHERE u.actor_id=$1 AND u.idempotency_key=$2 AND u.role='user' LIMIT 1",
             [actor.actorId,idempotencyKey]
@@ -1023,15 +1014,6 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               assistantMessage: { id: prior.assistant_id, role: "assistant", content: prior.assistant_content },
               usage: prior.usage, costMicroUsd: prior.actual_cost_micro_usd
             });
-          }
-          const currentSpend = await sql.unsafe(
-            "SELECT COALESCE(sum(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)::bigint AS spent FROM direct_ai_messages WHERE actor_id=$1 AND role='user' AND created_at >= date_trunc('month',now()) AND (status IN ('pending','completed','uncertain') OR (status='failed' AND actual_cost_micro_usd IS NOT NULL))",
-            [actor.actorId]
-          );
-          if (Number(currentSpend[0]?.spent ?? 0) + estimateDirectCostMicroUsd({
-            providerId: connection.provider_id, model, prompt: message, maxOutputTokens: 2048, pricing: directBudget.pricing
-          }).estimatedCostMicroUsd > directBudget.monthlyLimitMicroUsd) {
-            throw Object.assign(new Error("Plafond mensuel direct IA atteint. Aucun appel fournisseur n'a été lancé."), { statusCode: 429 });
           }
           const title = message.replace(/\s+/g," ").slice(0,100);
           const created = await sql.unsafe(
