@@ -1,0 +1,30 @@
+{
+  "id": "payment-cod",
+  "layer": "features",
+  "name": "Paiement à la livraison",
+  "description": "Paiement à la réception.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "checkout"
+  ],
+  "requires_capabilities": [],
+  "provides": [
+    "payment"
+  ],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/checkout.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/checkout.js"
+}
