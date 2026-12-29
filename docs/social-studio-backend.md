@@ -17,6 +17,7 @@
 - SOCIAL_TIKTOK_CLIENT_KEY et SOCIAL_TIKTOK_CLIENT_SECRET.
 - SOCIAL_GOOGLE_CLIENT_ID et SOCIAL_GOOGLE_CLIENT_SECRET.
 - SOCIAL_LINKEDIN_CLIENT_ID et SOCIAL_LINKEDIN_CLIENT_SECRET.
+- SOCIAL_PINTEREST_CLIENT_ID et SOCIAL_PINTEREST_CLIENT_SECRET.
 - INTEGRATION_VAULT_KEY: clé AES-256-GCM déjà utilisée par le coffre-fort.
 
 Ne jamais préfixer ces variables avec NEXT_PUBLIC_. Les valeurs ne doivent exister que dans les variables d'environnement du backend Vercel.
@@ -39,6 +40,7 @@ Callbacks exacts à copier dans les consoles :
 - TikTok : `https://chapeau-de-paille.vercel.app/api/social/oauth/tiktok/callback`
 - YouTube : `https://chapeau-de-paille.vercel.app/api/social/oauth/youtube/callback`
 - LinkedIn : `https://chapeau-de-paille.vercel.app/api/social/oauth/linkedin/callback`
+- Pinterest : `https://chapeau-de-paille.vercel.app/api/social/oauth/pinterest/callback`
 
 L'URL de succès est fixe, HTTPS et renvoie vers la route hash `#/social` du dashboard. Les callbacks doivent correspondre caractère pour caractère à ceux enregistrés chez chaque fournisseur.
 
@@ -85,12 +87,20 @@ Pour une ancienne application Meta qui utilise encore le flux Instagram legacy, 
 4. Demander l'accès au produit Community Management API pour les fonctions Pages et statistiques.
 5. Scopes prévus : `openid`, `profile`, `w_member_social`, `r_organization_social`, `w_organization_social`, `rw_organization_admin`. Les permissions de gestion de Page dépendent de l'approbation LinkedIn.
 
+### Pinterest
+1. Créer une application dans le portail développeur Pinterest.
+2. Enregistrer le callback exact ci-dessus comme Redirect URI.
+3. Demander les scopes `user_accounts:read`, `boards:read`, `boards:write`, `pins:read` et `pins:write`.
+4. L’échange du code OAuth utilise l’authentification HTTP Basic côté serveur ; le compte est découvert via `GET /v5/user_account`.
+5. Cette phase active uniquement la connexion sécurisée du compte. La gestion des tableaux, la publication des Pins et les statistiques seront ajoutées dans une phase distincte.
+
 ### Variables secrètes à ajouter dans Vercel
 Ne pas les coller dans GitHub, dans le frontend ou dans un message. Les saisir uniquement dans Settings → Environment Variables du projet backend `chapeau-de-paille` :
 - Meta : `SOCIAL_META_CLIENT_ID`, `SOCIAL_META_CLIENT_SECRET`, `SOCIAL_META_INSTAGRAM_CONFIG_ID` (Instagram Unified Login)
 - TikTok : `SOCIAL_TIKTOK_CLIENT_KEY`, `SOCIAL_TIKTOK_CLIENT_SECRET`
 - Google : `SOCIAL_GOOGLE_CLIENT_ID`, `SOCIAL_GOOGLE_CLIENT_SECRET`
 - LinkedIn : `SOCIAL_LINKEDIN_CLIENT_ID`, `SOCIAL_LINKEDIN_CLIENT_SECRET`
+- Pinterest : `SOCIAL_PINTEREST_CLIENT_ID`, `SOCIAL_PINTEREST_CLIENT_SECRET`
 
 Ne pas modifier `INTEGRATION_VAULT_KEY` : les comptes connectés sont chiffrés avec la clé existante. Ne jamais partager les valeurs des secrets.
 
@@ -116,7 +126,7 @@ Appliquer migrations/017_social_oauth_accounts.sql après les migrations précé
 - La déconnexion actuelle coupe l'accès dans Chapeau de Paille; elle ne prétend pas révoquer la session OAuth dans le compte du fournisseur.
 
 ## Vérifications
-Tests unitaires sur les cinq plateformes, les frontières Président, l'absence de credentials et le refus fermé lorsque les applications OAuth ne sont pas configurées. Les tests n'effectuent aucun appel vers les fournisseurs.
+Tests unitaires sur les six plateformes, les frontières Président, l'absence de credentials et le refus fermé lorsque les applications OAuth ne sont pas configurées. Les tests n'effectuent aucun appel vers les fournisseurs.
 
 
 ## Diagnostic des échecs OAuth
