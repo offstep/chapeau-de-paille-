@@ -1,0 +1,44 @@
+{
+  "id": "payment-mobile-money",
+  "layer": "features",
+  "name": "Paiement Mobile Money manuel",
+  "description": "Référence ou capture ; validation humaine.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {
+    "recipient_number": {
+      "type": "string",
+      "default": null,
+      "required": true
+    },
+    "recipient_name": {
+      "type": "string",
+      "default": null,
+      "required": true
+    }
+  },
+  "requires": [
+    "checkout"
+  ],
+  "requires_capabilities": [
+    "merchant-account",
+    "manual-verification"
+  ],
+  "provides": [
+    "payment"
+  ],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/checkout.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/checkout.js"
+}
