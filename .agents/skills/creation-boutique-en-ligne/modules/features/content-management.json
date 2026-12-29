@@ -1,0 +1,28 @@
+{
+  "id": "content-management",
+  "layer": "features",
+  "name": "Gestion des contenus",
+  "description": "Sections modifiables sans code.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "admin"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour content-management."
+  ],
+  "code": null
+}
