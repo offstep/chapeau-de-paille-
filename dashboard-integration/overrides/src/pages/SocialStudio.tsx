@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import * as lu from "react-icons/lu";
 import type { IconType } from "react-icons";
 import { Card, PageHeader } from "../components/ui";
@@ -102,7 +103,7 @@ function PinterestWorkspace({ accounts }: { accounts: Account[] }) {
   useEffect(() => { void loadBoards(); }, [loadBoards]);
   useEffect(() => { void loadPins(); }, [loadPins]);
 
-  async function createBoard(event: React.FormEvent<HTMLFormElement>) {
+  async function createBoard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!accountId || !boardName.trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
