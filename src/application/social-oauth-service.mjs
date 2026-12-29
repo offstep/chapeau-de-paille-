@@ -344,7 +344,7 @@ export async function processDuePinterestPins({env=process.env,databaseFactory})
   if(typeof databaseFactory!=="function") throw new Error("databaseFactory requis.");
   const sql=databaseFactory(env);
   const claimed=await sql.begin(async tx=>{
-    const due=await tx.unsafe("SELECT id,actor_id,account_id,board_id,title,description,image_url,link,alt_text FROM pinterest_scheduled_pins WHERE status='pending' AND scheduled_for<=now() ORDER BY scheduled_for ASC FOR UPDATE SKIP LOCKED LIMIT 10");
+    const due=await tx.unsafe("SELECT id,actor_id,account_id,board_id,title,description,image_url,link,alt_text FROM pinterest_scheduled_pins WHERE status='pending' AND scheduled_for<=now() ORDER BY scheduled_for ASC LIMIT 10 FOR UPDATE SKIP LOCKED");
     if(!due.length) return [];
     const ids=due.map(row=>row.id);
     await tx.unsafe("UPDATE pinterest_scheduled_pins SET status='publishing',attempts=attempts+1,updated_at=now() WHERE id=ANY($1::uuid[])",[ids]);
