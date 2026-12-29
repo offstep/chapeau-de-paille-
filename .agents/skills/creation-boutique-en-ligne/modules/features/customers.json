@@ -1,0 +1,30 @@
+{
+  "id": "customers",
+  "layer": "features",
+  "name": "Gestion des clients",
+  "description": "Données minimales, droit de suppression.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "admin"
+  ],
+  "requires_capabilities": [
+    "database"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour customers."
+  ],
+  "code": null
+}
