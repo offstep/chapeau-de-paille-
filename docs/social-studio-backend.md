@@ -108,10 +108,9 @@ La fenêtre de programmation est limitée à 5 minutes–90 jours. Les tâches s
 #### Configuration du planificateur
 
 1. Ajouter `PINTEREST_SCHEDULER_TOKEN` dans les variables d'environnement du backend Vercel.
-2. Ajouter `PINTEREST_SCHEDULER_TOKEN` comme secret GitHub Actions du dépôt.
-3. Ajouter `CHAPEAU_API_URL=https://chapeau-de-paille.vercel.app` comme variable GitHub Actions du dépôt.
-4. Appliquer `migrations/020_pinterest_scheduled_pins.sql` à la base utilisée par le backend.
-5. Activer le workflow GitHub Actions **Pinterest scheduled Pins**. Il tourne toutes les cinq minutes et peut aussi être déclenché manuellement.
+2. Ajouter `PINTEREST_SCHEDULER_TOKEN` comme secret GitHub Actions du dépôt. Le workflow accepte aussi `CHAPEAU_API_URL` comme variable facultative ; à défaut, il utilise `https://chapeau-de-paille.vercel.app`.
+3. Appliquer `migrations/019_pinterest_social_platform.sql` puis `migrations/020_pinterest_scheduled_pins.sql` à la base utilisée par le backend.
+4. Activer le workflow GitHub Actions **Pinterest scheduled Pins**. Il tourne toutes les cinq minutes et peut aussi être déclenché manuellement.
 
 Générer un token aléatoire long et unique. Ne jamais mettre sa valeur dans le dépôt ou dans le frontend.
 
