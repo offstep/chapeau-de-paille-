@@ -41,7 +41,7 @@ function validatePromptInput(input) {
   const maxOutputTokens = input?.maxOutputTokens ?? 1024;
   if (!prompt || prompt.length > 16000) throw Object.assign(new Error("Le prompt doit contenir entre 1 et 16 000 caractères."), { statusCode: 400 });
   if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)) throw Object.assign(new Error("Un identifiant de modèle valide est obligatoire."), { statusCode: 400 });
-  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 2048) throw Object.assign(new Error("maxOutputTokens doit être compris entre 1 et 2 048."), { statusCode: 400 });
+  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 8192) throw Object.assign(new Error("maxOutputTokens doit être compris entre 1 et 8 192."), { statusCode: 400 });
   return { prompt, model, maxOutputTokens };
 }
 
@@ -222,7 +222,7 @@ function createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs }
 export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs = 15000, generationTimeoutMs = 120000 } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("Une fonction fetch est obligatoire.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) throw new RangeError("Le délai doit être compris entre 100 et 30 000 ms.");
-  if (!Number.isSafeInteger(generationTimeoutMs) || generationTimeoutMs < 100 || generationTimeoutMs > 120000) throw new RangeError("Le délai de génération doit être compris entre 100 et 45 000 ms.");
+  if (!Number.isSafeInteger(generationTimeoutMs) || generationTimeoutMs < 100 || generationTimeoutMs > 120000) throw new RangeError("Le délai de génération doit être compris entre 100 et 120 000 ms.");
   return Object.fromEntries(Object.keys(CHECKS).map(providerId => [providerId, createAdapter(providerId, { fetchImpl, timeoutMs, generationTimeoutMs })]));
 }
 
