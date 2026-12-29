@@ -628,7 +628,7 @@ test("Pinterest OAuth callback exchanges code with HTTP Basic and discovers the 
     if(String(url)==="https://api.pinterest.com/v5/user_account") return new Response(JSON.stringify({id:"pinterest-user-1",username:"test-pinner",business_name:"Test Business",account_type:"BUSINESS",board_count:4,pin_count:25,monthly_views:900}),{status:200,headers:{"content-type":"application/json"}});
     throw new Error("Unexpected Pinterest endpoint");
   };
-  const env={SOCIAL_PINTEREST_CLIENT_ID:"pinterest-client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/#/social",INTEGRATION_VAULT_KEY:"0123456789abcdef0123456789abcdef"};
+  const env={SOCIAL_PINTEREST_CLIENT_ID:"pinterest-client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/#/social",INTEGRATION_VAULT_KEY:"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"};
   const response=responseStub();
   try {
     await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/oauth/pinterest/callback?state=pinterest-state&code=pinterest-code"),actor:null,env,databaseFactory:()=>sql});
