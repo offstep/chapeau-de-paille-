@@ -100,8 +100,44 @@ export function DirectMissionsPage() {
       setPendingRequest(null);
       setConversations(await direct.conversations());
     } catch (cause) {
-      setDraft(message);
-      setError(cause instanceof Error ? cause.message : "L'envoi a échoué.");
+      // A timed-out browser request may still have completed on the server.
+      // Reconcile persisted history before asking the user to retry.
+      const history = await direct.conversations().catch(() => null);
+      if (history) setConversations(history);
+      let candidate = activeConversation;
+      if (!candidate && history) {
+        const expectedTitle = message.replace(/\\s+/g, " ").slice(0, 100);
+        const startedAt = Date.now() - 5_000;
+        candidate = history.find(item =>
+          item.provider_id === selectedProvider?.providerId &&
+          item.model === selectedModel &&
+          item.title === expectedTitle &&
+          Date.parse(item.created_at) >= startedAt
+        ) ?? null;
+      }
+      if (candidate) {
+        const latest = await direct.messages(candidate.id).catch(() => null);
+        const userIndex = latest?.messages.findIndex(item => item.role === "user" && item.content === message) ?? -1;
+        if (latest && userIndex >= 0) {
+          setActiveConversation(latest.conversation);
+          setMessages(latest.messages);
+          const hasAssistantReply = latest.messages.slice(userIndex + 1).some(item => item.role === "assistant");
+          if (hasAssistantReply) {
+            setPendingRequest(null);
+            setDraft("");
+            setError("");
+          } else {
+            setDraft(message);
+            setError("Ta demande est enregistrée. La réponse n'est pas encore disponible : tu peux actualiser la conversation avant de réessayer.");
+          }
+        } else {
+          setDraft(message);
+          setError(cause instanceof Error ? cause.message : "L'envoi a échoué.");
+        }
+      } else {
+        setDraft(message);
+        setError(cause instanceof Error ? cause.message : "L'envoi a échoué.");
+      }
     } finally { setBusy(false); }
   }
 
