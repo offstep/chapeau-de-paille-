@@ -215,7 +215,7 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
     if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
       return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
     }
-    if (query.startsWith("UPDATE direct_ai_messages SET status='uncertain'")) uncertainUpdate = true;
+    if (query.startsWith("UPDATE direct_ai_messages SET status=$2,error_message=$3")) uncertainUpdate = params[1] === "uncertain";
     return originalUnsafe(query, params);
   };
   const unregister = registerIntegrationAdapter("anthropic", {
@@ -230,7 +230,7 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
         body: JSON.stringify({ message: "Continue" })
       });
       assert.equal(response.status, 502);
-      assert.match((await response.json()).error, /Erreur interne du serveur/);
+      assert.match((await response.json()).error, /Notre API a perdu la confirmation/);
       assert.equal(uncertainUpdate, true);
     });
   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
@@ -291,7 +291,7 @@ test("direct conversation records a definite provider rejection as failed", asyn
         body: JSON.stringify({ message: "Continue" })
       });
       assert.equal(response.status, 502);
-      assert.match((await response.json()).error, /Erreur interne du serveur/);
+      assert.equal((await response.json()).error, "Requête refusée.");
       assert.equal(failedUpdate, true);
     });
   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
