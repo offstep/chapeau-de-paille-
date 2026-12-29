@@ -92,7 +92,7 @@ Pour une ancienne application Meta qui utilise encore le flux Instagram legacy, 
 2. Enregistrer le callback exact ci-dessus comme Redirect URI.
 3. Demander les scopes `user_accounts:read`, `boards:read`, `boards:write`, `pins:read` et `pins:write`.
 4. L’échange du code OAuth utilise l’authentification HTTP Basic côté serveur ; le compte est découvert via `GET /v5/user_account`.
-5. Cette phase active uniquement la connexion sécurisée du compte. La gestion des tableaux, la publication des Pins et les statistiques seront ajoutées dans une phase distincte.
+5. Les jetons d'accès sont renouvelés côté serveur avant expiration à l'aide du refresh token Pinterest, puis rechiffrés dans le coffre.
 
 ### Routes de gestion Pinterest (phase 2)
 Toutes les routes ci-dessous exigent un JWT valide et un acteur Président actif. Le backend vérifie que le compte Pinterest appartient à l'acteur et conserve les jetons uniquement dans le coffre chiffré.
@@ -103,7 +103,7 @@ Toutes les routes ci-dessous exigent un JWT valide et un acteur Président actif
 - `POST /api/social/pinterest/accounts/:accountId/pins` : publie un Pin image à partir d'une URL HTTPS publique (`board_id`, `title`, `description`, `image_url`, `link`, `alt_text`).
 - `DELETE /api/social/pinterest/accounts/:accountId/pins/:pinId` : supprime un Pin.
 
-Les URLs d'images et de destination sont validées en HTTPS côté serveur. Les appels Pinterest sont effectués exclusivement côté backend. La programmation, l'upload vidéo et les analytics restent hors de cette phase.
+Les URLs d'images et de destination sont validées en HTTPS côté serveur. Les appels Pinterest sont effectués exclusivement côté backend. La programmation, l'upload vidéo et les analytics détaillés restent hors de cette phase.
 
 ### Variables secrètes à ajouter dans Vercel
 Ne pas les coller dans GitHub, dans le frontend ou dans un message. Les saisir uniquement dans Settings → Environment Variables du projet backend `chapeau-de-paille` :
