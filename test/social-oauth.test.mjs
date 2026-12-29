@@ -740,7 +740,7 @@ test("Pinterest content routes refresh an expiring access token and rotate the e
     assert.equal(refresh.authorization,"Basic "+Buffer.from("client-id:client-secret").toString("base64"));
     assert.equal(new URLSearchParams(refresh.body).get("grant_type"),"refresh_token");
     assert.equal(new URLSearchParams(refresh.body).get("refresh_token"),"pinr-refresh-token");
-    const list=calls.find(call=>call.url.endsWith("/v5/boards"));
+    const list=calls.find(call=>new URL(call.url).pathname==="/v5/boards");
     assert.equal(list.authorization,"Bearer fresh-access-token");
     assert.ok(sqlCalls.some(query=>query.startsWith("UPDATE social_accounts SET token_secret_ref")));
     assert.ok(sqlCalls.some(query=>query.startsWith("DELETE FROM integration_secret_vault")));
