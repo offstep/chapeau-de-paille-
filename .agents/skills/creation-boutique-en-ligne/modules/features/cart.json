@@ -1,0 +1,29 @@
+{
+  "id": "cart",
+  "layer": "features",
+  "name": "Panier",
+  "description": "Ajout, quantité, retrait, sous-total.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "page",
+    "tiroir"
+  ],
+  "props": {},
+  "requires": [
+    "money"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/cart.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/cart.js"
+}
