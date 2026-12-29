@@ -1,0 +1,43 @@
+{
+  "id": "header-nav",
+  "layer": "sections",
+  "name": "En-tête et navigation",
+  "description": "Nom de la boutique, liens et accès au panier.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "barre-flottante",
+    "onglets-colles",
+    "bouton-rond",
+    "en-tete-categories"
+  ],
+  "props": {
+    "name": {
+      "type": "string",
+      "default": null,
+      "required": true
+    },
+    "links": {
+      "type": "array",
+      "default": [],
+      "required": false
+    }
+  },
+  "requires": [
+    "html"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Indépendante des autres sections. Rendu HTML en chaîne : en React ou Vue, la réécrire avec les mêmes propriétés.",
+  "integration": [
+    "Importer la fonction de rendu de header-nav depuis lib/sections.js et l'insérer à l'endroit voulu.",
+    "Fournir les données réelles en propriétés."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : rendu échappé et section vide masquée"
+  ],
+  "code": "lib/sections.js"
+}
