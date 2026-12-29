@@ -1,5 +1,4 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { Agent } from "undici";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMcpConnector } from "../src/integrations/mcp-client.mjs";
@@ -240,7 +239,7 @@ test("MCP connector pins normalized DNS answers and enforces origin and redirect
     },
     clientFactory: async ({ fetchImpl }) => {
       await assert.rejects(
-        fetchImpl("https://attacker.example/mcp", {}),
+        async () => fetchImpl("https://attacker.example/mcp", {}),
         error => error.statusCode === 403
       );
       await fetchImpl("https://mcp.example.com/mcp", { redirect: "follow" });
