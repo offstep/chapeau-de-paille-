@@ -1,0 +1,1 @@
+export const missingOptions = (product, choices = {}) => (product.options || []).filter((o) => !o.values.includes(choices[o.name])).map((o) => o.name);
