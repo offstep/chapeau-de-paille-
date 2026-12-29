@@ -11,13 +11,13 @@ function responseStub() {
 }
 const president={role:"president",status:"active",actorId:"president-test"};
 
-test("Social Studio platforms endpoint lists five networks without exposing credentials", async()=>{
+test("Social Studio platforms endpoint lists six networks without exposing credentials", async()=>{
   const response=responseStub();
   const handled=await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.test/api/social/platforms"),actor:president,env:{}});
   assert.equal(handled,true);
   assert.equal(response.status,200);
   const payload=JSON.parse(response.body);
-  assert.deepEqual(payload.platforms.map(x=>x.id),["instagram","facebook","tiktok","youtube","linkedin"]);
+  assert.deepEqual(payload.platforms.map(x=>x.id),["instagram","facebook","tiktok","youtube","linkedin","pinterest"]);
   assert.equal(JSON.stringify(payload).includes("CLIENT_SECRET"),false);
 });
 
@@ -59,6 +59,7 @@ test("OAuth configuration is enabled only when HTTPS callback and success URLs a
     SOCIAL_TIKTOK_CLIENT_KEY:"tt-key", SOCIAL_TIKTOK_CLIENT_SECRET:"tt-secret",
     SOCIAL_GOOGLE_CLIENT_ID:"google-id", SOCIAL_GOOGLE_CLIENT_SECRET:"google-secret",
     SOCIAL_LINKEDIN_CLIENT_ID:"li-id", SOCIAL_LINKEDIN_CLIENT_SECRET:"li-secret",
+    SOCIAL_PINTEREST_CLIENT_ID:"pinterest-id", SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-secret",
     SOCIAL_META_GRAPH_VERSION:"v27.0",
     SOCIAL_META_INSTAGRAM_CONFIG_ID:"config-id",
     SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",
@@ -584,4 +585,65 @@ test("YouTube Google API diagnostics identify structured account-discovery failu
     globalThis.fetch=originalFetch;
     console.error=originalError;
   }
+});
+
+
+test("Pinterest OAuth start requests the account, board and Pin scopes", async()=> {
+  const response=responseStub();
+  let insertedState=false;
+  const sql={begin:async callback=>callback({unsafe:async query=>{if(query.startsWith("INSERT INTO social_oauth_states")) insertedState=true;return [];}})};
+  const env={SOCIAL_PINTEREST_CLIENT_ID:"pinterest-client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/#/social"};
+  await handleSocialOAuthRequest({request:{method:"POST"},response,url:new URL("https://api.example.com/api/social/oauth/pinterest/start"),actor:president,env,databaseFactory:()=>sql});
+  assert.equal(response.status,200);
+  assert.equal(insertedState,true);
+  const payload=JSON.parse(response.body);
+  const auth=new URL(payload.authorizationUrl);
+  assert.equal(auth.origin,"https://www.pinterest.com");
+  assert.equal(auth.pathname,"/oauth/");
+  assert.equal(auth.searchParams.get("client_id"),"pinterest-client-id");
+  assert.equal(auth.searchParams.get("redirect_uri"),"https://api.example.com/api/social/oauth/pinterest/callback");
+  assert.deepEqual(auth.searchParams.get("scope").split(","),["user_accounts:read","boards:read","boards:write","pins:read","pins:write"]);
+  assert.ok(auth.searchParams.get("state"));
+});
+
+test("Pinterest OAuth callback exchanges code with HTTP Basic and discovers the user account", async()=> {
+  const originalFetch=globalThis.fetch;
+  const originalError=console.error;
+  const logs=[];
+  console.error=value=>logs.push(String(value));
+  const saved=[];
+  const sql={
+    begin:async callback=>callback({unsafe:async query=>{
+      if(query.startsWith("SELECT s.id")) return [{id:"state-pinterest",actor_id:president.actorId,verifier_secret_ref:null,ciphertext:null,iv:null,auth_tag:null}];
+      if(query.startsWith("INSERT INTO integration_secret_vault")) return [{id:"vault-pinterest"}];
+      if(query.startsWith("INSERT INTO social_accounts")) {saved.push({platform:"pinterest",provider_account_id:"pinterest-user-1"});return [{id:"account-pinterest",platform:"pinterest",provider_account_id:"pinterest-user-1"}];}
+      return [];
+    }}),
+    unsafe:async()=>[]
+  };
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    calls.push({url:String(url),options});
+    if(String(url)==="https://api.pinterest.com/v5/oauth/token") return new Response(JSON.stringify({access_token:"pina-access-token",refresh_token:"pinr-refresh-token",expires_in:3600,scope:"user_accounts:read,boards:read,boards:write,pins:read,pins:write"}),{status:200,headers:{"content-type":"application/json"}});
+    if(String(url)==="https://api.pinterest.com/v5/user_account") return new Response(JSON.stringify({id:"pinterest-user-1",username:"test-pinner",business_name:"Test Business",account_type:"BUSINESS",board_count:4,pin_count:25,monthly_views:900}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected Pinterest endpoint");
+  };
+  const env={SOCIAL_PINTEREST_CLIENT_ID:"pinterest-client-id",SOCIAL_PINTEREST_CLIENT_SECRET:"pinterest-client-secret",SOCIAL_OAUTH_CALLBACK_BASE_URL:"https://api.example.com",SOCIAL_OAUTH_SUCCESS_URL:"https://app.example.com/#/social",INTEGRATION_VAULT_KEY:"0123456789abcdef0123456789abcdef"};
+  const response=responseStub();
+  try {
+    await handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/oauth/pinterest/callback?state=pinterest-state&code=pinterest-code"),actor:null,env,databaseFactory:()=>sql});
+    const tokenCall=calls.find(call=>call.url==="https://api.pinterest.com/v5/oauth/token");
+    assert.ok(tokenCall);
+    assert.equal(tokenCall.options.method,"POST");
+    assert.equal(tokenCall.options.headers.authorization,"Basic "+Buffer.from("pinterest-client-id:pinterest-client-secret").toString("base64"));
+    assert.equal(new URLSearchParams(tokenCall.options.body).get("grant_type"),"authorization_code");
+    assert.equal(new URLSearchParams(tokenCall.options.body).get("code"),"pinterest-code");
+    assert.ok(calls.some(call=>call.url==="https://api.pinterest.com/v5/user_account"));
+    assert.equal(response.status,302);
+    assert.equal(new URL(response.headers.location).searchParams.get("social_oauth"),"success");
+    assert.equal(saved.length,1);
+    assert.equal(saved[0].platform,"pinterest");
+    assert.equal(saved[0].provider_account_id,"pinterest-user-1");
+    assert.equal(logs.length,0);
+  } finally {globalThis.fetch=originalFetch;console.error=originalError;}
 });
