@@ -1,0 +1,29 @@
+{
+  "id": "sales-dashboard",
+  "layer": "features",
+  "name": "Tableau de bord commercial",
+  "description": "Chiffres issus des commandes réelles.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "admin",
+    "order-management"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour sales-dashboard."
+  ],
+  "code": null
+}
