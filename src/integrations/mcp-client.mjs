@@ -50,6 +50,32 @@ function validateEndpoint(endpoint, allowedHosts) {
   return url;
 }
 
+function normalizePinnedAddresses(addresses) {
+  if (!Array.isArray(addresses) || addresses.length === 0) {
+    fail("Aucune adresse DNS exploitable pour le serveur MCP.", 502);
+  }
+
+  return addresses.map(entry => {
+    if (!entry || typeof entry.address !== "string") {
+      fail("Réponse DNS MCP invalide.", 502);
+    }
+
+    let parsed;
+    try {
+      parsed = ipaddr.parse(entry.address);
+    } catch {
+      fail("Réponse DNS MCP invalide.", 502);
+    }
+
+    const family = parsed.kind() === "ipv4" ? 4 : 6;
+    if (parsed.range() !== "unicast" || parsed.zoneId || entry.family !== family) {
+      fail("Adresse réseau MCP privée, réservée ou non publique refusée.", 403);
+    }
+
+    return { address: parsed.toString(), family };
+  });
+}
+
 function safeTool(tool) {
   if (!tool || typeof tool.name !== "string" || !TOOL_NAME.test(tool.name)) return null;
   const schema = tool.inputSchema;
@@ -107,7 +133,8 @@ export function createMcpConnector({
   clientFactory = defaultClientFactory,
   fetchImpl = globalThis.fetch,
   timeoutMs = 15_000,
-  lookupHost = (hostname) => dnsLookup(hostname, { all: true, verbatim: true })
+  lookupHost = (hostname) => dnsLookup(hostname, { all: true, verbatim: true }),
+  dispatcherFactory = options => new Agent(options)
 } = {}) {
   if (typeof resolveConnection !== "function") throw new TypeError("resolveConnection is required.");
   if (typeof authorize !== "function") throw new TypeError("authorize is required.");
@@ -115,6 +142,7 @@ export function createMcpConnector({
   if (typeof clientFactory !== "function") throw new TypeError("clientFactory is invalid.");
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl is required.");
   if (typeof lookupHost !== "function") throw new TypeError("lookupHost is required.");
+  if (typeof dispatcherFactory !== "function") throw new TypeError("dispatcherFactory is invalid.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
     throw new RangeError("timeoutMs must be between 100 and 30000.");
   }
@@ -158,20 +186,25 @@ export function createMcpConnector({
     } finally {
       clearTimeout(dnsTimer);
     }
-    if (!Array.isArray(addresses) || addresses.length === 0 ||
-        addresses.some(entry => {
-          try { return ipaddr.parse(entry.address).range() !== "unicast"; }
-          catch { return true; }
-        })) {
-      fail("Adresse réseau MCP privée, réservée ou non publique refusée.", 403);
-    }
-    const pinnedAddresses = addresses.map(entry => ({ address: entry.address, family: entry.family }));
+    const pinnedAddresses = normalizePinnedAddresses(addresses);
     let addressIndex = 0;
-    const dispatcher = new Agent({
+    const dispatcher = dispatcherFactory({
       connect: {
         lookup(_hostname, options, callback) {
-          if (options?.all) return callback(null, pinnedAddresses);
-          const selected = pinnedAddresses[addressIndex++ % pinnedAddresses.length];
+          const requestedFamily = typeof options === "number" ? options : Number(options?.family) || 0;
+          const candidates = requestedFamily
+            ? pinnedAddresses.filter(entry => entry.family === requestedFamily)
+            : pinnedAddresses;
+          if (candidates.length === 0) {
+            const error = Object.assign(new Error("Aucune adresse DNS MCP ne correspond à la famille demandée."), {
+              code: "ENOTFOUND"
+            });
+            return callback(error);
+          }
+          if (typeof options === "object" && options?.all === true) {
+            return callback(null, candidates);
+          }
+          const selected = candidates[addressIndex++ % candidates.length];
           return callback(null, selected.address, selected.family);
         }
       }

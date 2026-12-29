@@ -40,6 +40,10 @@ These entries are a snapshot of open PRs observed on 2026-12-26. The GitHub acco
 
 ## New task reservations
 
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---|---|---|---|---|---|
+| CDP-2026-1229-002 | gpt6-session-2026-12-29-b | in_progress | `fix/pr47-mcp-ssrf-gpt6-20261229` → `feat/mcp-native-runtime` | [#65](https://github.com/offstep/chapeau-de-paille-/pull/65) draft | implementation commit `42ee88b112d7883003fe673bad7937373f4d469f` (base `c352755cd55183ae75780be7046617b175fafdb2`) | `src/integrations/mcp-client.mjs`, `test/mcp-client.test.mjs`, this reservation/progress entry in `agents/WORK_REGISTRY.md` | PR #47, PR #34 | 2026-12-29T11:19:18.938Z | President-authorized isolated takeover. PR #65 opened; CI pending on latest branch head. Implementation commit above contains code/tests; subsequent registry-only commits record coordination and validation. Original PR #47 branch untouched. PR #55 registry addition remains preserved in its separate section. No merge, deployment, production migration, provider call or paid model call authorized. |
+
 No new task reservations have been made by this initialisation PR. Contributors must add a reservation here before beginning new work.
 
 ## Coordination policy
