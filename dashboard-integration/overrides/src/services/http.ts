@@ -47,7 +47,8 @@ type ExtendedApi = Api & { skillUsage: { overview: () => Promise<unknown> }; wor
 export function setTokenProvider(provider: typeof tokenProvider) { tokenProvider = provider; }
 
 export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi {
-  async function call<R>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<R> {
+  const directAiRequestTimeoutMs = 135_000;
+  async function call<R>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, extraHeaders: Record<string, string> = {}, requestTimeoutMs = timeoutMs): Promise<R> {
     let token: string | null;
     try {
       token = await tokenProvider();
@@ -56,7 +57,7 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
     let res: Response;
     try {
       res = await fetch(baseUrl.replace(/\/$/, "") + path, {
@@ -126,8 +127,8 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
       catalog: () => call<{ providers: Array<{ connectionId: string; providerId: string; providerName: string; displayName: string; models: Array<{ id: string; name: string }>; modelError?: string }>; budgetConfigured: boolean; maxOutputTokens: number }>("GET", "/api/direct-ai/catalog"),
       conversations: () => get<Array<{ id: string; title: string; provider_id: string; model: string; created_at: string; updated_at: string }>>("/api/direct-conversations", "conversations"),
       messages: (id: string) => call<{ conversation: Record<string, unknown>; messages: Array<Record<string, unknown>> }>("GET", "/api/direct-conversations/" + e(id) + "/messages"),
-      createConversation: (input, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations", input, { "Idempotency-Key": idempotencyKey }),
-      sendMessage: (id, message, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations/" + e(id) + "/messages", { message }, { "Idempotency-Key": idempotencyKey })
+      createConversation: (input, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations", input, { "Idempotency-Key": idempotencyKey }, directAiRequestTimeoutMs),
+      sendMessage: (id, message, idempotencyKey) => call<Record<string, unknown>>("POST", "/api/direct-conversations/" + e(id) + "/messages", { message }, { "Idempotency-Key": idempotencyKey }, directAiRequestTimeoutMs)
     },
     system: {
       status: async () => {
