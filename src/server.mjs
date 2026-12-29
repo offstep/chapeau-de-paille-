@@ -141,7 +141,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
       }
 
-      if (request.method === "GET" && /^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin)\/callback$/.test(url.pathname)) {
+      if (request.method === "GET" && /^\/api\/social\/oauth\/(instagram|facebook|tiktok|youtube|linkedin|pinterest)\/callback$/.test(url.pathname)) {
         const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
         await handleSocialOAuthRequest({ request, response, url, actor: null, env, databaseFactory });
         return;
