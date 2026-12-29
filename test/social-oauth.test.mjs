@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleSocialOAuthRequest } from "../src/application/social-oauth-service.mjs";
+import { encryptSecret } from "../src/integrations/secret-vault.mjs";
 
 function responseStub() {
   return {
@@ -646,4 +647,69 @@ test("Pinterest OAuth callback exchanges code with HTTP Basic and discovers the 
     assert.equal(saved[0].provider_account_id,"pinterest-user-1");
     assert.equal(logs.length,0);
   } finally {globalThis.fetch=originalFetch;console.error=originalError;}
+});
+
+
+test("Pinterest content routes enforce account ownership and proxy board and Pin operations", async()=> {
+  const originalFetch=globalThis.fetch;
+  const env={INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64")};
+  const secret=encryptSecret({accessToken:"pinterest-access-token",refreshToken:"pinterest-refresh-token"},env);
+  const accountId="11111111-1111-4111-8111-111111111111";
+  const sql={unsafe:async query=>query.startsWith("SELECT a.id")?[{id:accountId,scopes:["boards:read","boards:write","pins:read","pins:write"],ciphertext:secret.ciphertext,iv:secret.iv,auth_tag:secret.authTag}]:[]};
+  const calls=[];
+  globalThis.fetch=async(url,options={})=>{
+    const parsed=new URL(url);calls.push({url:parsed.toString(),method:options.method||"GET",body:options.body?JSON.parse(options.body):null,authorization:options.headers?.authorization});
+    if(parsed.pathname==="/v5/boards" && (!options.method||options.method==="GET")) return new Response(JSON.stringify({items:[{id:"123456",name:"Inspiration"}],bookmark:null}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/boards" && options.method==="POST") return new Response(JSON.stringify({id:"654321",name:"Nouveau tableau"}),{status:201,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/boards/123456/pins") return new Response(JSON.stringify({items:[{id:"987654",title:"Test Pin"}],bookmark:null}),{status:200,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/pins" && options.method==="POST") return new Response(JSON.stringify({id:"987654",title:"Test Pin"}),{status:201,headers:{"content-type":"application/json"}});
+    if(parsed.pathname==="/v5/pins/987654" && options.method==="DELETE") return new Response(null,{status:204});
+    throw new Error("Unexpected Pinterest endpoint "+parsed.pathname);
+  };
+  try {
+    const base={actor:president,env,databaseFactory:()=>sql,readBody:async()=>({name:"Nouveau tableau",description:"Test",privacy:"PUBLIC"})};
+    let response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/boards")});
+    assert.equal(response.status,200);assert.equal(JSON.parse(response.body).items[0].id,"123456");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"POST"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/boards")});
+    assert.equal(response.status,201);assert.equal(JSON.parse(response.body).board.id,"654321");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/boards/123456/pins")});
+    assert.equal(response.status,200);assert.equal(JSON.parse(response.body).items[0].id,"987654");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"POST"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/pins"),readBody:async()=>({board_id:"123456",title:"Test Pin",image_url:"https://images.example.com/pin.jpg",link:"https://example.com/item"})});
+    assert.equal(response.status,201);
+    const createPin=calls.find(call=>call.url.endsWith("/v5/pins")&&call.method==="POST");
+    assert.equal(createPin.body.board_id,"123456");
+    assert.deepEqual(createPin.body.media_source,{source_type:"image_url",url:"https://images.example.com/pin.jpg",is_standard:true});
+    assert.equal(createPin.body.link,"https://example.com/item");
+    response=responseStub();
+    await handleSocialOAuthRequest({...base,request:{method:"DELETE"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/"+accountId+"/pins/987654")});
+    assert.equal(response.status,200);assert.equal(JSON.parse(response.body).deleted,true);
+    assert.ok(calls.every(call=>call.authorization==="Bearer pinterest-access-token"));
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+test("Pinterest content routes reject accounts not owned by the current President", async()=> {
+  const response=responseStub();
+  const sql={unsafe:async()=>[]};
+  await assert.rejects(
+    ()=>handleSocialOAuthRequest({request:{method:"GET"},response,url:new URL("https://api.example.com/api/social/pinterest/accounts/11111111-1111-4111-8111-111111111111/boards"),actor:president,env:{},databaseFactory:()=>sql}),
+    /Compte Pinterest connecté introuvable/
+  );
+});
+
+test("Pinterest Pin creation rejects non-HTTPS image URLs before contacting Pinterest", async()=> {
+  const originalFetch=globalThis.fetch;
+  const env={INTEGRATION_VAULT_KEY:Buffer.from("01234567890123456789012345678901").toString("base64")};
+  const secret=encryptSecret({accessToken:"pinterest-access-token"},env);
+  const sql={unsafe:async()=>[{id:"11111111-1111-4111-8111-111111111111",scopes:["pins:write"],ciphertext:secret.ciphertext,iv:secret.iv,auth_tag:secret.authTag}]};
+  globalThis.fetch=async()=>{throw new Error("Pinterest should not be called");};
+  try {
+    await assert.rejects(
+      ()=>handleSocialOAuthRequest({request:{method:"POST"},response:responseStub(),url:new URL("https://api.example.com/api/social/pinterest/accounts/11111111-1111-4111-8111-111111111111/pins"),actor:president,env,databaseFactory:()=>sql,readBody:async()=>({board_id:"123",image_url:"http://not-secure.example/pin.jpg"})}),
+      /URL HTTPS/
+    );
+  } finally {globalThis.fetch=originalFetch;}
 });
