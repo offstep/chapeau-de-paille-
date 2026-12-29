@@ -1,0 +1,8 @@
+{
+ "name": "Démo",
+ "stack": "vanilla",
+ "capabilities": ["server-pricing", "merchant-account", "manual-verification"],
+ "modules": ["header-nav", "hero", "category-section", "product-grid", "product-detail", "faq", "footer",
+  "search-filter-sort", "cart", "checkout", "store-pickup", "payment-cod",
+  {"id": "payment-mobile-money", "props": {"recipient_name": "NOM FICTIF", "recipient_number": "NUMERO FICTIF"}}]
+}
