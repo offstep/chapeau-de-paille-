@@ -33,6 +33,28 @@ test("text generation calls fixed provider endpoints and normalizes output", asy
   }
 });
 
+test("text generation accepts the configured 8,192-token output limit", async () => {
+  let request;
+  const adapter = createProviderAdapters({
+    fetchImpl: async (_url, options) => {
+      request = options;
+      return { ok: true, status: 200, text: async () => JSON.stringify({ content: [{ type: "text", text: "ok" }] }) };
+    }
+  }).anthropic;
+  const result = await adapter.execute({
+    toolKey: "generate_text",
+    input: { model: "claude-test", prompt: "hello", maxOutputTokens: 8192 },
+    secret: key
+  });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.parse(request.body).max_tokens, 8192);
+  await assert.rejects(() => adapter.execute({
+    toolKey: "generate_text",
+    input: { model: "claude-test", prompt: "hello", maxOutputTokens: 8193 },
+    secret: key
+  }), /8 192/);
+});
+
 test("search providers normalize results and cap result count", async () => {
   for (const providerId of ["tavily","brave-search"]) {
     const payload=providerId==="tavily"?{results:[{title:"A",url:"https://example.com",content:"snippet"}]}:{web:{results:[{title:"A",url:"https://example.com",description:"snippet"}]}};

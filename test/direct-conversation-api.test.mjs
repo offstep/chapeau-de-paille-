@@ -215,7 +215,7 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
     if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
       return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
     }
-    if (query.startsWith("UPDATE direct_ai_messages SET status='uncertain'")) uncertainUpdate = true;
+    if (query.startsWith("UPDATE direct_ai_messages SET status=$2,error_message=$3")) uncertainUpdate = params[1] === "uncertain";
     return originalUnsafe(query, params);
   };
   const unregister = registerIntegrationAdapter("anthropic", {
@@ -230,8 +230,40 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
         body: JSON.stringify({ message: "Continue" })
       });
       assert.equal(response.status, 502);
-      assert.match((await response.json()).error, /Erreur interne du serveur/);
+      assert.match((await response.json()).error, /Notre API a perdu la confirmation/);
       assert.equal(uncertainUpdate, true);
+    });
+  } finally { unregister(); registerBuiltInIntegrationAdapters(); }
+});
+
+test("direct conversation treats pre-dispatch adapter validation errors as definite local failures", async () => {
+  const { env, database } = createDatabase();
+  const originalUnsafe = database.unsafe.bind(database);
+  let failedUpdate = false;
+  database.unsafe = async (query, params) => {
+    if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
+      return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
+    }
+    if (query.startsWith("UPDATE direct_ai_messages SET status=$2,error_message=$3")) {
+      failedUpdate = params[1] === "failed";
+    }
+    return originalUnsafe(query, params);
+  };
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }),
+    listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    execute: async () => { throw Object.assign(new Error("Limite locale invalide."), { statusCode: 400 }); }
+  });
+  try {
+    await withServer(env, database, async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/direct-conversations/${conversationId}/messages`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "local-validation-1234" },
+        body: JSON.stringify({ message: "Continue" })
+      });
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error, "Limite locale invalide.");
+      assert.equal(failedUpdate, true);
     });
   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
 });
@@ -259,7 +291,7 @@ test("direct conversation records a definite provider rejection as failed", asyn
         body: JSON.stringify({ message: "Continue" })
       });
       assert.equal(response.status, 502);
-      assert.match((await response.json()).error, /Erreur interne du serveur/);
+      assert.equal((await response.json()).error, "Requête refusée.");
       assert.equal(failedUpdate, true);
     });
   } finally { unregister(); registerBuiltInIntegrationAdapters(); }
