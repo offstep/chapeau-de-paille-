@@ -1,0 +1,29 @@
+{
+  "id": "auth-roles",
+  "layer": "features",
+  "name": "Authentification et rôles",
+  "description": "Rôles vérifiés en base.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [
+    "auth",
+    "database"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour auth-roles."
+  ],
+  "code": null
+}
