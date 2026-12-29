@@ -918,12 +918,26 @@ export function createAppServer({ env = process.env, logger = console, databaseF
               secret,
               connection: { id: connection.id, providerId: connection.provider_id }
             });
-          } catch {
-            await sql.unsafe("UPDATE direct_ai_messages SET status='uncertain',error_message='Résultat fournisseur incertain; estimation conservée.' WHERE id=$1", [reservation.messageId]);
-            throw Object.assign(new Error("La connexion a été interrompue pendant l'appel. Le coût éventuel est réservé dans le plafond jusqu'à vérification."), { statusCode: 502 });
+          } catch (error) {
+            // Validation errors happen before fetch dispatch and are definite local failures.
+            // Network/timeout errors after dispatch remain uncertain to avoid duplicate charges.
+            const definiteLocalFailure = Number.isInteger(error?.statusCode) &&
+              error.statusCode >= 400 && error.statusCode < 500;
+            const status = definiteLocalFailure ? "failed" : "uncertain";
+            const messageText = definiteLocalFailure
+              ? String(error.message ?? "La requête a été refusée avant son envoi.")
+              : "Notre API a perdu la confirmation après le démarrage de l'appel. Le résultat n'est pas confirmé; vérifie l'historique avant de réessayer.";
+            await sql.unsafe(
+              "UPDATE direct_ai_messages SET status=$2,error_message=$3 WHERE id=$1",
+              [reservation.messageId,status,messageText]
+            );
+            throw Object.assign(new Error(messageText), {
+              statusCode: definiteLocalFailure ? error.statusCode : 502,
+              publicMessage: messageText
+            });
           }
           if (outcome?.ok !== true || typeof outcome.output?.text !== "string") {
-            const uncertain = !Number.isInteger(outcome?.statusCode) || outcome.statusCode >= 500 || outcome.statusCode === 429;
+            const uncertain = !Number.isInteger(outcome?.statusCode) || outcome.statusCode >= 500;
             const usage = normalizeDirectUsage(conversation.provider_id, outcome?.usage);
             const actualCost = calculateDirectActualCost(usage, pricing.rates);
             const diagnostic = {
@@ -943,7 +957,15 @@ export function createAppServer({ env = process.env, logger = console, databaseF
                 );
               }
             });
-            throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas répondu correctement.")), { statusCode: 502 });
+            const failureMessage = uncertain
+              ? Number.isInteger(outcome?.statusCode)
+                ? `Une erreur HTTP ${outcome.statusCode} a été reçue pendant l'appel. Notre API ne peut pas confirmer le résultat final.`
+                : "Notre API n'a pas reçu de réponse exploitable après le démarrage de l'appel. Le résultat reste à vérifier."
+              : String(outcome?.message ?? "La requête a échoué avant de produire une réponse.");
+            throw Object.assign(new Error(failureMessage), {
+              statusCode: uncertain ? 502 : 502,
+              publicMessage: failureMessage
+            });
           }
           const usage = normalizeDirectUsage(conversation.provider_id, outcome.usage);
           const actualCost = calculateDirectActualCost(usage, pricing.rates);
@@ -1237,7 +1259,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const status = error.statusCode ?? (error instanceof SyntaxError ? 400 : 500);
       if (status >= 500) logger.error?.("Chapeau de Paille API error:", error);
       return sendJson(response, status, {
-        error: status >= 500 ? "Erreur interne du serveur." : error.message,
+        error: typeof error.publicMessage === "string" ? error.publicMessage : status >= 500 ? "Erreur interne du serveur." : error.message,
         ...(error.reservationId ? { reservationId: error.reservationId } : {}),
         ...(error.idempotencyRequestId ? { idempotencyRequestId: error.idempotencyRequestId } : {}),
         ...(error.providerRequestId ? { providerRequestId: error.providerRequestId } : {})
