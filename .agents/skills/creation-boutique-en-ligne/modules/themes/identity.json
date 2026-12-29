@@ -1,0 +1,27 @@
+{
+  "id": "identity",
+  "layer": "themes",
+  "name": "Système d'identité",
+  "description": "Thème éloigné des précédents, avec jetons CSS et variantes conseillées.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Lancer le générateur avec un registre conservé d'une boutique à l'autre.",
+    "Appliquer les variantes conseillées, pas seulement les couleurs."
+  ],
+  "tests": [
+    "../../tests/test_storefront_skill.py : ThemeTests"
+  ],
+  "code": "scripts/generer_theme.py"
+}
