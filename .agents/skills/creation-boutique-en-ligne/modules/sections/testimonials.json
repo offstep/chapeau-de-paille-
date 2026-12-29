@@ -1,0 +1,37 @@
+{
+  "id": "testimonials",
+  "layer": "sections",
+  "name": "Témoignages vérifiés",
+  "description": "N'affiche que les avis marqués vérifiés par la source.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "citations"
+  ],
+  "props": {
+    "reviews": {
+      "type": "array",
+      "default": [],
+      "required": false
+    }
+  },
+  "requires": [
+    "html"
+  ],
+  "requires_capabilities": [
+    "verified-reviews"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Indépendante des autres sections. Rendu HTML en chaîne : en React ou Vue, la réécrire avec les mêmes propriétés.",
+  "integration": [
+    "Importer la fonction de rendu de testimonials depuis lib/sections.js et l'insérer à l'endroit voulu.",
+    "Fournir les données réelles en propriétés."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : rendu échappé et section vide masquée"
+  ],
+  "code": "lib/sections.js"
+}
