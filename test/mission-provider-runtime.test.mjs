@@ -116,7 +116,7 @@ test("mission provider runtime requires model pricing only when API pricing is e
 
 
 test("custom-provider mission runtime consumes the direct rate-limit bucket before dispatch", async () => {
-  const providerId = "custom-apinex-test";
+  const providerId = "custom-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const env = { INTEGRATION_VAULT_KEY: vaultKey };
   const encrypted = encryptSecret({ apiKey: "mock-apinex-secret" }, env);
   const statements = [];
@@ -173,7 +173,7 @@ test("custom-provider mission runtime consumes the direct rate-limit bucket befo
 });
 
 test("custom-provider mission runtime rejects a model ID absent from the live provider catalog", async () => {
-  const providerId = "custom-apinex-model-check";
+  const providerId = "custom-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const env = { INTEGRATION_VAULT_KEY: vaultKey };
   const encrypted = encryptSecret({ apiKey: "mock-apinex-secret" }, env);
   const connection = {
