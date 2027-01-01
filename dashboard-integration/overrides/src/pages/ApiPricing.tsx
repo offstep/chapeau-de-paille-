@@ -117,7 +117,7 @@ export function ApiPricingPage() {
           <p className="mt-1 max-w-2xl text-sm text-muted">{paidAuthorization.enabled
             ? "Activé : le moteur peut sélectionner des modèles payants APInex si le mandat, les budgets et le solde le permettent."
             : "Désactivé : seuls les modèles gratuits APInex éligibles peuvent être utilisés."}</p>
-          <p className="mt-2 text-xs text-muted">Cette autorisation est désactivée par défaut. Elle ne crée aucun budget et ne permet jamais de dépasser les plafonds configurés.</p>
+          <p className="mt-2 text-xs text-muted">Cette autorisation est désactivée par défaut. L'activer enregistre ton accord présidentiel, mais les appels payants restent bloqués tant que les contrôles de solde, de budget et de rapprochement APInex ne sont pas raccordés.</p>
         </div>
         <button type="button" onClick={() => void togglePaidAuthorization()} disabled={paidLoading || paidSaving}
           aria-pressed={paidAuthorization.enabled}
