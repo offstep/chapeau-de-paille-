@@ -1,24 +1,27 @@
-# Implementation Plan: Custom OpenAI-Compatible API
+# Implementation Plan: Custom API SSRF and DNS-Rebinding Hardening
 
-## Architecture
+## Design
 
-- Reuse the existing AES-256-GCM integration secret vault.
-- Store provider metadata (display name, base URL, chosen model) on the integration provider/connection; store only encrypted API credentials in the vault.
-- Add a custom OpenAI-compatible adapter supporting `GET /models` and `POST /chat/completions`.
-- Reuse existing authenticated integration management routes and existing agent/provider/tool permission checks.
-- Ensure mission execution continues through existing budget, token usage and audit governance.
+1. Replace the implicit global-fetch path with a Node HTTPS transport that accepts a validated IP address.
+2. Resolve the provider hostname immediately before each request; reject the entire answer set if any A/AAAA record is not globally routable.
+3. Connect to one address from that validated set using a custom DNS lookup callback. Keep the original hostname for TLS SNI and certificate validation.
+4. Use a positive global-unicast policy implemented with explicit special-use range blocks, including IPv4-mapped IPv6.
+5. Preserve no-redirect behavior by using the low-level HTTPS client (which does not auto-follow redirects).
+6. Keep strict timeout and response-size limits; destroy the request when the byte limit is exceeded.
+7. Inject resolver and transport in unit tests so tests never contact external providers.
 
-## Security
+## Threat model
 
-- Require HTTPS; reject URL credentials, query/hash, non-standard ports, localhost and private DNS answers.
-- Disable redirects and bound timeouts and response size.
-- Do not log provider response bodies or credentials.
-- DNS pre-validation alone is not sufficient against rebinding; before production use, pin the resolved address or route custom-provider egress through a controlled proxy.
+- Attacker controls provider URL or DNS zone.
+- Attacker changes DNS answers between validation and connection (rebinding).
+- Attacker returns mixed public/private A/AAAA answers.
+- Attacker returns redirects to loopback, cloud metadata or private network targets.
+- Attacker returns oversized bodies, slow responses, malformed JSON or errors containing credentials.
+- Defenses: URL policy, all-answer validation, address pinning, TLS hostname verification, no redirects, timeout, byte cap, sanitized error mapping and isolated tests.
 
-## Delivery
+## Verification
 
-1. Adapter and unit tests (implemented in this branch).
-2. Backend custom-provider create/test/model-list and governed execution routes.
-3. UI form and safe connection status.
-4. Backend/UI integration tests and CI.
-5. Draft PR review; no merge or deployment without explicit approval.
+- Unit tests for special-use IPv4/IPv6 blocks and DNS rebinding.
+- Review the HTTPS transport's lookup callback and TLS servername behavior.
+- Run `npm test`, `npm run check`, and CI on the exact PR head.
+- Do not merge or deploy until remaining provider runtime and backend authorization tasks are complete.
