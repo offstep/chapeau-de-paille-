@@ -790,8 +790,18 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             : await adapter.test({ connection, secret, env });
         if (!outcome || typeof outcome.ok !== "boolean") throw Object.assign(new Error("Réponse invalide de l'adaptateur fournisseur."), { statusCode: 502 });
         const status = outcome.ok ? "connected" : "error";
+        if (!outcome.ok && customProvider) {
+          console.warn("Custom provider connection test failed", {
+            connectionId,
+            diagnosticCode: typeof outcome.diagnosticCode === "string" ? outcome.diagnosticCode : "PROVIDER_REJECTED",
+            statusCode: Number.isInteger(outcome.statusCode) ? outcome.statusCode : null
+          });
+        }
         await sql.unsafe("UPDATE integration_connections SET status=$2,last_tested_at=now(),updated_at=now() WHERE id=$1", [connectionId,status]);
-        return sendJson(response, 200, { connection_id: connectionId, status, message: typeof outcome.message === "string" ? outcome.message.slice(0,500) : (outcome.ok ? "Connexion vérifiée." : "Échec de vérification.") });
+        return sendJson(response, 200, { connection_id: connectionId, status,
+          message: typeof outcome.message === "string" ? outcome.message.slice(0,500) : (outcome.ok ? "Connexion vérifiée." : "Échec de vérification."),
+          ...(typeof outcome.diagnosticCode === "string" ? { diagnosticCode: outcome.diagnosticCode } : {})
+        });
       }
 
       const apiKeyConnect = url.pathname.match(/^\/api\/integrations\/([^/]+)\/api-key$/);
