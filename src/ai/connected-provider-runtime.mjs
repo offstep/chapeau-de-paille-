@@ -43,7 +43,9 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
   if (!admission.allowed) {
     throw Object.assign(new Error(admission.reason === "paid_models_disabled"
       ? "Les modèles payants APInex sont désactivés par le Président."
-      : "Le modèle n'est pas autorisé par la politique APInex-only."), { statusCode: 403 });
+      : admission.reason === "paid_spending_controls_unavailable"
+        ? "Appel payant bloqué : les contrôles de solde, de budget et de rapprochement APInex ne sont pas encore raccordés."
+        : "Le modèle n'est pas autorisé par la politique APInex-only."), { statusCode: 403 });
   }
   const claim = await claimInferenceRequest(database, { agentId, idempotencyKey, requestHash: hashInferenceRequest({ model: providerId + ":" + model, input: prompt, maxOutputTokens, missionId }) });
   if (claim.kind === "replay") return claim.response;
