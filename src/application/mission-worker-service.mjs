@@ -211,6 +211,7 @@ export async function processNextMissionRun({
       failureCode: failure.code,
       errorName: typeof error?.name === "string" ? error.name.slice(0, 80) : "Error",
       errorCode: diagnosticCode,
+      providerStage: typeof error?.providerStage === "string" ? error.providerStage : null,
       statusCode: Number.isInteger(Number(error?.statusCode)) ? Number(error.statusCode) : null,
       providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null
     });
