@@ -12,6 +12,18 @@ type Mission = {
   unit_name?: string;
   lead_agent_name?: string;
   created_at?: string;
+  ai_provider_name?: string;
+  ai_provider_id?: string;
+  ai_model?: string;
+};
+
+type ProviderOption = {
+  connectionId: string;
+  providerId: string;
+  providerName: string;
+  displayName: string;
+  models: Array<{ id: string; name: string; pricingConfigured?: boolean }>;
+  modelError?: string;
 };
 
 type WorkspaceApi = {
@@ -50,6 +62,14 @@ export function DirectMissionsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [providers, setProviders] = useState<ProviderOption[]>([]);
+  const [selectedConnectionId, setSelectedConnectionId] = useState("");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(true);
+
+  const availableProviders = providers.filter(provider => provider.models.some(model => model.pricingConfigured === true));
+  const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
+  const availableModels = selectedProvider?.models.filter(model => model.pricingConfigured === true) ?? [];
 
   async function refresh(initial = false) {
     if (initial) setLoading(true); else setRefreshing(true);
@@ -65,12 +85,25 @@ export function DirectMissionsPage() {
     }
   }
 
-  useEffect(() => { void refresh(true); }, []);
+  useEffect(() => {
+    void refresh(true);
+    void api.directAi.catalog().then(catalog => {
+      const rows = Array.isArray(catalog.providers) ? catalog.providers : [];
+      setProviders(rows);
+      const first = rows.find(provider => provider.models.some(model => model.pricingConfigured === true));
+      if (first) {
+        setSelectedConnectionId(first.connectionId);
+        setSelectedModel(first.models.find(model => model.pricingConfigured === true)?.id ?? "");
+      }
+    }).catch(cause => {
+      setError(cause instanceof Error ? cause.message : "Impossible de charger les fournisseurs IA.");
+    }).finally(() => setCatalogLoading(false));
+  }, []);
 
   async function launchMission(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanObjective = objective.trim();
-    if (cleanObjective.length < 3 || launching) return;
+    if (cleanObjective.length < 3 || launching || !selectedProvider || !selectedModel) return;
     setLaunching(true);
     setError("");
     setNotice("");
@@ -81,7 +114,10 @@ export function DirectMissionsPage() {
         instructions: "",
         priority: "normal",
         status: "proposed",
-        required_capabilities: []
+        required_capabilities: [],
+        ai_provider_connection_id: selectedProvider.connectionId,
+        ai_provider_id: selectedProvider.providerId,
+        ai_model: selectedModel
       });
       setObjective("");
       let routeError = "";
@@ -92,7 +128,7 @@ export function DirectMissionsPage() {
         } else {
           const agent = routed.agents?.[0]?.name;
           const pole = routed.pole?.name;
-          setNotice("Mission confiée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + ". Elle attend maintenant le worker d'exécution.");
+          setNotice("Mission confiée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ".");
         }
       } catch (cause) {
         routeError = cause instanceof Error ? cause.message : "Routage indisponible.";
@@ -133,9 +169,28 @@ export function DirectMissionsPage() {
             placeholder="Ex. Analyse le marché des chaussures au Bénin et identifie les trois meilleures opportunités commerciales…"
             className="w-full resize-y rounded-2xl border border-line bg-raised px-4 py-3 text-sm leading-6 outline-none transition focus:border-accent"
           />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs font-medium text-muted">
+              Fournisseur IA
+              <select aria-label="Fournisseur IA" value={selectedConnectionId} disabled={catalogLoading || availableProviders.length === 0} onChange={event => {
+                const next = availableProviders.find(provider => provider.connectionId === event.target.value);
+                setSelectedConnectionId(event.target.value);
+                setSelectedModel(next?.models.find(model => model.pricingConfigured === true)?.id ?? "");
+              }} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
+                {availableProviders.length === 0 ? <option value="">Aucun fournisseur prêt</option> : availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-muted">
+              Modèle
+              <select aria-label="Modèle IA" value={selectedModel} disabled={!selectedProvider || availableModels.length === 0} onChange={event => setSelectedModel(event.target.value)} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
+                {availableModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
+              </select>
+            </label>
+          </div>
+          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté, testé et tarifé n'est prêt. Configure un fournisseur dans Intégrations et renseigne sa tarification avant de lancer une mission.</p>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-muted">Agent et pôle attribués automatiquement. Le modèle IA dépend actuellement de la configuration du worker.</p>
-            <button type="submit" disabled={launching || objective.trim().length < 3} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+            <p className="text-xs leading-5 text-muted">Agent et pôle attribués automatiquement. Le fournisseur et le modèle choisis sont enregistrés avec la mission.</p>
+            <button type="submit" disabled={launching || objective.trim().length < 3 || !selectedProvider || !selectedModel || catalogLoading} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
               {launching ? <><lu.LuLoaderCircle className="size-4 animate-spin" />Lancement…</> : <><lu.LuZap className="size-4" />Lancer la mission</>}
             </button>
           </div>
@@ -163,11 +218,12 @@ export function DirectMissionsPage() {
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               <span>{mission.lead_agent_name || "Agent à attribuer"}</span>
               <span>{mission.unit_name || "Pôle à déterminer"}</span>
+              {mission.ai_provider_name && <span>{mission.ai_provider_name} · {mission.ai_model}</span>}
               {mission.created_at && <span>{new Date(mission.created_at).toLocaleDateString()}</span>}
             </div>
           </article>)}
         </div>}
     </section>
-    <p className="px-1 text-xs text-muted">Le lancement crée la mission puis demande son routage. Aucun résultat d'exécution n'est annoncé tant que le worker IA ne l'a pas réellement produit.</p>
+    <p className="px-1 text-xs text-muted">Le fournisseur et le modèle sont validés côté serveur, puis transmis au worker. Le coût est contrôlé avec le budget de l'agent et la tarification configurée.</p>
   </div>;
 }
