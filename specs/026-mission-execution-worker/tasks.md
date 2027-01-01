@@ -7,6 +7,7 @@
 - [x] Revalidate agent status and runtime identity at reservation time.
 - [x] Enforce each mission's optional positive budget atomically across all assigned agents while keeping the global ceiling unlimited.
 - [x] Record success, failure and blocked reconciliation states in mission/run/work-item records and audit events.
+- [x] Preserve six-decimal USD precision for recorded run costs.
 - [x] Add tests for token validation, prompt boundaries and idle queue behavior.
 - [ ] Wire the dedicated worker route and run the full CI suite.
 - [ ] Configure worker secret and model in the hosting environment (operator action).
