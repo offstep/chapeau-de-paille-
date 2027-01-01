@@ -22,6 +22,15 @@ BEGIN
   END IF;
   SELECT * INTO g FROM ai_usage_global_budget WHERE singleton = true FOR UPDATE;
   IF NOT FOUND OR NOT g.enabled THEN RAISE EXCEPTION 'Global AI usage budget is disabled'; END IF;
+  PERFORM 1 FROM agents WHERE id=p_agent_id AND status='active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Agent is not active'; END IF;
+  PERFORM 1 FROM agent_runtime_identities WHERE agent_id=p_agent_id AND status='active' FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM 1 FROM agent_service_credentials
+    WHERE agent_id=p_agent_id AND revoked_at IS NULL AND expires_at>now()
+    ORDER BY created_at DESC LIMIT 1 FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Agent runtime identity is not active'; END IF;
+  END IF;
   SELECT * INTO a FROM ai_usage_agent_budgets WHERE agent_id = p_agent_id FOR UPDATE;
   IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'AI usage is disabled for this agent'; END IF;
   IF NOT (p_model = ANY(a.allowed_models)) THEN RAISE EXCEPTION 'Model is not allowed for this agent'; END IF;
