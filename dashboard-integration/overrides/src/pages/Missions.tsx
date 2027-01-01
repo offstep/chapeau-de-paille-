@@ -36,7 +36,7 @@ const statusStyles: Record<string, string> = {
   cancelled: "border-line bg-raised text-muted"
 };
 
-function titleFromObjective(objective: string) {
+export function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
   return (firstLine || objective.trim()).slice(0, 180);
 }
