@@ -32,7 +32,7 @@ type DirectAiCatalogApi = {
 
 type WorkspaceApi = {
   createMission: (input: Record<string, unknown>) => Promise<{ id: string; [key: string]: unknown }>;
-  routeMission: (id: string) => Promise<{ routed?: boolean; staffed?: boolean; pole?: { name?: string }; agents?: Array<{ name?: string }> }>;
+  routeMission: (id: string) => Promise<{ routed?: boolean; staffed?: boolean; pole?: { name?: string }; agents?: Array<{ name?: string }>; execution?: { status?: string; error?: string; code?: string; result?: { text?: string } } }>;
 };
 
 const statusLabels: Record<string, string> = {
@@ -131,7 +131,15 @@ export function DirectMissionsPage() {
         } else {
           const agent = routed.agents?.[0]?.name;
           const pole = routed.pole?.name;
-          setNotice("Mission confiée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ".");
+          const execution = routed.execution;
+          if (execution?.status === "succeeded") {
+            setNotice("Mission exécutée automatiquement" + (agent ? " par " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ".");
+          } else if (execution?.status === "blocked" || execution?.status === "failed") {
+            setNotice("Mission attribuée automatiquement" + (agent ? " à " + agent : "") + ", mais l'exécution est " + (execution.status === "blocked" ? "bloquée" : "en échec") + ".");
+            if (execution.error) setError(execution.error);
+          } else {
+            setNotice("Mission attribuée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ". État : " + (execution?.status ?? "en attente") + ".");
+          }
         }
       } catch (cause) {
         routeError = cause instanceof Error ? cause.message : "Routage indisponible.";
