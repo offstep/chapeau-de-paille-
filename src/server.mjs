@@ -229,7 +229,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const database = getDatabase(env);
         const savedBudget = await database.begin(async transaction => {
           const globalBudget = await transaction.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true FOR UPDATE");
-          if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
+          if (budget.enabled && globalBudget[0]?.enabled && Number(globalBudget[0].monthly_limit_micro_usd) > 0 && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
             throw Object.assign(new Error("Le plafond de l’agent ne peut pas dépasser le plafond global."), { statusCode: 400 });
           }
           const agent = await transaction.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [agentBudgetMatch[1]]);
