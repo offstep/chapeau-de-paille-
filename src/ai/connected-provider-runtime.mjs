@@ -29,13 +29,29 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
   try {
     outcome = await adapter.execute({ toolKey: "generate_text", input: { prompt, model, maxOutputTokens }, secret, connection: { id: connectionId, providerId } });
   } catch (error) {
+    const providerStatusCode = Number(error?.statusCode);
+    const definiteRejection = Number.isInteger(providerStatusCode) && providerStatusCode >= 400 && providerStatusCode < 500;
+    const diagnosticCode = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code)
+      ? error.code
+      : null;
+    if (definiteRejection) {
+      await markInferenceRequest(database, claim.id, "failed", "provider_rejected");
+      throw Object.assign(new Error("Le fournisseur a refusé la requête : " + String(error?.message ?? "requête non acceptée").slice(0, 180)), {
+        statusCode: 502, providerRejected: true, providerStatusCode, diagnosticCode
+      });
+    }
     await markInferenceRequest(database, claim.id, "ambiguous", "provider_outcome_uncertain");
-    throw Object.assign(new Error("Réponse fournisseur incertaine. La mission est bloquée pour éviter un second appel facturable."), { statusCode: 503, idempotencyRequestId: claim.id });
+    throw Object.assign(new Error("Réponse fournisseur incertaine. La mission est bloquée pour éviter un second appel facturable."), {
+      statusCode: 503, idempotencyRequestId: claim.id, providerStatusCode: Number.isInteger(providerStatusCode) ? providerStatusCode : null, diagnosticCode
+    });
   }
   if (outcome?.ok !== true || typeof outcome.output?.text !== "string" || !outcome.output.text.trim()) {
     const definite = Number.isInteger(outcome?.statusCode) && outcome.statusCode >= 400 && outcome.statusCode < 500;
     await markInferenceRequest(database, claim.id, definite ? "failed" : "ambiguous", definite ? "provider_rejected" : "provider_response_uncertain");
-    throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas confirmé de réponse exploitable.").slice(0, 300)), { statusCode: definite ? 502 : 503, ...(definite ? {} : { idempotencyRequestId: claim.id }) });
+    throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas confirmé de réponse exploitable.").slice(0, 240)), {
+      statusCode: definite ? 502 : 503,
+      ...(definite ? { providerRejected: true, providerStatusCode: outcome.statusCode } : { idempotencyRequestId: claim.id })
+    });
   }
   const usage = normalizeDirectUsage(providerId, outcome.usage);
   const actualCostMicroUsd = pricingEnabled && usage ? calculateDirectActualCost(usage, estimate.rates) : null;
