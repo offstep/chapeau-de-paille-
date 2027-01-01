@@ -61,9 +61,9 @@ function extractText(data) {
   return "";
 }
 
-export function createCustomOpenAiAdapter({ fetchImpl = fetch, timeoutMs = 12000 } = {}) {
+export function createCustomOpenAiAdapter({ fetchImpl = fetch, lookupImpl = lookup, timeoutMs = 12000 } = {}) {
   async function request({ baseUrl, apiKey, path = "/models", method = "GET", body }) {
-    const safeBase = await validateCustomBaseUrl(baseUrl);
+    const safeBase = await validateCustomBaseUrl(baseUrl, lookupImpl);
     if (typeof apiKey !== "string" || apiKey.trim().length < 8 || apiKey.length > 4096) {
       throw httpError("Clé API absente ou invalide.", 400);
     }
