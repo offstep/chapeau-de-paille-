@@ -8,7 +8,7 @@ const response = (status, value) => ({ status, body: JSON.stringify(value) });
 test("custom API base URL requires HTTPS and globally routable public DNS", async () => {
   await assert.rejects(validateCustomBaseUrl("http://api.example.com", publicLookup), /HTTPS/);
   await assert.rejects(validateCustomBaseUrl("https://localhost", publicLookup), /HTTPS/);
-  for (const address of ["127.0.0.1","10.0.0.1","169.254.1.1","100.64.0.1","192.0.2.1","198.18.0.1","203.0.113.10","224.0.0.1","::1","fc00::1","fe80::1","2001:db8::1","::ffff:127.0.0.1"]) {
+  for (const address of ["127.0.0.1","10.0.0.1","169.254.1.1","100.64.0.1","192.0.2.1","198.18.0.1","203.0.113.10","224.0.0.1","::1","fc00::1","fe80::1","2001:db8::1","::ffff:127.0.0.1","::ffff:8.8.8.8","64:ff9b::808:808","4000::1"]) {
     await assert.rejects(validateCustomBaseUrl("https://api.example.com", async () => [{ address }]), /adresses IP publiques/);
   }
   assert.equal(await validateCustomBaseUrl("https://api.example.com/v1/", publicLookup), "https://api.example.com/v1");
