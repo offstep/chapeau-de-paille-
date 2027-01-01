@@ -84,6 +84,7 @@ export function DirectMissionsPage() {
         required_capabilities: []
       });
       setObjective("");
+      let routeError = "";
       try {
         const routed = await workspace.routeMission(mission.id);
         if (routed.staffed === false) {
@@ -94,12 +95,11 @@ export function DirectMissionsPage() {
           setNotice("Mission confiée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + ". Elle attend maintenant le worker d'exécution.");
         }
       } catch (cause) {
-        const reason = cause instanceof Error ? cause.message : "Routage indisponible.";
+        routeError = cause instanceof Error ? cause.message : "Routage indisponible.";
         setNotice("Mission enregistrée, mais elle n'a pas pu être confiée à un agent.");
-        await refresh();
-        setError(reason);
       }
-      if (!error) await refresh();
+      await refresh();
+      if (routeError) setError(routeError);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "La création de la mission a échoué.");
     } finally {
