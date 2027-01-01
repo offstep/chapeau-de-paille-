@@ -122,11 +122,32 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const objective = clean(b.objective,3,3000,"Objectif de mission obligatoire.");
     const status = statuses.mission.includes(b.status) ? b.status : "draft";
     const priority = ["low","normal","high","urgent"].includes(b.priority)?b.priority:"normal";
+    const providerConnectionId = b.ai_provider_connection_id ?? null;
+    const providerId = b.ai_provider_id ?? null;
+    const model = b.ai_model ?? null;
+    if ((providerConnectionId || providerId || model) && !(providerConnectionId && providerId && model)) fail("Le fournisseur, la connexion et le modèle doivent être sélectionnés ensemble.");
+    if (providerConnectionId) {
+      if (!UUID.test(providerConnectionId) || typeof providerId !== "string" || !/^[a-zA-Z0-9._:-]{1,100}$/.test(providerId) ||
+          typeof model !== "string" || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) fail("Sélection du fournisseur IA invalide.");
+      const connections = await sql.unsafe("SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",[providerConnectionId]);
+      const connection = connections[0];
+      if (!connection || connection.provider_id !== providerId || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) fail("La connexion fournisseur doit être active et testée avant de lancer une mission.",409);
+      const { getIntegrationAdapter } = await import("../integrations/adapter-registry.mjs");
+      const { decryptSecret } = await import("../integrations/secret-vault.mjs");
+      const { getDirectAiPricingConfig, estimateDirectCostMicroUsd } = await import("../integrations/direct-conversation.mjs");
+      const adapter = getIntegrationAdapter(providerId);
+      if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") fail("Ce fournisseur ne prend pas en charge les missions IA.",501);
+      const secret = decryptSecret(connection);
+      const models = await adapter.listModels({secret,connection:{id:providerConnectionId,providerId}});
+      if (!models.some(item => item.id === model)) fail("Le modèle choisi ne figure plus dans le catalogue fournisseur.",409);
+      const config = getDirectAiPricingConfig();
+      estimateDirectCostMicroUsd({providerId,model,prompt:objective,maxOutputTokens:2048,pricing:config.pricing});
+    }
     const id = randomUUID();
     const mission = await sql.begin(async tx => {
       const requiredCapabilities = Array.isArray(b.required_capabilities) ? [...new Set(b.required_capabilities.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean))].slice(0,30) : [];
-      const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress,required_capabilities) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,$8,$9,$10,0,$11::jsonb) RETURNING *",
-        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null,JSON.stringify(requiredCapabilities)]);
+      const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress,required_capabilities,ai_provider_connection_id,ai_provider_id,ai_model) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,$8,$9,$10,0,$11::jsonb,$12,$13,$14) RETURNING *",
+        [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null,JSON.stringify(requiredCapabilities),providerConnectionId,providerId,model]);
       await audit(tx,actor,"mission.created","mission",id,{title,status,priority,requiredCapabilities,assignedAgents:0}); return rows[0];
     });
     return { status: 201, payload: { mission } };
