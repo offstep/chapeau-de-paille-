@@ -41,7 +41,7 @@ These entries are a snapshot of open PRs observed on 2026-12-26. The GitHub acco
 ## New task reservations
 
 
-| CDP-2027-0101-001 | gpt6-session-2027-01-01-a | reserved | `feat/028-apinex-paid-model-governance` → `main` | pending | c9e53ec3c6769a991a398bd8db2075b310c39467 | `src/ai/apinex-paid-model-policy.mjs`, `test/apinex-paid-model-policy.test.mjs`, `dashboard-integration/overrides/src/pages/ApiPricing.tsx`, new APInex paid-authorization migration and isolated route module; server/runtime integration explicitly blocked pending PR #68 ownership reconciliation | #68, #88 | 2027-01-01T22:00:00Z | President said “Vas-y” to proceed with the approved plan. Safe isolated policy/UI work only until PR #68 overlap is resolved; no merge, deploy, production migration, provider activation or paid API call authorized. |
+| CDP-2027-0101-001 | gpt6-session-2027-01-01-a | in_progress | `feat/028-apinex-paid-model-governance` → `main` | pending | 28d0fe94fcb41c043b7e9630442d4369f3787bde | `src/domain/apinex-model-policy.mjs`, `test/apinex-model-policy.test.mjs`, `migrations/030_apinex_model_authorization.sql`; dashboard/API/runtime wiring blocked pending PR #68 ownership reconciliation | #68, #88 | 2027-01-01T22:20:00Z | Added fail-closed APInex model tier policy, unit tests, and additive setting migration. Tests not yet executed. PR #68 coordination comment posted; no response yet. No merge, deploy, production migration, provider activation or paid API call authorized. |
 
 Reservation recorded for the APInex paid-model authorization feature. Runtime/server integration remains blocked until PR #68 overlap is coordinated.
 
