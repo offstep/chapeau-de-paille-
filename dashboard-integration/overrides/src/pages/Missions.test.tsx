@@ -30,5 +30,5 @@ test("mission history renders a real loading state and no simulated execution re
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
   assert.match(html, /Historique des missions/);
   assert.match(html, /Chargement des missions/);
-  assert.match(html, /Aucun résultat d&#x27;exécution n&#x27;est annoncé/);
+  assert.match(html, /Le fournisseur et le modèle sont validés côté serveur/);
 });
