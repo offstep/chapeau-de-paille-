@@ -187,7 +187,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
         await audit(tx,actor,"mission.archived","mission",id,{previousStatus:target[0].status});
         return rows[0];
       }
-      const restoredStatus = target[0].result ? "completed" : "proposed";
+      const restoredStatus = target[0].result?.text ? "completed" : "proposed";
       const rows = await tx.unsafe("UPDATE missions SET status=$2,updated_at=now() WHERE id=$1 RETURNING *", [id,restoredStatus]);
       await audit(tx,actor,"mission.restored","mission",id,{status:restoredStatus});
       return rows[0];
