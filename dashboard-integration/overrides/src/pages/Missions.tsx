@@ -196,7 +196,7 @@ export function DirectMissionsPage() {
               <select aria-label="Fournisseur IA" value={selectedConnectionId} disabled={catalogLoading || availableProviders.length === 0} onChange={event => {
                 const next = availableProviders.find(provider => provider.connectionId === event.target.value);
                 setSelectedConnectionId(event.target.value);
-                setSelectedModel(next?.models[0]?.id ?? "");
+                setSelectedModel("");
               }} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
                 <option value="">{catalogLoading ? "Chargement des fournisseurs…" : availableProviders.length === 0 ? "Aucun fournisseur prêt" : "Choisir un fournisseur connecté"}</option>
                 {availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
