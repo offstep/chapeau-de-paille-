@@ -148,7 +148,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
       const requiredCapabilities = Array.isArray(b.required_capabilities) ? [...new Set(b.required_capabilities.filter(x=>typeof x==="string").map(x=>x.trim()).filter(Boolean))].slice(0,30) : [];
       const rows = await tx.unsafe("INSERT INTO missions(id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,due_at,progress,required_capabilities,ai_provider_connection_id,ai_provider_id,ai_model) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,$8,$9,$10,0,$11::jsonb,$12,$13,$14) RETURNING *",
         [id,title,objective,clean(b.instructions??"",0,5000,"Instructions trop longues."),status,priority,b.unit_id||null,b.project_id||null,b.budget_limit??null,b.due_at??null,JSON.stringify(requiredCapabilities),providerConnectionId,providerId,model]);
-      await audit(tx,actor,"mission.created","mission",id,{title,status,priority,requiredCapabilities,assignedAgents:0}); return rows[0];
+      await audit(tx,actor,"mission.created","mission",id,{title,status,priority,requiredCapabilities,assignedAgents:0,providerId,model}); return rows[0];
     });
     return { status: 201, payload: { mission } };
   }
