@@ -1,5 +1,4 @@
 import { timingSafeEqual } from "node:crypto";
-import { runOpenAiForAgent } from "../ai/openai-runtime.mjs";
 import { runConnectedProviderForAgent } from "../ai/connected-provider-runtime.mjs";
 
 const MAX_OUTPUT_TOKENS = 2048;
