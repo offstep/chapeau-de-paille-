@@ -9,7 +9,8 @@ import { Overview } from "./pages/Overview";
 import { CommandCenterPage } from "./pages/CommandCenter";
 import { SkillUsagePage } from "./pages/SkillUsage";
 import { Settings } from "./pages/Settings";
-import { OrganisationPage, AgentsPage, MissionsPage, SkillsPage, ActivityPage, CompaniesPage, ReportsPage } from "./pages/ConnectedSections";
+import { OrganisationPage, AgentsPage, SkillsPage, ActivityPage, CompaniesPage, ReportsPage } from "./pages/ConnectedSections";
+import { DirectMissionsPage } from "./pages/Missions";
 import { IntegrationsPage } from "./pages/Integrations";
 import { SocialStudioPage } from "./pages/SocialStudio";
 import { api } from "./services";
@@ -24,7 +25,7 @@ function Dashboard() {
   useEffect(() => enableTilt(), []);
   useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);
   const path = parts[0] ?? "";
-  const pages: Record<string, () => ReactElement> = { "centre-commande": CommandCenterPage, consommation: SkillUsagePage, organisation: OrganisationPage, agents: AgentsPage, missions: MissionsPage, skills: SkillsPage, integrations: IntegrationsPage, social: SocialStudioPage, activite: ActivityPage, entreprises: CompaniesPage, rapports: ReportsPage };
+  const pages: Record<string, () => ReactElement> = { "centre-commande": CommandCenterPage, consommation: SkillUsagePage, organisation: OrganisationPage, agents: AgentsPage, missions: DirectMissionsPage, skills: SkillsPage, integrations: IntegrationsPage, social: SocialStudioPage, activite: ActivityPage, entreprises: CompaniesPage, rapports: ReportsPage };
   const Page = path === "" ? Overview : path === "parametres" ? Settings : pages[path] ?? null;
   return <Layout>{Page ? <Page /> : <Empty title="Cette section n’est pas encore reliée au backend." hint="Les modules seront activés lorsqu’ils disposeront de routes API réelles." />}</Layout>;
 }
