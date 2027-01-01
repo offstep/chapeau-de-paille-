@@ -76,3 +76,15 @@
 - T032-T040 livrent le contrôle présidentiel et le rollout.
 - Les tâches marquées [P] ne sont parallélisables qu'après réservation de fichiers distincts et confirmation qu'aucune PR active ne les touche.
 - Aucun déploiement, merge, migration de production, activation de wallet ou appel payant réel n'est autorisé par cette liste seule.
+
+## Execution log — 2027-01-01
+
+- **T001–T004:** reservation recorded on implementation branch `feat/028-apinex-paid-model-governance`; all 54 files and 88 commits in PR #68 were inspected. The PR has shared-file and migration-history conflicts with current `main`. A coordination comment was posted; the PR owner has not responded yet. The President approved the specification and plan with « Vas-y ».
+- **T005/T006 (partial):** fixed-endpoint APInex adapter and contract tests added in PR #89. Adapter uses `https://api.apinex.bond/v1`, Bearer authentication, `GET /models`, and `POST /chat/completions`. It is not yet registered in the shared adapter registry because that file overlaps PR #68.
+- **T009:** fail-closed model-tier policy and tests added. Tests distinguish trusted catalogue `free` and `paid` tiers; the paid authorization defaults to false.
+- **T011:** additive migration `030_apinex_model_authorization.sql` added with a separate singleton setting, default false. It has not been applied to any database.
+- **T012 (partial):** President-only application service added with transactional persistence and audit event. Isolated service tests passed in CI.
+- **T013 (partial):** isolated HTTP handler and tests added for `GET/PUT /api/admin/apinex-paid-model-authorization`; it is not yet registered in `src/server.mjs` because that file overlaps PR #68.
+- **T015 (partial):** Tarifs page updated with a second control « Autoriser les modèles payants APInex », including loading/saving/error/success states and budget warnings. It calls the new endpoint, which remains unavailable until T013 is registered in the main server.
+- **CI evidence:** isolated policy/migration, service, adapter (after usage-field correction), and route-handler commits passed GitHub Actions. An intermediate adapter run failed because the test expected camelCase usage fields; the adapter and test were corrected to the existing shared usage-normalizer contract, and subsequent runs passed. CI for the latest Tarifs UI + registry head `d124401e5d8b237e15ec876300ede9066eca98d4` is still running; do not claim the UI build passed until those checks finish.
+- **Still blocked:** shared server route registration, adapter registration, APInex-only runtime enforcement and worker changes await PR #68 ownership/dependency reconciliation. No production migration, provider activation, deployment, merge, secret change or paid API request has been performed.
