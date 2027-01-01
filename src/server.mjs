@@ -750,6 +750,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (connectionId && request.method === "POST" && connectionPath.length === 5 && ["test","refresh"].includes(connectionPath[4])) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        if (connectionPath[4] === "test") {
+          const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+          await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId, action: "test" });
+        }
         const rows = await sql.unsafe("SELECT c.id,c.status,c.provider_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
         if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
         const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
@@ -830,6 +834,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "POST" && customModels) {
         requirePermission(actor,ACTION.MANAGE_INTEGRATIONS);
         const sql = databaseFactory(env);
+        const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+        await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId: customModels[1], action: "models" });
         const rows = await sql.unsafe("SELECT c.metadata,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 AND c.auth_type='custom' AND c.status<>'revoked' LIMIT 1",[customModels[1]]);
         if (!rows[0] || !rows[0].ciphertext) throw Object.assign(new Error("Connexion personnalisée introuvable ou inactive."),{statusCode:404});
         const {decryptSecret} = await import("./integrations/secret-vault.mjs");
