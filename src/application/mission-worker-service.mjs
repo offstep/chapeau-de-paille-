@@ -121,10 +121,12 @@ export async function processNextMissionRun({
     `, [missionId]);
     const item = rows[0];
     if (!item) return null;
-    const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id && item.ai_model);
-    const hasLegacyProvider = !item.ai_provider_connection_id && legacyProviderConfigured;
+    const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id === "apinex" && item.ai_model);
+    // APInex is the only permitted model gateway. Legacy direct-provider fallback is disabled.
+    const hasLegacyProvider = false;
     const blockedReason = !item.agent_active ? ["agent_inactive", "L'agent affecté n'est pas actif."]
-      : !hasMissionProvider && !hasLegacyProvider ? ["ai_provider_not_configured", "Aucun fournisseur IA n'est sélectionné ou configuré pour cette mission."]
+      : !hasMissionProvider && item.ai_provider_id && item.ai_provider_id !== "apinex" ? ["ai_provider_not_allowed", "Politique APInex-only : sélectionne une connexion APInex vérifiée."]
+      : !hasMissionProvider && !hasLegacyProvider ? ["ai_provider_not_configured", "Aucune connexion APInex vérifiée n'est sélectionnée pour cette mission."]
       : null;
     if (blockedReason) {
       await tx.unsafe("UPDATE orchestration_runs SET status='blocked',error_code=$2,error_summary=$3,completed_at=now(),updated_at=now() WHERE id=$1 AND status='queued'", [item.run_id, blockedReason[0], blockedReason[1]]);
