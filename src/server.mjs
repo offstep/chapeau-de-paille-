@@ -669,6 +669,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const category = typeof body.category === "string" ? body.category.trim().slice(0,80) : "other";
         const authType = ["api_key","oauth","mcp","manual"].includes(body.auth_type) ? body.auth_type : null;
         const description = typeof body.description === "string" ? body.description.trim().slice(0,1000) : "";
+        if (["openai","anthropic","google-gemini","mistral","deepseek","xai"].includes(id) || id.startsWith("custom-")) {
+          throw Object.assign(new Error("Politique APInex-only : les fournisseurs IA directs et personnalisés ne peuvent plus être ajoutés."), { statusCode: 403 });
+        }
         if (!/^[a-z0-9][a-z0-9._-]{1,100}$/.test(id)) throw Object.assign(new Error("Identifiant invalide : utilisez 2 à 101 caractères alphanumériques, points, tirets ou underscores."), { statusCode: 400 });
         if (name.length < 2 || !authType) throw Object.assign(new Error("Nom et type d'authentification valides obligatoires."), { statusCode: 400 });
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
@@ -684,21 +687,21 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "GET" && url.pathname === "/api/integrations/catalog") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const integrations = await sql.unsafe("SELECT id, name, category, auth_type, status, description, metadata FROM integration_providers ORDER BY category, name");
+        const integrations = await sql.unsafe("SELECT id, name, category, auth_type, status, description, metadata FROM integration_providers WHERE id='apinex' OR (id NOT IN ('openai','anthropic','google-gemini','mistral','deepseek','xai') AND id NOT LIKE 'custom-%') ORDER BY category, name");
         return sendJson(response, 200, { integrations });
       }
 
       if (request.method === "GET" && url.pathname === "/api/connections") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const connections = await sql.unsafe("SELECT c.id, c.provider_id, p.name AS provider_name, c.display_name, c.auth_type, c.status, c.scopes, c.metadata, c.last_tested_at, c.created_at, c.updated_at FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id ORDER BY c.created_at DESC");
+        const connections = await sql.unsafe("SELECT c.id, c.provider_id, p.name AS provider_name, c.display_name, c.auth_type, c.status, c.scopes, c.metadata, c.last_tested_at, c.created_at, c.updated_at FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id WHERE c.provider_id='apinex' OR (c.provider_id NOT IN ('openai','anthropic','google-gemini','mistral','deepseek','xai') AND c.provider_id NOT LIKE 'custom-%') ORDER BY c.created_at DESC");
         return sendJson(response, 200, { connections });
       }
 
       if (request.method === "GET" && url.pathname === "/api/tools") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const tools = await sql.unsafe("SELECT t.id, t.provider_id, p.name AS provider_name, t.tool_key, t.name, t.description, t.enabled, t.input_schema, t.created_at, t.updated_at FROM integration_tools t JOIN integration_providers p ON p.id=t.provider_id ORDER BY p.name, t.name");
+        const tools = await sql.unsafe("SELECT t.id, t.provider_id, p.name AS provider_name, t.tool_key, t.name, t.description, t.enabled, t.input_schema, t.created_at, t.updated_at FROM integration_tools t JOIN integration_providers p ON p.id=t.provider_id WHERE t.provider_id='apinex' OR (t.provider_id NOT IN ('openai','anthropic','google-gemini','mistral','deepseek','xai') AND t.provider_id NOT LIKE 'custom-%') ORDER BY p.name, t.name");
         return sendJson(response, 200, { tools });
       }
 
@@ -903,6 +906,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
       if (integrationAction && request.method === "POST") {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const providerId = decodeURIComponent(integrationAction[1]);
+        if (["openai","anthropic","google-gemini","mistral","deepseek","xai"].includes(providerId) || providerId.startsWith("custom-")) {
+          throw Object.assign(new Error("Politique APInex-only : les connexions IA directes et personnalisées sont désactivées."), { statusCode: 403 });
+        }
         return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
       }
 
