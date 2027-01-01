@@ -1,0 +1,78 @@
+# Tasks: Gouvernement autonome par projets avec APInex exclusif
+
+**Prerequisites**: spécification et plan approuvés par le Président. Liste de tâches préparatoire ; aucune implémentation n'est autorisée par ce document seul.
+
+## Phase 0 — Gouvernance et coordination
+
+- [ ] T001 Lire `AGENTS.md`, vérifier la branche et réserver les tâches dans `agents/WORK_REGISTRY.md` — dépôt — preuve : réservation unique et head SHA.
+- [ ] T002 Récupérer toutes les pages du diff et les commits de PR #68, comparer les chemins avec le périmètre de cette feature — PR #68 — preuve : matrice fichier/branche/propriétaire.
+- [ ] T003 Réconcilier les branches/PR concurrentes et convenir d'un propriétaire par fichier partagé — coordination GitHub — preuve : décision écrite ; aucun fichier partagé édité avant cette étape.
+- [ ] T004 Faire approuver `spec.md` et `plan.md`, et résoudre les seuils financiers/délégations indispensables à l'activation réelle — dossier de feature — preuve : approbation explicite et mandat/politique versionnés.
+
+## Phase 1 — Base fournisseur APInex
+
+- [ ] T005 [P] Ajouter les tests unitaires du contrat APInex : endpoint fixe, authentification Bearer, parsing du catalogue et erreurs normalisées — `test/integrations/apinex-adapter.test.mjs` (adapter au layout réel) — preuve : tests rouges avant code.
+- [ ] T006 Implémenter l'adaptateur APInex natif en réutilisant le registre et le coffre-fort existants — `src/integrations/` — dépend de T002-T003,T005 — preuve : tests adaptateur verts.
+- [ ] T007 [P] Ajouter les tests du catalogue, des statuts quota/RPM/solde et des snapshots horodatés — `test/ai/apinex-status.test.mjs` — preuve : tests rouges avant code.
+- [ ] T008 Implémenter le service de synchronisation APInex et la normalisation des modèles éligibles/free/payants — `src/application/`, `src/repositories/` — dépend de T006-T007 — preuve : catalogue réel/mock cohérent et testable.
+
+## Phase 2 — Politique APInex-only et interrupteur Tarifs (US4, US5, US6, US8)
+
+- [ ] T009 [P] Tester la règle de domaine : autorisation payante absente/false par défaut ; les modèles payants sont refusés ; les modèles free éligibles restent admissibles — `src/domain/`, tests associés — preuve : tests rouges avant code.
+- [ ] T010 [P] Tester les permissions : seul le Président peut changer le réglage ; agent, ministre et navigateur non authentifié sont refusés — tests HTTP — preuve : 401/403 attendus.
+- [ ] T011 Créer la migration additive pour un réglage dédié d'autorisation payante, désactivé par défaut, avec horodatage/acteur — `migrations/` — dépend de T002-T003,T009 — preuve : migration montée/descendue ou rollback documenté en CI isolée.
+- [ ] T012 Implémenter repository + service transactionnel de lecture/modification du réglage et événement d'audit — `src/repositories/`, `src/application/` — dépend de T011 — preuve : persistance et audit vérifiés.
+- [ ] T013 Ajouter les routes protégées de lecture et modification du réglage — `src/server.mjs` ou routeur existant — dépend de T010,T012 — preuve : tests HTTP complets.
+- [ ] T014 Intégrer le contrôle d'admissibilité au point unique d'exécution : APInex seulement ; blocage payant si toggle false ; budgets et solde vérifiés même si true ; aucun fallback — runtime/worker existants — dépend de T006,T008,T009,T012 — preuve : tests d'intégration n'observant que des appels APInex autorisés.
+- [ ] T015 Construire l'interrupteur dans l'onglet « Tarifs » : état serveur, explication du risque, confirmation de sauvegarde, état de chargement/erreur et rafraîchissement après changement — dashboard — dépend de T013 — preuve : tests UI et vérification navigateur.
+- [ ] T016 Vérifier les appels payants en vol : désactivation bloque tout nouvel appel, conserve l'état des appels déjà envoyés et journalise le rapprochement — runtime + tests — dépend de T014 — preuve : test de course et d'idempotence.
+
+## Phase 3 — Budget, ledger et scheduler global (US5, US7)
+
+- [ ] T017 [P] Ajouter les tests de réservation, consommation et rapprochement par projet/mission/agent/modèle — tests ledger — preuve : tests rouges avant code.
+- [ ] T018 Étendre le ledger existant pour distinguer quota free APInex, wallet prépayé et budgets internes — migrations/repositories finance — dépend de T002-T003,T017 — preuve : rapprochement exact sur données simulées.
+- [ ] T019 [P] Tester le pacing RPM global avec plusieurs profils et les réponses 429/quota épuisé — tests scheduler — preuve : compteur global respecté.
+- [ ] T020 Implémenter la file durable, leases, checkpoints, dépendances, reprise et limitation de débit partagée — application/worker/repository — dépend de T018-T019 — preuve : tests multi-workers et reprise.
+- [ ] T021 Ajouter rapprochement des appels ambigus et interdiction des retries facturables automatiques — runtime/idempotency — dépend de T017-T020 — preuve : timeout simulé ne produit aucun deuxième appel.
+
+## Phase 4 — Projets et mandats (US1, US2)
+
+- [ ] T022 [P] Écrire les tests du cycle de vie projet et des mandats versionnés — tests domaine/repository — preuve : tests rouges avant code.
+- [ ] T023 Ajouter les entités/migrations projets, mandats et programmes uniquement si aucun modèle existant ne les couvre — `migrations/`, repositories — dépend de T002-T003,T022 — preuve : migrations CI et tests de persistance.
+- [ ] T024 Implémenter les opérations présidentielles : créer, mandater, suspendre, reprendre, clôturer, auditer — domaine/application/HTTP — dépend de T023 — preuve : tests d'autorisation et transitions.
+- [ ] T025 [P] Tester le planner de projet : décomposition en tâches, critères d'acceptation, dépendances, ressources et estimation — tests planner — preuve : plans structurés reproductibles.
+- [ ] T026 Implémenter le planificateur du Premier ministre et la génération du DAG en mode simulation — application/orchestration — dépend de T020,T024,T025 — preuve : aucune inférence APInex en simulation.
+- [ ] T027 Relier la validation du plan au scheduler et au portefeuille ministériel — application/repositories — dépend de T026 — preuve : tâches distribuées seulement si mandat actif et dépendances satisfaites.
+
+## Phase 5 — Agents, skills et gouvernance (US3, US6, US8)
+
+- [ ] T028 [P] Tester la capacité de registre de 40 profils, la réutilisation et l'exclusion des agents suspendus — tests agent registry — preuve : 40 profils référencés sans 40 workers forcés.
+- [ ] T029 Ajouter/adapter les affectations projet-agent et les contrôles de capacités — repositories/application — dépend de T028 — preuve : affectations auditées.
+- [ ] T030 Vérifier que l'activation opérationnelle des nouveaux profils respecte la validation présidentielle exigée par `docs/constitution.md` — gouvernance/permissions — dépend de T029 — preuve : tentative non approuvée refusée.
+- [ ] T031 Intégrer le catalogue Open Agent Skills avec versions, provenance et validation de confiance ; une skill n'accorde jamais de permission — intégration skills — dépend de T003 — preuve : tests prompt injection/permissions.
+
+## Phase 6 — Contrôle présidentiel, simulation et rapports
+
+- [ ] T032 [P] Tester l'arrêt global/projet/agent et l'absence de nouvelle distribution après arrêt — tests application/worker — preuve : tâches bloquées et états conservés.
+- [ ] T033 Ajouter les vues présidentielles projets, budgets, coûts IA, état fournisseur, file, alertes et décisions en attente — dashboard — dépend de T018,T024,T027 — preuve : valeurs reliées aux données serveur.
+- [ ] T034 Ajouter les rapports et événements d'audit pour décisions, routages, consommation, refus et incidents — repositories/application/dashboard — dépend de T012,T018,T027 — preuve : historique vérifiable sans secret.
+- [ ] T035 Exécuter la campagne de tests simulation, intégration APInex mock, sécurité, migrations et compatibilité dashboard — CI — dépend de T014-T034 — preuve : `npm run check`, `npm test` et tests de migration verts.
+
+## Phase 7 — Préproduction et livraison contrôlée
+
+- [ ] T036 Tester en simulation sans appel externe et faire valider le rapport de simulation par le Président — environnement de test — dépend de T035 — preuve : rapport accepté.
+- [ ] T037 Tester les missions avec modèles gratuits APInex uniquement, sans wallet payant — environnement contrôlé — dépend de T036 — preuve : journal fournisseur et consommation rapprochés.
+- [ ] T038 Obtenir une autorisation financière explicite et un plafond dédié avant le premier test payant réel — mandat/politique — dépend de T037 — preuve : autorisation enregistrée.
+- [ ] T039 Tester l'interrupteur Tarifs avec une requête payante contrôlée, puis le désactiver et vérifier le blocage — environnement contrôlé — dépend de T038 — preuve : une requête autorisée, aucune nouvelle requête après désactivation.
+- [ ] T040 Préparer le déploiement, les alertes, le rollback et le briefing présidentiel ; ne déployer qu'après autorisation explicite — docs/workflow — dépend de T035-T039 — preuve : plan de release approuvé.
+
+## Dependencies and completion
+
+- T005-T008 construisent la base APInex.
+- T009-T016 livrent le contrôle payant dans Tarifs et la politique APInex-only ; c'est le premier incrément fonctionnel prioritaire.
+- T017-T021 livrent le contrôle financier et la capacité d'exécution sûre.
+- T022-T027 livrent le pilotage par projets.
+- T028-T031 livrent la mobilisation contrôlée des profils et skills.
+- T032-T040 livrent le contrôle présidentiel et le rollout.
+- Les tâches marquées [P] ne sont parallélisables qu'après réservation de fichiers distincts et confirmation qu'aucune PR active ne les touche.
+- Aucun déploiement, merge, migration de production, activation de wallet ou appel payant réel n'est autorisé par cette liste seule.
