@@ -154,7 +154,8 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
       if (request.method === "POST" && url.pathname === "/api/cron/orchestration-worker") {
         const configured = String(env.ORCHESTRATION_WORKER_TOKEN || "");
-        const supplied = String(request.headers.authorization || "").replace(/^Bearer\\s+/i, "").trim();
+        const authorization = String(request.headers.authorization || "");
+        const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
         if (!isValidMissionWorkerToken(configured, supplied)) {
           return sendJson(response, 401, { error: "Authentification du worker invalide." });
         }
