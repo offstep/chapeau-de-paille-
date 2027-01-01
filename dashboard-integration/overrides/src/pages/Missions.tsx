@@ -52,6 +52,15 @@ const statusStyles: Record<string, string> = {
   cancelled: "border-line bg-raised text-muted"
 };
 
+export function filterPricedProviders(providers: ProviderOption[]) {
+  return providers
+    .map(provider => ({
+      ...provider,
+      models: provider.models.filter(model => model.pricingConfigured === true)
+    }))
+    .filter(provider => provider.models.length > 0);
+}
+
 export function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
   return (firstLine || objective.trim()).slice(0, 180);
@@ -72,7 +81,8 @@ export function DirectMissionsPage() {
   const [selectedModel, setSelectedModel] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
 
-  const availableProviders = providers.filter(provider => provider.models.length > 0);
+  const availableProviders = filterPricedProviders(providers);
+  const connectedProviders = providers.filter(provider => provider.models.length > 0);
   const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
   const availableModels = selectedProvider?.models ?? [];
 
@@ -200,7 +210,7 @@ export function DirectMissionsPage() {
               </select>
             </label>
           </div>
-          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté et testé n'est prêt. Configure un fournisseur dans Intégrations pour lancer une mission.</p>}
+          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">{connectedProviders.length > 0 ? "Les fournisseurs sont connectés, mais aucun de leurs modèles ne possède de tarification vérifiée. Configure les tarifs côté serveur pour les rendre sélectionnables." : "Aucun fournisseur connecté et testé n'est prêt. Configure un fournisseur dans Intégrations pour lancer une mission."}</p>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-muted">Agent et pôle attribués automatiquement. Le fournisseur et le modèle choisis sont enregistrés avec la mission.</p>
             <button type="submit" disabled={launching || objective.trim().length < 3 || !selectedProvider || !selectedModel || catalogLoading} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
