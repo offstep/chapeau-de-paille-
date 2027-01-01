@@ -85,16 +85,19 @@ function pinnedHttpsRequest({ url, address, method, headers, body, timeoutMs, ma
         }
         chunks.push(chunk);
       });
-      response.on("end", () => resolve({
-        status: response.statusCode ?? 502,
-        body: Buffer.concat(chunks).toString("utf8")
-      }));
-      response.on("error", reject);
+      response.on("end", () => {
+        clearTimeout(deadline);
+        resolve({ status: response.statusCode ?? 502, body: Buffer.concat(chunks).toString("utf8") });
+      });
+      response.on("aborted", () => {
+        clearTimeout(deadline);
+        reject(httpError("Réponse fournisseur interrompue.", 502));
+      });
+      response.on("error", error => { clearTimeout(deadline); reject(error); });
     });
     const deadline = setTimeout(() => req.destroy(httpError("Délai dépassé pendant la requête fournisseur.", 504)), timeoutMs);
     req.setTimeout(timeoutMs, () => req.destroy(httpError("Délai dépassé pendant la requête fournisseur.", 504)));
     req.on("error", error => { clearTimeout(deadline); reject(error); });
-    req.on("close", () => clearTimeout(deadline));
     if (body !== undefined) req.write(body);
     req.end();
   });
