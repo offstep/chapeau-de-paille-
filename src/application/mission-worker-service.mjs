@@ -77,6 +77,8 @@ export async function processNextMissionRun({
   }
 
   const claimed = await database.begin(async tx => {
+    // Serialize worker claims and keep the first release to one paid mission at a time.
+    await tx.unsafe("SELECT pg_advisory_xact_lock($1::bigint)", [7820210101]);
     const expired = await tx.unsafe(`
       UPDATE orchestration_runs
       SET status='blocked', error_code='worker_lease_expired',
@@ -108,6 +110,7 @@ export async function processNextMissionRun({
       WHERE r.status='queued'
         AND wi.status IN ('queued','assigned')
         AND m.status='in_progress'
+        AND NOT EXISTS (SELECT 1 FROM orchestration_runs active_run WHERE active_run.run_type='commanded_mission' AND active_run.status='running')
       ORDER BY CASE wi.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
         r.created_at ASC, wi.created_at ASC
       LIMIT 1
