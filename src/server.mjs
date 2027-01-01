@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import * as Sentry from "@sentry/node";
+import { inngestHandler } from "./inngest/handler.mjs";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
 import { processNextMissionRun, isValidMissionWorkerToken } from "./application/mission-worker-service.mjs";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -140,6 +142,14 @@ function validateRevenue(body) {
 
 registerBuiltInIntegrationAdapters();
 
+if (process.env.SENTRY_DSN && !Sentry.getClient()) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "production",
+    sendDefaultPii: false
+  });
+}
+
 export function createAppServer({ env = process.env, logger = console, databaseFactory = getDatabase } = {}) {
   return createServer(async (request, response) => {
     try {
@@ -163,6 +173,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return response.end();
       }
       const url = new URL(request.url, "http://localhost");
+
+      if (url.pathname === "/api/inngest") {
+        return inngestHandler(request, response);
+      }
 
       if (request.method === "POST" && url.pathname === "/api/cron/pinterest-scheduled-pins") {
         const configured = String(env.PINTEREST_SCHEDULER_TOKEN || "");
@@ -217,7 +231,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (socialHandled) return;
 
 
-      const commandCenterResponse = await handleCommandCenterRequest({ method: request.method, pathname: url.pathname, actor, readBody: () => readJsonBody(request) });
+      const commandCenterResponse = await handleCommandCenterRequest({ method: request.method, pathname: url.pathname, actor, env, readBody: () => readJsonBody(request) });
       if (commandCenterResponse) return sendJson(response, commandCenterResponse.status, commandCenterResponse.payload);
 
       if (request.method === "GET" && url.pathname === "/api/me") {
@@ -1405,7 +1419,16 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       return sendJson(response, 404, { error: "Route introuvable." });
     } catch (error) {
       const status = error.statusCode ?? (error instanceof SyntaxError ? 400 : 500);
-      if (status >= 500) logger.error?.("Chapeau de Paille API error:", error);
+      if (status >= 500) {
+        logger.error?.("Chapeau de Paille API error:", error);
+        if (Sentry.getClient()) {
+          Sentry.withScope(scope => {
+            scope.setTag("http.method", request.method ?? "unknown");
+            scope.setTag("http.route", new URL(request.url ?? "/", "http://localhost").pathname);
+            Sentry.captureException(error);
+          });
+        }
+      }
       return sendJson(response, status, {
         error: typeof error.publicMessage === "string" ? error.publicMessage : status >= 500 ? "Erreur interne du serveur." : error.message,
         ...(error.reservationId ? { reservationId: error.reservationId } : {}),

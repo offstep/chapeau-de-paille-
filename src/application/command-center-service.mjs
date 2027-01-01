@@ -3,6 +3,7 @@ import { ACTION, authorize } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 import { routeApprovedMission } from "./orchestration-service.mjs";
 import { processNextMissionRun } from "./mission-worker-service.mjs";
+import { inngest } from "../inngest/client.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = {
@@ -29,7 +30,7 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 }
 async function bodyFor(readBody) { return await readBody(); }
 
-export async function handleCommandCenterRequest({ method, pathname, actor, readBody }) {
+export async function handleCommandCenterRequest({ method, pathname, actor, readBody, env = process.env }) {
   const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/route$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
   if (!handled) return null;
   if (method === "GET") { const readAccess = authorize({ role: actor.role, action: ACTION.VIEW_REPORTS }); if (!readAccess.allowed) fail(readAccess.reason, 403); }
@@ -128,7 +129,31 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     permission(actor);
     const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
     if (!result.routed || !result.staffed) return { status: result.routed ? 200 : 409, payload: result.routed ? result : { ...result, error: result.message } };
-    const execution = await processNextMissionRun({ database: getDatabase(), env: process.env, workerId: "mission-launch:" + randomUUID() });
+    let execution;
+    if (env.INNGEST_EVENT_KEY && env.INNGEST_SIGNING_KEY) {
+      try {
+        const dispatch = await inngest.send({
+          name: "chapeau/mission.routed",
+          data: { missionId: routeMissionMatch[1] }
+        });
+        execution = { status: "queued", engine: "inngest", eventId: dispatch.ids?.[0] ?? null };
+      } catch (error) {
+        // Preserve the existing immediate execution path if the durable queue
+        // is temporarily unavailable; the worker's idempotency guard prevents
+        // duplicate paid inference if the event was accepted upstream.
+        execution = await processNextMissionRun({
+          database: getDatabase(),
+          env,
+          workerId: "mission-launch-fallback:" + randomUUID()
+        });
+      }
+    } else {
+      execution = await processNextMissionRun({
+        database: getDatabase(),
+        env,
+        workerId: "mission-launch:" + randomUUID()
+      });
+    }
     return { status: 200, payload: { ...result, execution } };
   }
   if (method === "POST" && pathname === "/api/missions") {
