@@ -1,0 +1,28 @@
+{
+  "id": "store-pickup",
+  "layer": "features",
+  "name": "Retrait en boutique",
+  "description": "Zone de retrait sans frais.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "delivery-zones"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/checkout.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/checkout.js"
+}

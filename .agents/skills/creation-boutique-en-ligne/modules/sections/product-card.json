@@ -1,0 +1,40 @@
+{
+  "id": "product-card",
+  "layer": "sections",
+  "name": "Carte produit",
+  "description": "Photo, nom, prix.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "photo-etiquette",
+    "bord-fin",
+    "ticket",
+    "polaroid",
+    "liste"
+  ],
+  "props": {
+    "product": {
+      "type": "object",
+      "default": null,
+      "required": true
+    }
+  },
+  "requires": [
+    "html",
+    "money"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Indépendante des autres sections. Rendu HTML en chaîne : en React ou Vue, la réécrire avec les mêmes propriétés.",
+  "integration": [
+    "Importer la fonction de rendu de product-card depuis lib/sections.js et l'insérer à l'endroit voulu.",
+    "Fournir les données réelles en propriétés."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : rendu échappé et section vide masquée"
+  ],
+  "code": "lib/sections.js"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "checkout",
+  "layer": "features",
+  "name": "Commande",
+  "description": "Construit une demande sans prix ; le serveur calcule.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "cart",
+    "delivery-zones"
+  ],
+  "requires_capabilities": [
+    "server-pricing"
+  ],
+  "provides": [
+    "order"
+  ],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/checkout.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/checkout.js",
+  "needs": {
+    "payment": 1
+  }
+}

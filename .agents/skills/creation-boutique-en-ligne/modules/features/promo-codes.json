@@ -1,0 +1,30 @@
+{
+  "id": "promo-codes",
+  "layer": "features",
+  "name": "Codes promotionnels",
+  "description": "Saisie côté client, validation côté serveur.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "checkout"
+  ],
+  "requires_capabilities": [
+    "server-pricing"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour promo-codes."
+  ],
+  "code": null
+}

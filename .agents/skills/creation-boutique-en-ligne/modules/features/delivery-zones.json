@@ -1,0 +1,32 @@
+{
+  "id": "delivery-zones",
+  "layer": "features",
+  "name": "Zones et tarifs de livraison",
+  "description": "Zones fournies par le vendeur.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {
+    "zones": {
+      "type": "array",
+      "default": [],
+      "required": true
+    }
+  },
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Importer depuis lib/features/checkout.js."
+  ],
+  "tests": [
+    "tests/lib.test.mjs"
+  ],
+  "code": "lib/features/checkout.js"
+}

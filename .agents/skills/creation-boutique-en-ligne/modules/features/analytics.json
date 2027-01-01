@@ -1,0 +1,28 @@
+{
+  "id": "analytics",
+  "layer": "features",
+  "name": "Statistiques",
+  "description": "Mesure d'audience respectueuse du consentement.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [
+    "server"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour analytics."
+  ],
+  "code": null
+}

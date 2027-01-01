@@ -1,0 +1,26 @@
+{
+  "id": "seo",
+  "layer": "features",
+  "name": "Référencement",
+  "description": "Titres, descriptions, plan du site, données structurées.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Peu efficace avec un routage par # ou un rendu dans une iframe : prévoir un rendu indexable.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour seo."
+  ],
+  "code": null
+}

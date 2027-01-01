@@ -1,0 +1,58 @@
+{
+ "hero": {
+  "title": "Collection de démonstration",
+  "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='480'%3E%3Crect width='390' height='480' fill='%23999'/%3E%3C/svg%3E"
+ },
+ "categories": [
+  "Exemple A",
+  "Exemple B"
+ ],
+ "products": [
+  {
+   "id": "p1",
+   "name": "Article fictif un",
+   "price": 15000,
+   "category": "Exemple A",
+   "description": "Texte de démonstration.",
+   "options": [
+    {
+     "name": "Taille",
+     "values": [
+      "S",
+      "M"
+     ]
+    }
+   ],
+   "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='480'%3E%3Crect width='390' height='480' fill='%23777'/%3E%3C/svg%3E"
+  },
+  {
+   "id": "p2",
+   "name": "Article fictif deux",
+   "price": 9000,
+   "category": "Exemple B",
+   "description": "Texte de démonstration.",
+   "options": [],
+   "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='480'%3E%3Crect width='390' height='480' fill='%23bbb'/%3E%3C/svg%3E"
+  }
+ ],
+ "zones": [
+  {
+   "id": "z1",
+   "name": "Zone fictive",
+   "fee": 1000
+  },
+  {
+   "id": "z2",
+   "name": "Retrait",
+   "fee": 0,
+   "pickup": true
+  }
+ ],
+ "faq": [
+  {
+   "q": "Ceci est-il une vraie boutique ?",
+   "a": "Non."
+  }
+ ],
+ "links": []
+}

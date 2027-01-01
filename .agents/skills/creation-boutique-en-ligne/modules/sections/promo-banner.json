@@ -1,0 +1,40 @@
+{
+  "id": "promo-banner",
+  "layer": "sections",
+  "name": "Promotion",
+  "description": "Annonce d'une promotion réelle et encore valide.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "bandeau"
+  ],
+  "props": {
+    "text": {
+      "type": "string",
+      "default": null,
+      "required": false
+    },
+    "ends_at": {
+      "type": "date",
+      "default": null,
+      "required": false
+    }
+  },
+  "requires": [
+    "html"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Indépendante des autres sections. Rendu HTML en chaîne : en React ou Vue, la réécrire avec les mêmes propriétés.",
+  "integration": [
+    "Importer la fonction de rendu de promo-banner depuis lib/sections.js et l'insérer à l'endroit voulu.",
+    "Fournir les données réelles en propriétés."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : rendu échappé et section vide masquée"
+  ],
+  "code": "lib/sections.js"
+}

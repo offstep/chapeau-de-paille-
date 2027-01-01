@@ -1,0 +1,1 @@
+export const toggleFavorite = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);

@@ -1,0 +1,30 @@
+{
+  "id": "order-tracking",
+  "layer": "features",
+  "name": "Suivi des commandes",
+  "description": "Statut consultable avec un jeton non devinable.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "checkout"
+  ],
+  "requires_capabilities": [
+    "database"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour order-tracking."
+  ],
+  "code": null
+}

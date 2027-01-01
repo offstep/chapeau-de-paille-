@@ -1,0 +1,30 @@
+{
+  "id": "catalog-import-export",
+  "layer": "features",
+  "name": "Import et export du catalogue",
+  "description": "CSV avec aperçu avant écriture ; neutraliser les formules.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "admin"
+  ],
+  "requires_capabilities": [
+    "database"
+  ],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour catalog-import-export."
+  ],
+  "code": null
+}

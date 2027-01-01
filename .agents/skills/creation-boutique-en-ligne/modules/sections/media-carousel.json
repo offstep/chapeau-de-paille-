@@ -1,0 +1,36 @@
+{
+  "id": "media-carousel",
+  "layer": "sections",
+  "name": "Carrousel d'images et vidéos",
+  "description": "Défilement horizontal natif.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "bande",
+    "grand-format"
+  ],
+  "props": {
+    "items": {
+      "type": "array",
+      "default": [],
+      "required": false
+    }
+  },
+  "requires": [
+    "html"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Indépendante des autres sections. Rendu HTML en chaîne : en React ou Vue, la réécrire avec les mêmes propriétés.",
+  "integration": [
+    "Importer la fonction de rendu de media-carousel depuis lib/sections.js et l'insérer à l'endroit voulu.",
+    "Fournir les données réelles en propriétés."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : rendu échappé et section vide masquée"
+  ],
+  "code": "lib/sections.js"
+}

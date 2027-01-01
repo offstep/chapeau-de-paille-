@@ -1,0 +1,27 @@
+{
+  "id": "rest-backend",
+  "layer": "integrations",
+  "name": "Backend existant (REST ou autre)",
+  "description": "Adaptateur vers une API déjà en place.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Déclarer dans 'capabilities' uniquement ce que le backend fait réellement.",
+  "integration": [
+    "Lire la configuration existante avant toute modification.",
+    "Ne rien migrer ni supprimer sans accord."
+  ],
+  "tests": [
+    "À écrire : contrat des données et droits d'accès."
+  ],
+  "code": null
+}

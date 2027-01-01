@@ -1,0 +1,38 @@
+{
+  "id": "product-detail",
+  "layer": "sections",
+  "name": "Fiche produit",
+  "description": "Galerie, description, variantes, ajout au panier.",
+  "maturity": "implemented",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "galerie-haut",
+    "galerie-bande"
+  ],
+  "props": {
+    "product": {
+      "type": "object",
+      "default": null,
+      "required": true
+    }
+  },
+  "requires": [
+    "html",
+    "money",
+    "variants"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Indépendante des autres sections. Rendu HTML en chaîne : en React ou Vue, la réécrire avec les mêmes propriétés.",
+  "integration": [
+    "Importer la fonction de rendu de product-detail depuis lib/sections.js et l'insérer à l'endroit voulu.",
+    "Fournir les données réelles en propriétés."
+  ],
+  "tests": [
+    "tests/lib.test.mjs : rendu échappé et section vide masquée"
+  ],
+  "code": "lib/sections.js"
+}

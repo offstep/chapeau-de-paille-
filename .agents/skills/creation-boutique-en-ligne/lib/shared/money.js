@@ -1,0 +1,1 @@
+export const money = (n, currency = "FCFA") => `${Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${currency}`;

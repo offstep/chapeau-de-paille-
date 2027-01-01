@@ -1,0 +1,31 @@
+{
+  "id": "multi-payment",
+  "layer": "features",
+  "name": "Plusieurs moyens de paiement",
+  "description": "Choix entre au moins deux paiements.",
+  "maturity": "spec",
+  "stacks": [
+    "any"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "props": {},
+  "requires": [
+    "checkout"
+  ],
+  "requires_capabilities": [],
+  "provides": [],
+  "conflicts": [],
+  "compatibility": "Aucune restriction connue.",
+  "integration": [
+    "Pas de code fourni : réaliser dans la pile existante en suivant cette fiche."
+  ],
+  "tests": [
+    "À écrire : parcours nominal, refus et droits pour multi-payment."
+  ],
+  "code": null,
+  "needs": {
+    "payment": 2
+  }
+}
