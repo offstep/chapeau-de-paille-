@@ -155,3 +155,10 @@ No new task reservations have been made by this initialisation PR. Contributors 
 | Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
 |---|---|---|---|---|---|---|---|---|---|
 | CDP-2027-0101-001 | gpt6-session-2027-01-01-custom-api | in_review | `feat/custom-openai-compatible-api-gpt6-20270101` → `main` | [#70](https://github.com/offstep/chapeau-de-paille-/pull/70) draft | `06992c4d15019dc01a3d60e1953e7424fc5c5b2f` | `src/integrations/custom-openai-adapter.mjs`, `test/custom-openai-adapter.test.mjs`, `specs/025-custom-openai-compatible-api/{spec.md,plan.md,tasks.md}`, this registry entry; planned next scope includes backend routes and UI | integration review against PRs #47/#68 before shared runtime changes | 2027-01-01T14:07:00Z | Draft PR #70 created. Adapter/spec added; tests authored but not executed. Backend routes, UI wiring, mission runtime integration and DNS-rebinding hardening remain incomplete. No provider calls, secrets, DB writes, merge or deployment. |
+
+
+## APInex transport and pole schema repair — reservation — 2027-01-01
+
+| Task ID | Agent ID | Status | Branch → base | PR | Head SHA | Exact scope | Depends on | Updated / heartbeat UTC | Validation / handoff |
+|---|---|---|---|---|---|---|---|---|---|
+| CDP-2027-0101-002 | gpt6-session-2027-01-01-apinex-pole-repair | reserved | `fix/apinex-dns-and-pole-schema-gpt6-20270101` → `main` | pending | pending | `src/integrations/custom-openai-adapter.mjs`, `test/custom-openai-adapter.test.mjs`, `migrations/024_repair_pole_mandates.sql`, this registry entry | none; PR #68 shares registry only and is not modified | 2027-01-01T16:20:00Z | Investigate production APInex ERR_INVALID_IP_ADDRESS and missing pole_mandates. No production DB mutation, merge or deployment in this task until separately authorized. |
