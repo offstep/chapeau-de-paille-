@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ACTION, authorize } from "../domain/policy.mjs";
 import { getDatabase } from "../infrastructure/database.mjs";
 import { routeApprovedMission } from "./orchestration-service.mjs";
+import { processNextMissionRun } from "./mission-worker-service.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = {
@@ -126,7 +127,9 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
   if (method === "POST" && routeMissionMatch) {
     permission(actor);
     const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
-    return { status: result.routed ? 200 : 409, payload: result.routed ? result : { ...result, error: result.message } };
+    if (!result.routed || !result.staffed) return { status: result.routed ? 200 : 409, payload: result.routed ? result : { ...result, error: result.message } };
+    const execution = await processNextMissionRun({ database: getDatabase(), env: process.env, workerId: "mission-launch:" + randomUUID() });
+    return { status: 200, payload: { ...result, execution } };
   }
   if (method === "POST" && pathname === "/api/missions") {
     permission(actor); const b = await bodyFor(readBody);
