@@ -39,8 +39,9 @@ function safeFailure(error) {
  * Executes at most one queued, already-routed work item.
  * The AI gateway performs the authoritative per-agent budget reservation,
  * model allow-list check, idempotency claim and usage settlement.
- * This first worker intentionally supports the existing OpenAI runtime only;
- * it never executes external tools or retries ambiguous paid requests.
+ * This first worker supports OpenAI only when explicitly selected in server
+ * configuration; there is deliberately no default provider. It never executes
+ * external tools or retries ambiguous paid requests.
  */
 export async function processNextMissionRun({
   database,
@@ -53,6 +54,13 @@ export async function processNextMissionRun({
   }
   if (typeof workerId !== "string" || !workerId.trim() || workerId.length > 120) {
     throw new TypeError("Worker identity is required.");
+  }
+  const provider = typeof env.ORCHESTRATION_PROVIDER === "string" ? env.ORCHESTRATION_PROVIDER.trim().toLowerCase() : "";
+  if (!provider) {
+    throw Object.assign(new Error("ORCHESTRATION_PROVIDER is not configured. No AI provider is selected by default."), { statusCode: 503 });
+  }
+  if (provider !== "openai") {
+    throw Object.assign(new Error("The selected mission provider is not yet supported by this worker."), { statusCode: 501 });
   }
   const model = typeof env.ORCHESTRATION_DEFAULT_MODEL === "string" ? env.ORCHESTRATION_DEFAULT_MODEL.trim() : "";
   if (!model || model.length > 160) {
