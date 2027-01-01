@@ -110,6 +110,30 @@ function pinnedHttpsRequest({ url, address, method, headers, body, timeoutMs, ma
   });
 }
 
+function transportFailureMessage(error) {
+  const code = typeof error?.code === "string" ? error.code : "";
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN" || code === "EAI_FAIL") {
+    return "Échec DNS : le domaine APInex ne peut pas être résolu depuis le serveur.";
+  }
+  if (code === "ECONNREFUSED") {
+    return "Connexion refusée par le serveur APInex.";
+  }
+  if (code === "ECONNRESET" || code === "EPIPE") {
+    return "La connexion au serveur APInex a été interrompue.";
+  }
+  if (code === "ETIMEDOUT" || code === "ESOCKETTIMEDOUT") {
+    return "Délai dépassé pendant la connexion au serveur APInex.";
+  }
+  if (code === "CERT_HAS_EXPIRED" || code === "ERR_TLS_CERT_ALTNAME_INVALID" ||
+      code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE" || code === "DEPTH_ZERO_SELF_SIGNED_CERT") {
+    return "Échec de vérification du certificat TLS du serveur APInex.";
+  }
+  if (code.startsWith("ERR_TLS_") || code.startsWith("ERR_SSL_")) {
+    return "Échec de négociation TLS avec le serveur APInex.";
+  }
+  return "Erreur réseau inattendue pendant la connexion à APInex. Consultez les journaux serveur avec l'identifiant de diagnostic.";
+}
+
 function parseResponse(raw) {
   try { return JSON.parse(raw); }
   catch { throw httpError("Réponse JSON invalide du fournisseur.", 502); }
@@ -160,9 +184,13 @@ export function createCustomOpenAiAdapter({
         await request({ ...input, path: "/models" });
         return { ok: true, message: "API personnalisée joignable : catalogue de modèles reçu." };
       } catch (error) {
-        return { ok: false, message: error?.statusCode === 504
-          ? "Délai dépassé pendant la vérification de l'API personnalisée."
-          : error?.statusCode ? error.message : "Impossible de joindre l'API personnalisée. Vérifiez l'URL et sa disponibilité." };
+        const code = typeof error?.code === "string" ? error.code : "";
+        // Keep provider secrets and raw low-level error text out of API responses.
+        // The stable code lets operators correlate the failure in server logs.
+        const diagnosticId = code && /^[A-Z0-9_]{2,64}$/.test(code) ? code : "NETWORK_ERROR";
+        return { ok: false, message: error?.statusCode
+          ? error.message
+          : transportFailureMessage(error), diagnosticCode: diagnosticId };
       }
     },
     async listModels(input) {
