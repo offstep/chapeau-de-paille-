@@ -1143,7 +1143,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             [connectionId]
           );
           const connection = rows[0];
-          if (connection?.provider_id !== "apinex") {
+          if (connection && connection.provider_id !== "apinex") {
             throw Object.assign(new Error("Politique APInex-only : sélectionne une connexion APInex."), { statusCode: 403 });
           }
           if (!connection || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
