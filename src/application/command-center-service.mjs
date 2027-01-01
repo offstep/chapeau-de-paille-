@@ -133,7 +133,8 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const execution = await processNextMissionRun({
       database: getDatabase(),
       env,
-      workerId: "mission-launch:" + randomUUID()
+      workerId: "mission-launch:" + randomUUID(),
+      missionId: routeMissionMatch[1]
     });
     return { status: 200, payload: { ...result, execution } };
   }
