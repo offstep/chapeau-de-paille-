@@ -82,7 +82,7 @@ export async function processNextMissionRun({
       SET status='blocked', error_code='worker_lease_expired',
         error_summary='Le worker a interrompu son traitement ; vérification opérateur requise.',
         completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
-      WHERE status='running' AND lease_expires_at < now()
+      WHERE status='running' AND run_type='commanded_mission' AND mission_id IS NOT NULL AND lease_expires_at < now()
       RETURNING id, mission_id
     `);
     for (const run of expired) {
@@ -119,8 +119,8 @@ export async function processNextMissionRun({
         )
       ORDER BY CASE wi.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
         r.created_at ASC, wi.created_at ASC
-      FOR UPDATE OF r, wi SKIP LOCKED
       LIMIT 1
+      FOR UPDATE OF r, wi SKIP LOCKED
     `, [model]);
     const item = rows[0];
     if (!item) return null;
