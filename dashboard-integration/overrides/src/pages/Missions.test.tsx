@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-const { DirectMissionsPage, titleFromObjective, filterPricedProviders } = await import("./Missions");
+const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders } = await import("./Missions");
 
 test("mission composer offers a single objective field and one launch action", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
@@ -34,7 +34,7 @@ test("mission history renders a real loading state and no simulated execution re
 });
 
 
-test("mission provider choices exclude models without verified pricing", () => {
+test("mission provider choices show every connected provider and retain pricing status per model", () => {
   const providers = [
     {
       connectionId: "anthropic-connection",
@@ -43,8 +43,7 @@ test("mission provider choices exclude models without verified pricing", () => {
       displayName: "Claude",
       models: [
         { id: "claude-opus-5-6", name: "Claude Opus 5.6", pricingConfigured: true },
-        { id: "claude-sonnet-unpriced", name: "Claude Sonnet", pricingConfigured: false },
-        { id: "claude-unknown", name: "Claude Unknown" }
+        { id: "claude-sonnet-unpriced", name: "Claude Sonnet", pricingConfigured: false }
       ]
     },
     {
@@ -53,9 +52,23 @@ test("mission provider choices exclude models without verified pricing", () => {
       providerName: "OpenAI",
       displayName: "OpenAI",
       models: [{ id: "gpt-unpriced", name: "GPT Unpriced", pricingConfigured: false }]
+    },
+    {
+      connectionId: "google-connection",
+      providerId: "google-gemini",
+      providerName: "Google",
+      displayName: "Gemini",
+      models: [{ id: "gemini-unpriced", name: "Gemini", pricingConfigured: false }]
+    },
+    {
+      connectionId: "mistral-connection",
+      providerId: "mistral",
+      providerName: "Mistral",
+      displayName: "Mistral",
+      models: [{ id: "mistral-unpriced", name: "Mistral Large", pricingConfigured: false }]
     }
   ];
-  const result = filterPricedProviders(providers);
-  assert.equal(result.length, 1);
-  assert.deepEqual(result[0].models.map(model => model.id), ["claude-opus-5-6"]);
+  const result = preserveConnectedProviders(providers);
+  assert.deepEqual(result.map(provider => provider.providerId), ["anthropic", "openai", "google-gemini", "mistral"]);
+  assert.equal(result[1].models[0].pricingConfigured, false);
 });
