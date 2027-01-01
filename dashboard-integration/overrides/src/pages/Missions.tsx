@@ -43,7 +43,7 @@ type WorkspaceApi = {
 const statusLabels: Record<string, string> = {
   draft: "Brouillon", proposed: "À traiter", approved: "Approuvée",
   in_progress: "En cours", blocked: "Bloquée", completed: "Terminée",
-  failed: "Échec", cancelled: "Annulée", archived: "Archivée"
+  failed: "Échec", cancelled: "Annulée", archived: "Archivée", deleted: "Supprimée"
 };
 
 const statusStyles: Record<string, string> = {
@@ -55,7 +55,8 @@ const statusStyles: Record<string, string> = {
   completed: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600",
   failed: "border-rose-500/25 bg-rose-500/10 text-rose-600",
   cancelled: "border-line bg-raised text-muted",
-  archived: "border-line bg-raised text-muted"
+  archived: "border-line bg-raised text-muted",
+  deleted: "border-rose-500/25 bg-rose-500/5 text-rose-600"
 };
 
 export function preserveConnectedProviders(providers: ProviderOption[]) {
@@ -75,13 +76,18 @@ export function providerOptionLabel(provider: ProviderOption) {
   return providerName + " · " + connectionName;
 }
 
-export function modelOptionLabel(model: { id: string; name: string }) {\n  return model.name === model.id ? model.name : model.name + " (" + model.id + ")";\n}\n\nexport function titleFromObjective(objective: string) {
+export function modelOptionLabel(model: { id: string; name: string }) {
+  return model.name === model.id ? model.name : model.name + " (" + model.id + ")";
+}
+
+export function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
   return (firstLine || objective.trim()).slice(0, 180);
 }
 
 export function DirectMissionsPage() {
-  const workspace = (api as unknown as { workspace: WorkspaceApi }).workspace;\n  const missionApi = api.missions as unknown as { list: (includeDeleted?: boolean) => Promise<Mission[]> };
+  const workspace = (api as unknown as { workspace: WorkspaceApi }).workspace;
+  const missionApi = api.missions as unknown as { list: (includeDeleted?: boolean) => Promise<Mission[]> };
   const directAi = (api as unknown as { directAi: DirectAiCatalogApi }).directAi;
   const [missions, setMissions] = useState<Mission[]>([]);
   const [objective, setObjective] = useState("");
