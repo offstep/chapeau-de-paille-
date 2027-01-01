@@ -14,6 +14,8 @@ DECLARE
   a ai_usage_agent_budgets%ROWTYPE;
   rid uuid;
   current_period date := date_trunc('month', current_date)::date;
+  mission_budget numeric(14,2);
+  mission_usage_micro_usd bigint;
 BEGIN
   IF p_estimated_cost_micro_usd < 0 OR p_model IS NULL OR length(trim(p_model)) = 0 THEN
     RAISE EXCEPTION 'Invalid AI usage reservation';
@@ -34,6 +36,21 @@ BEGIN
     UPDATE ai_usage_agent_budgets SET monthly_spent_micro_usd=0, period_start=current_period, updated_at=now() WHERE agent_id=p_agent_id;
     a.monthly_spent_micro_usd := 0;
     a.period_start := current_period;
+  END IF;
+
+  IF p_mission_id IS NOT NULL THEN
+    SELECT budget_limit INTO mission_budget
+    FROM missions WHERE id=p_mission_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Mission not found'; END IF;
+    IF mission_budget IS NOT NULL AND mission_budget > 0 THEN
+      SELECT COALESCE(SUM(COALESCE(actual_cost_micro_usd,estimated_cost_micro_usd)),0)
+      INTO mission_usage_micro_usd
+      FROM ai_usage_reservations
+      WHERE mission_id=p_mission_id AND status IN ('reserved','settled');
+      IF mission_usage_micro_usd + p_estimated_cost_micro_usd > ROUND(mission_budget * 1000000)::bigint THEN
+        RAISE EXCEPTION 'Mission AI usage budget exceeded';
+      END IF;
+    END IF;
   END IF;
 
   -- No global spend ceiling: keep the global ledger/reservations for analytics.
