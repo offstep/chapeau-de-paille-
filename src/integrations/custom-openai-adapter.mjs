@@ -27,9 +27,13 @@ for (const [subnet, prefix, type] of [
 function isPublicAddress(address) {
   const family = isIP(address);
   if (!family) return false;
-  // IPv4-mapped IPv6 addresses must be evaluated as IPv4, not as IPv6.
-  const mapped = address.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
-  if (mapped) return isPublicAddress(mapped[1]);
+  // Reject all IPv4-mapped IPv6 forms; do not normalize them into IPv4.
+  if (/^::ffff:/i.test(address)) return false;
+  if (family === 6) {
+    // IPv6 global unicast is limited to 2000::/3. Everything outside this
+    // allocation is rejected before applying the special-use deny list.
+    if (!globalIpv6Unicast.check(address, "ipv6")) return false;
+  }
   return !blockedAddresses.check(address, family === 4 ? "ipv4" : "ipv6");
 }
 
