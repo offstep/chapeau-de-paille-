@@ -75,13 +75,13 @@ export function providerOptionLabel(provider: ProviderOption) {
   return providerName + " · " + connectionName;
 }
 
-export function titleFromObjective(objective: string) {
+export function modelOptionLabel(model: { id: string; name: string }) {\n  return model.name === model.id ? model.name : model.name + " (" + model.id + ")";\n}\n\nexport function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
   return (firstLine || objective.trim()).slice(0, 180);
 }
 
 export function DirectMissionsPage() {
-  const workspace = (api as unknown as { workspace: WorkspaceApi }).workspace;
+  const workspace = (api as unknown as { workspace: WorkspaceApi }).workspace;\n  const missionApi = api.missions as unknown as { list: (includeDeleted?: boolean) => Promise<Mission[]> };
   const directAi = (api as unknown as { directAi: DirectAiCatalogApi }).directAi;
   const [missions, setMissions] = useState<Mission[]>([]);
   const [objective, setObjective] = useState("");
@@ -102,7 +102,7 @@ export function DirectMissionsPage() {
   const availableModels = selectedProvider?.models ?? [];
   const selectedModelOption = availableModels.find(model => model.id === selectedModel);
   const selectedModelReady = !!selectedModelOption;
-  const visibleMissions = missions.filter(mission => statusFilter === "all" || (statusFilter === "active" ? ["draft","proposed","approved","in_progress","blocked"].includes(mission.status) : statusFilter === "finished" ? ["completed","failed","cancelled"].includes(mission.status) : mission.status === statusFilter));
+  const visibleMissions = missions.filter(mission => statusFilter === "all" ? mission.status !== "deleted" : statusFilter === "active" ? ["draft","proposed","approved","in_progress","blocked"].includes(mission.status) : statusFilter === "finished" ? ["completed","failed","cancelled"].includes(mission.status) : mission.status === statusFilter);
 
   async function missionAction(id: string, action: "archive" | "restore" | "delete") {
     if (actionBusy) return;
@@ -125,7 +125,7 @@ export function DirectMissionsPage() {
     if (initial) setLoading(true); else setRefreshing(true);
     setError("");
     try {
-      const rows = await api.missions.list();
+      const rows = await missionApi.list(true);
       setMissions(Array.isArray(rows) ? rows as Mission[] : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Impossible de charger les missions.");
@@ -241,7 +241,7 @@ export function DirectMissionsPage() {
               Modèle
               <select aria-label="Modèle IA" value={selectedModel} disabled={!selectedProvider || availableModels.length === 0} onChange={event => setSelectedModel(event.target.value)} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
                 <option value="">{selectedProvider ? "Choisir un modèle" : "Sélectionner d'abord un fournisseur"}</option>
-                {availableModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
+                {availableModels.map(model => <option key={model.id} value={model.id}>{modelOptionLabel(model)}</option>)}
               </select>
             </label>
           </div>
@@ -264,7 +264,7 @@ export function DirectMissionsPage() {
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="font-semibold">Historique des missions</h2><p className="mt-1 text-xs text-muted">{visibleMissions.length} / {missions.length} mission(s)</p></div>
-        <div className="flex flex-wrap items-center gap-2"><select aria-label="Filtrer les missions" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="min-h-9 rounded-lg border border-line bg-raised px-3 text-xs"><option value="all">Toutes</option><option value="active">Actives</option><option value="finished">Terminées / échecs</option><option value="archived">Archivées</option></select><button type="button" onClick={() => void refresh()} disabled={refreshing || loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">
+        <div className="flex flex-wrap items-center gap-2"><select aria-label="Filtrer les missions" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="min-h-9 rounded-lg border border-line bg-raised px-3 text-xs"><option value="all">Toutes</option><option value="active">Actives</option><option value="finished">Terminées / échecs</option><option value="archived">Archivées</option><option value="deleted">Supprimées</option></select><button type="button" onClick={() => void refresh()} disabled={refreshing || loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">
           <lu.LuRefreshCw className={"size-3.5 " + (refreshing ? "animate-spin" : "")} />Actualiser
         </button></div>
       </div>
