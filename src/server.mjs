@@ -224,6 +224,26 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 200, { user: { id: actor.actorId, email: actor.email ?? null, role: actor.role, status: actor.status ?? "active" } });
       }
 
+// API pricing is opt-in and can only be toggled by the President.
+      if (request.method === "GET" && url.pathname === "/api/admin/api-pricing") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const database = getDatabase(env);
+        const rows = await database.unsafe("SELECT enabled, updated_at FROM api_pricing_settings WHERE singleton=true LIMIT 1");
+        return sendJson(response, 200, { enabled: rows[0]?.enabled === true, updatedAt: rows[0]?.updated_at ?? null });
+      }
+      if (request.method === "PUT" && url.pathname === "/api/admin/api-pricing") {
+        if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
+        const body = await readJsonBody(request);
+        if (typeof body.enabled !== "boolean") throw Object.assign(new Error("Le statut doit être activé ou désactivé."), { statusCode: 400 });
+        const database = getDatabase(env);
+        const saved = await database.begin(async transaction => {
+          const rows = await transaction.unsafe("INSERT INTO api_pricing_settings(singleton,enabled,updated_by) VALUES(true,$1,$2) ON CONFLICT(singleton) DO UPDATE SET enabled=EXCLUDED.enabled,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING enabled,updated_at", [body.enabled, actor.actorId]);
+          await transaction.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('president',$1,'api_pricing.toggled','api_pricing','global',$2::jsonb)", [actor.actorId, JSON.stringify({ enabled: body.enabled })]);
+          return rows[0];
+        });
+        return sendJson(response, 200, { enabled: saved.enabled === true, updatedAt: saved.updated_at });
+      }
+
 // AI budget and identity administration is reserved to the President.
       if (request.method === "GET" && url.pathname === "/api/ai/budgets") {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });

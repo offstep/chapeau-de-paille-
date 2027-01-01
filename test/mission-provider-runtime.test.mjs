@@ -12,7 +12,6 @@ const vaultKey = "a".repeat(64);
 test("mission provider runtime validates the connection and executes without budget tables", async () => {
   const env = {
     INTEGRATION_VAULT_KEY: vaultKey,
-    DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify({ "anthropic:claude-test": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 } }),
   };
   const encrypted = encryptSecret({ apiKey: "mock-provider-secret" }, env);
   const statements = [];
@@ -67,6 +66,7 @@ test("mission provider runtime validates the connection and executes without bud
     assert.equal(result.text, "Analyse terminée.");
     assert.equal(result.usage.inputTokens, 10);
     assert.equal(result.usage.outputTokens, 20);
+    assert.equal(result.usage.costMicroUsd, null);
     assert.equal(statements.some(query => /reserve_ai_usage|settle_ai_usage_reservation/.test(query)), false);
     assert.equal(JSON.stringify(result).includes("mock-provider-secret"), false);
   } finally {
@@ -85,5 +85,31 @@ test("mission provider runtime rejects a disconnected or untested connection bef
       input: "Analyse.", idempotencyKey: "mission-work-test-456", database, env: { INTEGRATION_VAULT_KEY: vaultKey }
     }),
     error => error.statusCode === 409
+  );
+});
+
+test("mission provider runtime requires model pricing only when API pricing is enabled", async () => {
+  const encrypted = encryptSecret({ apiKey: "mock-provider-secret" }, { INTEGRATION_VAULT_KEY: vaultKey });
+  const connection = {
+    id: connectionId, provider_id: "anthropic", status: "connected",
+    last_tested_at: "2027-01-01T00:00:00.000Z",
+    secret_ref: "44444444-4444-4444-8444-444444444444",
+    ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag
+  };
+  const database = {
+    async unsafe(query) {
+      if (query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault")) return [connection];
+      if (query.includes("FROM api_pricing_settings")) return [{ enabled: true }];
+      return [];
+    },
+    async begin(callback) { return callback({ unsafe: async () => [] }); }
+  };
+  await assert.rejects(
+    runConnectedProviderForAgent({
+      agentId, missionId, connectionId, providerId: "anthropic", model: "claude-test",
+      input: "Analyse.", idempotencyKey: "mission-work-priced-123", database,
+      env: { INTEGRATION_VAULT_KEY: vaultKey }
+    }),
+    error => error.statusCode === 503 && error.message.includes("Tarification")
   );
 });
