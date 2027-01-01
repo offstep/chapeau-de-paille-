@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "../src/ai/budget-admin.mjs";
 
-test("global budget requires an explicit switch and integer micro-USD cap", () => {
+test("global budget accepts zero as unlimited while retaining the explicit switch", () => {
   assert.deepEqual(validateGlobalAiBudget({ enabled: true, monthlyLimitMicroUsd: 5_000_000 }), { enabled: true, monthlyLimitMicroUsd: 5_000_000 });
-  assert.throws(() => validateGlobalAiBudget({ enabled: true, monthlyLimitMicroUsd: 0 }), /supérieur à zéro/);
+  assert.deepEqual(validateGlobalAiBudget({ enabled: true, monthlyLimitMicroUsd: 0 }), { enabled: true, monthlyLimitMicroUsd: 0 });
   assert.throws(() => validateGlobalAiBudget({ enabled: "true", monthlyLimitMicroUsd: 5 }), /booléen/);
   assert.throws(() => validateGlobalAiBudget({ enabled: true, monthlyLimitMicroUsd: 1.5 }), /entier/);
 });
