@@ -10,9 +10,9 @@ export const executeMission = inngest.createFunction(
     // The worker already handles provider failures and idempotency. Avoid
     // automatic retries around potentially billable inference requests.
     retries: 0,
-    concurrency: { limit: 1 }
+    concurrency: { limit: 1 },
+    triggers: { event: "chapeau/mission.routed" }
   },
-  { event: "chapeau/mission.routed" },
   async ({ event, step }) => {
     return step.run("claim-and-execute-mission", async () => {
       const database = getDatabase();
