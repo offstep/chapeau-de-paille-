@@ -19,7 +19,8 @@ export const executeMission = inngest.createFunction(
       return processNextMissionRun({
         database,
         env: process.env,
-        workerId: "inngest:" + randomUUID()
+        workerId: "inngest:" + randomUUID(),
+        missionId: event.data?.missionId ?? null
       });
     });
   }

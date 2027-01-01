@@ -49,6 +49,7 @@ export async function processNextMissionRun({
   database,
   env = process.env,
   workerId,
+  missionId = null,
   runInference = runOpenAiForAgent
 }) {
   if (!database || typeof database.begin !== "function" || typeof database.unsafe !== "function") {
@@ -89,14 +90,13 @@ export async function processNextMissionRun({
       SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id,
         wi.assigned_agent_id, wi.title, wi.objective, m.instructions,
         m.ai_provider_connection_id, m.ai_provider_id, m.ai_model,
-        a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active,
-        (EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
-          OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())) AS has_runtime_identity
+        a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active
       FROM orchestration_runs r
       JOIN orchestration_work_items wi ON wi.run_id=r.id
       JOIN missions m ON m.id=wi.mission_id
       LEFT JOIN agents a ON a.id=wi.assigned_agent_id
-      WHERE r.status='queued'
+      WHERE ($1::uuid IS NULL OR r.mission_id=$1)
+        AND r.status='queued'
         AND wi.status IN ('queued','assigned')
         AND m.status='in_progress'
         AND NOT EXISTS (SELECT 1 FROM orchestration_runs active_run WHERE active_run.run_type='commanded_mission' AND active_run.status='running')
@@ -104,13 +104,12 @@ export async function processNextMissionRun({
         r.created_at ASC, wi.created_at ASC
       LIMIT 1
       FOR UPDATE OF r, wi SKIP LOCKED
-    `);
+    `, [missionId]);
     const item = rows[0];
     if (!item) return null;
     const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id && item.ai_model);
     const hasLegacyProvider = !item.ai_provider_connection_id && legacyProviderConfigured;
     const blockedReason = !item.agent_active ? ["agent_inactive", "L'agent affecté n'est pas actif."]
-      : !hasMissionProvider && !item.has_runtime_identity ? ["runtime_identity_missing", "L'agent ne possède aucune identité technique active."]
       : !hasMissionProvider && !hasLegacyProvider ? ["ai_provider_not_configured", "Aucun fournisseur IA n'est sélectionné ou configuré pour cette mission."]
       : null;
     if (blockedReason) {

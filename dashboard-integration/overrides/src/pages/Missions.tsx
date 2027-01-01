@@ -15,6 +15,8 @@ type Mission = {
   ai_provider_name?: string;
   ai_provider_id?: string;
   ai_model?: string;
+  progress?: number;
+  result?: { text?: string } | null;
 };
 
 type ProviderOption = {
@@ -32,13 +34,16 @@ type DirectAiCatalogApi = {
 
 type WorkspaceApi = {
   createMission: (input: Record<string, unknown>) => Promise<{ id: string; [key: string]: unknown }>;
+  archiveMission: (id: string) => Promise<unknown>;
+  restoreMission: (id: string) => Promise<unknown>;
+  deleteMission: (id: string) => Promise<unknown>;
   routeMission: (id: string) => Promise<{ routed?: boolean; staffed?: boolean; pole?: { name?: string }; agents?: Array<{ name?: string }>; execution?: { status?: string; error?: string; code?: string; result?: { text?: string } } }>;
 };
 
 const statusLabels: Record<string, string> = {
   draft: "Brouillon", proposed: "À traiter", approved: "Approuvée",
   in_progress: "En cours", blocked: "Bloquée", completed: "Terminée",
-  failed: "Échec", cancelled: "Annulée"
+  failed: "Échec", cancelled: "Annulée", archived: "Archivée"
 };
 
 const statusStyles: Record<string, string> = {
@@ -49,7 +54,8 @@ const statusStyles: Record<string, string> = {
   blocked: "border-amber-500/25 bg-amber-500/10 text-amber-600",
   completed: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600",
   failed: "border-rose-500/25 bg-rose-500/10 text-rose-600",
-  cancelled: "border-line bg-raised text-muted"
+  cancelled: "border-line bg-raised text-muted",
+  archived: "border-line bg-raised text-muted"
 };
 
 export function preserveConnectedProviders(providers: ProviderOption[]) {
@@ -76,12 +82,32 @@ export function DirectMissionsPage() {
   const [selectedConnectionId, setSelectedConnectionId] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [actionBusy, setActionBusy] = useState("");
 
   const availableProviders = preserveConnectedProviders(providers);
   const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
   const availableModels = selectedProvider?.models ?? [];
   const selectedModelOption = availableModels.find(model => model.id === selectedModel);
   const selectedModelReady = !!selectedModelOption;
+  const visibleMissions = missions.filter(mission => statusFilter === "all" || (statusFilter === "active" ? ["draft","proposed","approved","in_progress","blocked"].includes(mission.status) : statusFilter === "finished" ? ["completed","failed","cancelled"].includes(mission.status) : mission.status === statusFilter));
+
+  async function missionAction(id: string, action: "archive" | "restore" | "delete") {
+    if (actionBusy) return;
+    const prompt = action === "delete" ? "Supprimer cette mission de la liste ? Son historique technique sera conservé." : action === "archive" ? "Archiver cette mission ?" : "Restaurer cette mission ?";
+    if (!window.confirm(prompt)) return;
+    setActionBusy(id + ":" + action);
+    setError("");
+    try {
+      if (action === "archive") await workspace.archiveMission(id);
+      else if (action === "restore") await workspace.restoreMission(id);
+      else await workspace.deleteMission(id);
+      setNotice(action === "delete" ? "Mission supprimée de la liste." : action === "archive" ? "Mission archivée." : "Mission restaurée.");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de modifier cette mission.");
+    } finally { setActionBusy(""); }
+  }
 
   async function refresh(initial = false) {
     if (initial) setLoading(true); else setRefreshing(true);
@@ -224,24 +250,31 @@ export function DirectMissionsPage() {
 
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="font-semibold">Historique des missions</h2><p className="mt-1 text-xs text-muted">{missions.length} mission(s) enregistrée(s)</p></div>
-        <button type="button" onClick={() => void refresh()} disabled={refreshing || loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">
+        <div><h2 className="font-semibold">Historique des missions</h2><p className="mt-1 text-xs text-muted">{visibleMissions.length} / {missions.length} mission(s)</p></div>
+        <div className="flex flex-wrap items-center gap-2"><select aria-label="Filtrer les missions" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="min-h-9 rounded-lg border border-line bg-raised px-3 text-xs"><option value="all">Toutes</option><option value="active">Actives</option><option value="finished">Terminées / échecs</option><option value="archived">Archivées</option></select><button type="button" onClick={() => void refresh()} disabled={refreshing || loading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">
           <lu.LuRefreshCw className={"size-3.5 " + (refreshing ? "animate-spin" : "")} />Actualiser
-        </button>
+        </button></div>
       </div>
       {loading ? <p role="status" className="py-8 text-sm text-muted">Chargement des missions…</p>
-        : missions.length === 0 ? <Empty title="Aucune mission pour le moment" hint="Ta première mission apparaîtra ici après son lancement." />
+        : visibleMissions.length === 0 ? <Empty title="Aucune mission dans cette vue" hint="Change le filtre ou lance une nouvelle mission." />
         : <div className="space-y-3">
-          {missions.map(mission => <article key={mission.id} className="rounded-xl border border-line p-4">
+          {visibleMissions.map(mission => <article key={mission.id} className="rounded-xl border border-line p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1"><h3 className="font-semibold">{mission.title}</h3><p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm leading-5 text-muted">{mission.objective}</p></div>
               <span className={"shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold " + (statusStyles[mission.status] ?? statusStyles.draft)}>{statusLabels[mission.status] ?? mission.status}</span>
             </div>
+            {mission.status === "completed" && mission.result?.text && <div className="mt-3 rounded-lg bg-raised p-3 text-sm leading-6 whitespace-pre-wrap">{mission.result.text}</div>}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               <span>{mission.lead_agent_name || "Agent à attribuer"}</span>
               <span>{mission.unit_name || "Pôle à déterminer"}</span>
               {mission.ai_provider_name && <span>{mission.ai_provider_name} · {mission.ai_model}</span>}
               {mission.created_at && <span>{new Date(mission.created_at).toLocaleDateString()}</span>}
+            </div>
+            <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+              {mission.status === "archived"
+                ? <button type="button" onClick={() => void missionAction(mission.id, "restore")} disabled={!!actionBusy} className="rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">{actionBusy === mission.id + ":restore" ? "Restauration…" : "Restaurer"}</button>
+                : <button type="button" onClick={() => void missionAction(mission.id, "archive")} disabled={!!actionBusy} className="rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">{actionBusy === mission.id + ":archive" ? "Archivage…" : "Archiver"}</button>}
+              <button type="button" onClick={() => void missionAction(mission.id, "delete")} disabled={!!actionBusy} className="rounded-lg border border-rose-500/25 px-3 py-2 text-xs font-medium text-rose-600 disabled:opacity-50">{actionBusy === mission.id + ":delete" ? "Suppression…" : "Supprimer"}</button>
             </div>
           </article>)}
         </div>}
