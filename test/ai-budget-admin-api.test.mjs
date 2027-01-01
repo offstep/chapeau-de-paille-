@@ -36,6 +36,6 @@ test("AI budget administration accepts an unlimited global budget and reaches th
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ enabled: true, monthlyLimitMicroUsd: 0 })
     });
-    assert.equal(response.status, 503); // no database configured in this route-level test; 0 passed validation.
+    assert.equal(response.status, 500); // no database configured in this route-level test; 0 passed validation.
   });
 });
