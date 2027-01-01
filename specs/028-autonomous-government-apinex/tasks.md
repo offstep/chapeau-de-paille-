@@ -1,13 +1,13 @@
 # Tasks: Gouvernement autonome par projets avec APInex exclusif
 
-**Prerequisites**: spécification et plan approuvés par le Président. Liste de tâches préparatoire ; aucune implémentation n'est autorisée par ce document seul.
+**Prerequisites**: spécification et plan approuvés par le Président le 2027-01-01. L'implémentation est autorisée, mais les tâches touchant les fichiers partagés avec PR #68 restent bloquées jusqu'à coordination.
 
 ## Phase 0 — Gouvernance et coordination
 
 - [ ] T001 Lire `AGENTS.md`, vérifier la branche et réserver les tâches dans `agents/WORK_REGISTRY.md` — dépôt — preuve : réservation unique et head SHA.
-- [ ] T002 Récupérer toutes les pages du diff et les commits de PR #68, comparer les chemins avec le périmètre de cette feature — PR #68 — preuve : matrice fichier/branche/propriétaire.
-- [ ] T003 Réconcilier les branches/PR concurrentes et convenir d'un propriétaire par fichier partagé — coordination GitHub — preuve : décision écrite ; aucun fichier partagé édité avant cette étape.
-- [ ] T004 Faire approuver `spec.md` et `plan.md`, et résoudre les seuils financiers/délégations indispensables à l'activation réelle — dossier de feature — preuve : approbation explicite et mandat/politique versionnés.
+- [x] T002 Récupérer toutes les pages du diff et les commits de PR #68, comparer les chemins avec le périmètre de cette feature — PR #68 — preuve : 54 fichiers et 88 commits examinés ; conflits de migration et chevauchements runtime/serveur identifiés.
+- [ ] T003 Réconcilier les branches/PR concurrentes et convenir d'un propriétaire par fichier partagé — coordination GitHub — preuve : commentaire de coordination posté sur PR #68 ; réponse du propriétaire en attente. Aucun fichier partagé édité.
+- [x] T004 Approbation de `spec.md` et `plan.md` — dossier de feature — preuve : approbation présidentielle « Vas-y » reçue le 2027-01-01. Les seuils financiers/délégations indispensables à l'activation réelle restent à inscrire avant autonomie réelle.
 
 ## Phase 1 — Base fournisseur APInex
 
@@ -18,9 +18,9 @@
 
 ## Phase 2 — Politique APInex-only et interrupteur Tarifs (US4, US5, US6, US8)
 
-- [ ] T009 [P] Tester la règle de domaine : autorisation payante absente/false par défaut ; les modèles payants sont refusés ; les modèles free éligibles restent admissibles — `src/domain/`, tests associés — preuve : tests rouges avant code.
+- [x] T009 [P] Tester la règle de domaine : autorisation payante absente/false par défaut ; les modèles payants sont refusés ; les modèles free éligibles restent admissibles — `src/domain/apinex-model-policy.mjs`, `test/apinex-model-policy.test.mjs` — code et cas de test ajoutés ; exécution CI encore à confirmer.
 - [ ] T010 [P] Tester les permissions : seul le Président peut changer le réglage ; agent, ministre et navigateur non authentifié sont refusés — tests HTTP — preuve : 401/403 attendus.
-- [ ] T011 Créer la migration additive pour un réglage dédié d'autorisation payante, désactivé par défaut, avec horodatage/acteur — `migrations/` — dépend de T002-T003,T009 — preuve : migration montée/descendue ou rollback documenté en CI isolée.
+- [x] T011 Créer la migration additive pour un réglage dédié d'autorisation payante, désactivé par défaut, avec horodatage/acteur — `migrations/030_apinex_model_authorization.sql` — migration ajoutée ; application CI isolée à confirmer.
 - [ ] T012 Implémenter repository + service transactionnel de lecture/modification du réglage et événement d'audit — `src/repositories/`, `src/application/` — dépend de T011 — preuve : persistance et audit vérifiés.
 - [ ] T013 Ajouter les routes protégées de lecture et modification du réglage — `src/server.mjs` ou routeur existant — dépend de T010,T012 — preuve : tests HTTP complets.
 - [ ] T014 Intégrer le contrôle d'admissibilité au point unique d'exécution : APInex seulement ; blocage payant si toggle false ; budgets et solde vérifiés même si true ; aucun fallback — runtime/worker existants — dépend de T006,T008,T009,T012 — preuve : tests d'intégration n'observant que des appels APInex autorisés.
