@@ -67,11 +67,32 @@ export async function processNextMissionRun({
   } catch {
     throw Object.assign(new Error("AI model pricing configuration is invalid."), { statusCode: 503 });
   }
-  if (!pricingByModel || typeof pricingByModel !== "object" || !pricingByModel[model]) {
-    throw Object.assign(new Error("The orchestration model has no server-side pricing."), { statusCode: 503 });
+  const rates = pricingByModel?.[model];
+  if (!rates || !Number.isSafeInteger(rates.inputRateMicroUsdPerMillion) ||
+      rates.inputRateMicroUsdPerMillion < 0 ||
+      !Number.isSafeInteger(rates.outputRateMicroUsdPerMillion) ||
+      rates.outputRateMicroUsdPerMillion < 0 ||
+      (rates.inputRateMicroUsdPerMillion === 0 && rates.outputRateMicroUsdPerMillion === 0)) {
+    throw Object.assign(new Error("The orchestration model has no valid server-side pricing."), { statusCode: 503 });
   }
 
   const claimed = await database.begin(async tx => {
+    const expired = await tx.unsafe(`
+      UPDATE orchestration_runs
+      SET status='blocked', error_code='worker_lease_expired',
+        error_summary='Le worker a interrompu son traitement ; vérification opérateur requise.',
+        completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
+      WHERE status='running' AND lease_expires_at < now()
+      RETURNING id, mission_id
+    `);
+    for (const run of expired) {
+      await tx.unsafe("UPDATE orchestration_work_items SET status='blocked',updated_at=now() WHERE run_id=$1 AND status='running'", [run.id]);
+      if (run.mission_id) await tx.unsafe("UPDATE missions SET status='blocked',updated_at=now() WHERE id=$1 AND status='in_progress'", [run.mission_id]);
+      await tx.unsafe(`
+        INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
+        VALUES('system',$1,'mission.execution.lease_expired','mission',$2,$3::jsonb)
+      `, [workerId, run.mission_id, JSON.stringify({ runId: run.id, retryDispatched: false })]);
+    }
     const rows = await tx.unsafe(`
       SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id,
         wi.assigned_agent_id, wi.title, wi.objective, m.instructions,
@@ -154,7 +175,7 @@ export async function processNextMissionRun({
       `, [claimed.work_item_id, JSON.stringify(output)]);
       await tx.unsafe(`
         UPDATE orchestration_runs
-        SET status='succeeded', result=$2::jsonb, cost_amount=cost_amount,
+        SET status='succeeded', result=$2::jsonb,
           completed_at=now(), lease_owner=NULL, lease_expires_at=NULL,
           heartbeat_at=now(), updated_at=now(), error_code=NULL, error_summary=NULL
         WHERE id=$1 AND status='running'
