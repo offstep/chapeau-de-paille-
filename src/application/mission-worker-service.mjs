@@ -104,7 +104,7 @@ export async function processNextMissionRun({
         r.created_at ASC, wi.created_at ASC
       LIMIT 1
       FOR UPDATE OF r, wi SKIP LOCKED
-    `);
+    `, [missionId]);
     const item = rows[0];
     if (!item) return null;
     const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id && item.ai_model);
