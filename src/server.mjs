@@ -523,45 +523,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
-        if (actor.role !== ROLE.AGENT || !actor.actorId || actor.status !== "active") {
-          throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
-        }
-        const body = await readJsonBody(request);
-        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) {
-          throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
-        }
-        if (!(typeof body.input === "string" || Array.isArray(body.input) || (body.input && typeof body.input === "object"))) {
-          throw Object.assign(new Error("Entrée IA invalide."), { statusCode: 400 });
-        }
-        const maxOutputTokens = body.maxOutputTokens ?? 2048;
-        const missionId = body.missionId ?? null;
-        const database = getDatabase(env);
-        let agentId = actor.identityType === "service" ? actor.actorId : null;
-        if (!agentId) {
-          const identities = await database.unsafe(
-            "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
-            [actor.actorId]
-          );
-          agentId = identities[0]?.agent_id ?? null;
-        }
-        if (!agentId) {
-          throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
-        }
-        const result = await runOpenAiForAgent({
-          agentId,
-          missionId,
-          model: body.model.trim(),
-          input: body.input,
-          maxOutputTokens,
-          env,
-          database,
-          pricingByModel: parseOpenAiPricing(env),
-          idempotencyKey: request.headers["idempotency-key"]
-        });
-        return sendJson(response, 200, {
-          response: { id: result.id, model: result.model, outputText: result.text },
-          usage: result.usage
-        });
+        throw Object.assign(new Error("Ce point d'entrée fournisseur direct est désactivé par la politique APInex-only. Utilisez le runtime de mission connecté à APInex."), { statusCode: 403 });
       }
 
             if (request.method === "GET" && url.pathname === "/api/users") {
