@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runOpenAiForAgent } from "../ai/openai-runtime.mjs";
+import { runConnectedProviderForAgent } from "../ai/connected-provider-runtime.mjs";
 
 const MAX_OUTPUT_TOKENS = 2048;
 const LEASE_SECONDS = 180;
@@ -55,34 +56,14 @@ export async function processNextMissionRun({
   if (typeof workerId !== "string" || !workerId.trim() || workerId.length > 120) {
     throw new TypeError("Worker identity is required.");
   }
-  const provider = typeof env.ORCHESTRATION_PROVIDER === "string" ? env.ORCHESTRATION_PROVIDER.trim().toLowerCase() : "";
-  if (!provider) {
-    throw Object.assign(new Error("ORCHESTRATION_PROVIDER is not configured. No AI provider is selected by default."), { statusCode: 503 });
+  const legacyProvider = typeof env.ORCHESTRATION_PROVIDER === "string" ? env.ORCHESTRATION_PROVIDER.trim().toLowerCase() : "";
+  const legacyModel = typeof env.ORCHESTRATION_DEFAULT_MODEL === "string" ? env.ORCHESTRATION_DEFAULT_MODEL.trim() : "";
+  let pricingByModel = {};
+  if (legacyProvider === "openai" && legacyModel && typeof env.OPENAI_API_KEY === "string" && env.OPENAI_API_KEY) {
+    try { pricingByModel = JSON.parse(env.OPENAI_MODEL_PRICING_JSON ?? "{}"); } catch { pricingByModel = {}; }
   }
-  if (provider !== "openai") {
-    throw Object.assign(new Error("The selected mission provider is not yet supported by this worker."), { statusCode: 501 });
-  }
-  const model = typeof env.ORCHESTRATION_DEFAULT_MODEL === "string" ? env.ORCHESTRATION_DEFAULT_MODEL.trim() : "";
-  if (!model || model.length > 160) {
-    throw Object.assign(new Error("ORCHESTRATION_DEFAULT_MODEL is not configured."), { statusCode: 503 });
-  }
-  if (typeof env.OPENAI_API_KEY !== "string" || !env.OPENAI_API_KEY) {
-    throw Object.assign(new Error("OPENAI_API_KEY is not configured."), { statusCode: 503 });
-  }
-  let pricingByModel;
-  try {
-    pricingByModel = JSON.parse(env.OPENAI_MODEL_PRICING_JSON ?? "{}");
-  } catch {
-    throw Object.assign(new Error("AI model pricing configuration is invalid."), { statusCode: 503 });
-  }
-  const rates = pricingByModel?.[model];
-  if (!rates || !Number.isSafeInteger(rates.inputRateMicroUsdPerMillion) ||
-      rates.inputRateMicroUsdPerMillion < 0 ||
-      !Number.isSafeInteger(rates.outputRateMicroUsdPerMillion) ||
-      rates.outputRateMicroUsdPerMillion < 0 ||
-      (rates.inputRateMicroUsdPerMillion === 0 && rates.outputRateMicroUsdPerMillion === 0)) {
-    throw Object.assign(new Error("The orchestration model has no valid server-side pricing."), { statusCode: 503 });
-  }
+  const legacyProviderConfigured = legacyProvider === "openai" && !!legacyModel &&
+    typeof env.OPENAI_API_KEY === "string" && !!env.OPENAI_API_KEY && !!pricingByModel?.[legacyModel];
 
   const claimed = await database.begin(async tx => {
     // Serialize worker claims and keep the first release to one paid mission at a time.
@@ -106,10 +87,11 @@ export async function processNextMissionRun({
     const rows = await tx.unsafe(`
       SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id,
         wi.assigned_agent_id, wi.title, wi.objective, m.instructions,
+        m.ai_provider_connection_id, m.ai_provider_id, m.ai_model,
         a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active,
         (EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
           OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())) AS has_runtime_identity,
-        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND $1=ANY(b.allowed_models)) AS has_agent_budget,
+        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND COALESCE(m.ai_model,$1)=ANY(b.allowed_models)) AS has_agent_budget,
         EXISTS (SELECT 1 FROM ai_usage_global_budget g WHERE g.singleton=true AND g.enabled=true) AS global_enabled
       FROM orchestration_runs r
       JOIN orchestration_work_items wi ON wi.run_id=r.id
@@ -126,8 +108,11 @@ export async function processNextMissionRun({
     `, [model]);
     const item = rows[0];
     if (!item) return null;
+    const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id && item.ai_model);
+    const hasLegacyProvider = !item.ai_provider_connection_id && legacyProviderConfigured;
     const blockedReason = !item.agent_active ? ["agent_inactive", "L'agent affecté n'est pas actif."]
       : !item.has_runtime_identity ? ["runtime_identity_missing", "L'agent ne possède aucune identité technique active."]
+      : !hasMissionProvider && !hasLegacyProvider ? ["ai_provider_not_configured", "Aucun fournisseur IA n'est sélectionné ou configuré pour cette mission."]
       : !item.global_enabled ? ["global_ai_disabled", "L'utilisation globale de l'IA est désactivée."]
       : !item.has_agent_budget ? ["agent_budget_or_model_denied", "Le budget de l'agent est désactivé ou le modèle n'est pas autorisé."]
       : null;
@@ -163,22 +148,18 @@ export async function processNextMissionRun({
   if (claimed.blocked) return { claimed: false, status: "blocked", ...claimed };
 
   const prompt = buildMissionPrompt(claimed);
-  const idempotencyKey = `mission-work-${claimed.work_item_id}`;
+  const idempotencyKey = "mission-work-" + claimed.work_item_id;
+  const selectedProvider = claimed.ai_provider_id ?? legacyProvider;
+  const selectedModel = claimed.ai_model ?? legacyModel;
   try {
-    const result = await runInference({
-      agentId: claimed.assigned_agent_id,
-      missionId: claimed.mission_id,
-      model,
-      input: prompt,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-      idempotencyKey,
-      env,
-      database,
-      pricingByModel
-    });
+    const inferenceInput = { agentId: claimed.assigned_agent_id, missionId: claimed.mission_id, model: selectedModel, input: prompt, maxOutputTokens: MAX_OUTPUT_TOKENS, idempotencyKey, env, database, pricingByModel };
+    const result = claimed.ai_provider_connection_id
+      ? await runConnectedProviderForAgent({ ...inferenceInput, connectionId: claimed.ai_provider_connection_id, providerId: selectedProvider })
+      : await runInference(inferenceInput);
     const output = {
       text: String(result.text ?? "").slice(0, 24000),
-      model: result.model ?? model,
+      model: result.model ?? selectedModel,
+      provider: result.provider ?? selectedProvider,
       usage: result.usage ?? null,
       agentName: claimed.agent_name
     };
@@ -202,7 +183,7 @@ export async function processNextMissionRun({
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.succeeded','mission',$2,$3::jsonb)
-      `, [workerId, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, model, usage: output.usage })]);
+      `, [workerId, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, provider: selectedProvider, model: selectedModel, usage: output.usage })]);
     });
     return { claimed: true, status: "succeeded", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, result: output };
   } catch (error) {
