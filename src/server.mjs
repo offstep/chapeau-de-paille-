@@ -937,7 +937,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
         if (isDirectCatalog && request.method === "GET") {
           const rows = await sql.unsafe(
-            "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
+            "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.provider_id='apinex' AND c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
           );
           const providers = [];
           let directPricing = null;
@@ -986,6 +986,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         }
 
         const sendDirectMessage = async ({ conversation, message, idempotencyKey }) => {
+          if (conversation.provider_id !== "apinex") {
+            throw Object.assign(new Error("Politique APInex-only : les conversations directes utilisent exclusivement APInex."), { statusCode: 403 });
+          }
           const config = getDirectAiPricingConfig(env);
           const pricing = estimateDirectCostMicroUsd({
             providerId: conversation.provider_id, model: conversation.model, prompt: message,
@@ -1138,6 +1141,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             [connectionId]
           );
           const connection = rows[0];
+          if (connection?.provider_id !== "apinex") {
+            throw Object.assign(new Error("Politique APInex-only : sélectionne une connexion APInex."), { statusCode: 403 });
+          }
           if (!connection || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
             throw Object.assign(new Error("Choisissez une connexion fournisseur active et testée dans Intégrations."), { statusCode: 409 });
           }
