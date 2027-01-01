@@ -26,9 +26,21 @@ test("paid APInex models are denied by default", () => {
   );
 });
 
-test("paid APInex models are admitted only when the server setting is true", () => {
+test("paid APInex models remain blocked until spending controls are ready", () => {
   assert.deepEqual(
     evaluateApinexModelAccess({ providerId: "apinex", model: paidModel, paidModelsEnabled: true }),
+    { allowed: false, tier: "paid", reason: "paid_spending_controls_unavailable" }
+  );
+});
+
+test("paid APInex models are admitted only when authorization and spending controls are both true", () => {
+  assert.deepEqual(
+    evaluateApinexModelAccess({
+      providerId: "apinex",
+      model: paidModel,
+      paidModelsEnabled: true,
+      paidSpendingControlsReady: true
+    }),
     { allowed: true, tier: "paid", reason: "paid_models_authorized" }
   );
 });
