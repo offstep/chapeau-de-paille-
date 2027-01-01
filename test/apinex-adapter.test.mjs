@@ -66,7 +66,7 @@ test("generation uses OpenAI-compatible APInex chat completions endpoint", async
   });
   assert.equal(result.ok, true);
   assert.equal(result.output.text, "Bonjour");
-  assert.deepEqual(result.usage, { inputTokens: 12, outputTokens: 8 });
+  assert.deepEqual(result.usage, { prompt_tokens: 12, completion_tokens: 8 });
   assert.equal(result.diagnostic.responseId, "req-1");
 });
 
