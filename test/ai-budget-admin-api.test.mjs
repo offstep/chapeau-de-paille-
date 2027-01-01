@@ -27,7 +27,7 @@ test("AI budget administration rejects agents and technical admins before databa
   });
 });
 
-test("AI budget administration validates input before any database access", async () => {
+test("AI budget administration accepts an unlimited global budget and reaches the database layer", async () => {
   const token = "president-token-for-ai-admin-test-123456";
   const env = { AUTH_TOKENS_JSON: JSON.stringify([{ token, role: ROLE.PRESIDENT, actorId: "president-user" }]) };
   await withServer(env, async baseUrl => {
@@ -36,7 +36,6 @@ test("AI budget administration validates input before any database access", asyn
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ enabled: true, monthlyLimitMicroUsd: 0 })
     });
-    assert.equal(response.status, 400);
-    assert.match((await response.json()).error, /supérieur à zéro/);
+    assert.equal(response.status, 503); // no database configured in this route-level test; 0 passed validation.
   });
 });
