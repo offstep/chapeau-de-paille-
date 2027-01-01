@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
+import { processNextMissionRun, isValidMissionWorkerToken } from "./application/mission-worker-service.mjs";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
@@ -150,6 +151,20 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
 
+
+      if (request.method === "POST" && url.pathname === "/api/cron/orchestration-worker") {
+        const configured = String(env.ORCHESTRATION_WORKER_TOKEN || "");
+        const supplied = String(request.headers.authorization || "").replace(/^Bearer\\s+/i, "").trim();
+        if (!isValidMissionWorkerToken(configured, supplied)) {
+          return sendJson(response, 401, { error: "Authentification du worker invalide." });
+        }
+        const result = await processNextMissionRun({
+          database: databaseFactory(env),
+          env,
+          workerId: `cron:${randomUUID()}`
+        });
+        return sendJson(response, 200, { ok: true, ...result });
+      }
 
       if (request.method === "GET" && url.pathname === "/health") {
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
