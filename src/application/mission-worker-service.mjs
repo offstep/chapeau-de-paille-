@@ -49,6 +49,7 @@ export async function processNextMissionRun({
   database,
   env = process.env,
   workerId,
+  missionId = null,
   runInference = runOpenAiForAgent
 }) {
   if (!database || typeof database.begin !== "function" || typeof database.unsafe !== "function") {
@@ -94,7 +95,8 @@ export async function processNextMissionRun({
       JOIN orchestration_work_items wi ON wi.run_id=r.id
       JOIN missions m ON m.id=wi.mission_id
       LEFT JOIN agents a ON a.id=wi.assigned_agent_id
-      WHERE r.status='queued'
+      WHERE ($1::uuid IS NULL OR r.mission_id=$1)
+        AND r.status='queued'
         AND wi.status IN ('queued','assigned')
         AND m.status='in_progress'
         AND NOT EXISTS (SELECT 1 FROM orchestration_runs active_run WHERE active_run.run_type='commanded_mission' AND active_run.status='running')
