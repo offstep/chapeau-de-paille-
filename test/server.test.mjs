@@ -198,3 +198,35 @@ test("agents and technical admins cannot access direct President-to-model conver
     }
   });
 });
+
+
+test("agents and technical admins cannot create, test or discover custom integration providers", async () => {
+  const env = { AUTH_TOKENS_JSON: JSON.stringify([
+    { token: agentToken, role: ROLE.AGENT, actorId: "agent-test" },
+    { token: adminToken, role: ROLE.ADMIN, actorId: "admin-test" }
+  ]) };
+  await withServer(env, async baseUrl => {
+    for (const token of [agentToken, adminToken]) {
+      const create = await fetch(`${baseUrl}/api/integrations/custom-provider/custom`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ name: "Test", baseUrl: "https://api.example.com/v1", apiKey: "secret-key-123", model: "model-a" })
+      });
+      assert.equal(create.status, 403);
+
+      const models = await fetch(`${baseUrl}/api/connections/11111111-1111-4111-8111-111111111111/models`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: "{}"
+      });
+      assert.equal(models.status, 403);
+
+      const connectionTest = await fetch(`${baseUrl}/api/connections/11111111-1111-4111-8111-111111111111/test`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: "{}"
+      });
+      assert.equal(connectionTest.status, 403);
+    }
+  });
+});
