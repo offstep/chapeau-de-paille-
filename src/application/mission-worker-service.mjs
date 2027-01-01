@@ -26,14 +26,28 @@ export function buildMissionPrompt(mission) {
   return sections.filter(Boolean).join("\n\n");
 }
 
-function safeFailure(error) {
+export function safeFailure(error) {
   if (error?.reservationId || error?.idempotencyRequestId) {
-    return { status: "blocked", code: "ai_reconciliation_required", summary: "L'appel IA doit être rapproché par un administrateur avant toute nouvelle tentative." };
+    const networkCode = typeof error?.diagnosticCode === "string" ? error.diagnosticCode : "";
+    const networkHint = networkCode === "ENOTFOUND" || networkCode === "EAI_AGAIN"
+      ? "Le domaine du fournisseur ne peut pas être résolu depuis le serveur."
+      : networkCode === "ECONNREFUSED" ? "Le serveur du fournisseur refuse la connexion."
+      : networkCode === "ETIMEDOUT" || networkCode === "ESOCKETTIMEDOUT" ? "Le délai de connexion au fournisseur est dépassé."
+      : "La réponse du fournisseur est incertaine.";
+    return { status: "blocked", code: "ai_reconciliation_required", summary: networkHint + " La mission reste bloquée pour éviter un second appel facturable." };
+  }
+  if (error?.providerRejected === true) {
+    const message = typeof error?.message === "string" ? error.message.slice(0, 240) : "Le fournisseur a refusé la requête.";
+    return { status: "failed", code: "provider_rejected", summary: message };
   }
   const statusCode = Number(error?.statusCode);
   if (statusCode === 429) return { status: "blocked", code: "provider_rate_limited", summary: "Le fournisseur IA limite temporairement les appels." };
   if (statusCode === 409 || statusCode === 501) return { status: "blocked", code: "ai_provider_unavailable", summary: "Le fournisseur, sa connexion ou le modèle choisi n'est plus disponible pour cette mission." };
   if (statusCode === 503) return { status: "blocked", code: "ai_runtime_unavailable", summary: "Le runtime IA est indisponible ou sa configuration est incomplète." };
+  if (Number.isInteger(statusCode) && statusCode >= 400 && statusCode < 500) {
+    const message = typeof error?.message === "string" ? error.message.slice(0, 240) : "La requête fournisseur a été refusée.";
+    return { status: "failed", code: "provider_rejected", summary: message };
+  }
   return { status: "failed", code: "mission_execution_failed", summary: "L'exécution de la mission a échoué. Consultez les journaux serveur." };
 }
 
@@ -184,6 +198,22 @@ export async function processNextMissionRun({
     return { claimed: true, status: "succeeded", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, result: output };
   } catch (error) {
     const failure = safeFailure(error);
+    const diagnosticCode = typeof error?.diagnosticCode === "string" && /^[A-Z0-9_]{2,64}$/.test(error.diagnosticCode)
+      ? error.diagnosticCode
+      : typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : null;
+    // Structured diagnostics only: never log prompts, API keys, decrypted secrets or raw provider payloads.
+    console.error("mission.execution.failed", {
+      missionId: claimed.mission_id,
+      runId: claimed.run_id,
+      workItemId: claimed.work_item_id,
+      providerId: selectedProvider,
+      model: selectedModel,
+      failureCode: failure.code,
+      errorName: typeof error?.name === "string" ? error.name.slice(0, 80) : "Error",
+      errorCode: diagnosticCode,
+      statusCode: Number.isInteger(Number(error?.statusCode)) ? Number(error.statusCode) : null,
+      providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null
+    });
     await database.begin(async tx => {
       await tx.unsafe(`
         UPDATE orchestration_work_items
@@ -203,7 +233,7 @@ export async function processNextMissionRun({
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.' || $2,'mission',$3,$4::jsonb)
-      `, [workerId, failure.status, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, errorCode: failure.code })]);
+      `, [workerId, failure.status, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, errorCode: failure.code, providerId: selectedProvider, model: selectedModel, diagnosticCode, providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null })]);
     });
     return { claimed: true, status: failure.status, missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, error: failure.summary, code: failure.code };
   }
