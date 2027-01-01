@@ -1,8 +1,7 @@
 import { getIntegrationAdapter } from "../integrations/adapter-registry.mjs";
 import { decryptSecret } from "../integrations/secret-vault.mjs";
-import { normalizeDirectUsage } from "../integrations/direct-conversation.mjs";
-import { claimInferenceRequest, finishInferenceRequest, hashInferenceRequest, markInferenceRequest } from "./idempotency.mjs";
 import { getDirectAiPricingConfig, estimateDirectCostMicroUsd, normalizeDirectUsage, calculateDirectActualCost } from "../integrations/direct-conversation.mjs";
+import { claimInferenceRequest, finishInferenceRequest, hashInferenceRequest, markInferenceRequest } from "./idempotency.mjs";
 
 export async function runConnectedProviderForAgent({ agentId, missionId, connectionId, providerId, model, input, maxOutputTokens = 2048, idempotencyKey, database, env = process.env }) {
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
