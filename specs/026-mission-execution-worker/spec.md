@@ -39,7 +39,7 @@ The initial worker performs one text-generation step per invocation and does not
 ## Requirements
 
 - **FR-001**: The worker MUST claim work transactionally using row locks and `SKIP LOCKED`.
-- **FR-002**: The worker MUST require an active agent and active runtime identity or unrevoked, unexpired service credential.
+- **FR-002**: The worker MUST require an active agent and active runtime identity or unrevoked, unexpired service credential; the reservation transaction MUST revalidate both before paid dispatch.
 - **FR-003**: The worker MUST require enabled global usage and an enabled agent budget allowing the configured model.
 - **FR-004**: The worker MUST call the existing idempotent AI gateway; it MUST NOT call a provider directly.
 - **FR-005**: The worker MUST NOT retry ambiguous paid calls automatically.
