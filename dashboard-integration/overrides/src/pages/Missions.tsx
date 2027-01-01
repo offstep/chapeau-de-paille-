@@ -290,7 +290,7 @@ export function DirectMissionsPage() {
               {mission.created_at && <span>{new Date(mission.created_at).toLocaleDateString()}</span>}
             </div>
             <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
-              {mission.status === "archived"
+              {["archived", "deleted"].includes(mission.status)
                 ? <button type="button" onClick={() => void missionAction(mission.id, "restore")} disabled={!!actionBusy} className="rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">{actionBusy === mission.id + ":restore" ? "Restauration…" : "Restaurer"}</button>
                 : <button type="button" onClick={() => void missionAction(mission.id, "archive")} disabled={!!actionBusy} className="rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">{actionBusy === mission.id + ":archive" ? "Archivage…" : "Archiver"}</button>}
               <button type="button" onClick={() => void missionAction(mission.id, "delete")} disabled={!!actionBusy} className="rounded-lg border border-rose-500/25 px-3 py-2 text-xs font-medium text-rose-600 disabled:opacity-50">{actionBusy === mission.id + ":delete" ? "Suppression…" : "Supprimer"}</button>
