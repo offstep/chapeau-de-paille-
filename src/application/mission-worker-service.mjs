@@ -40,9 +40,9 @@ function safeFailure(error) {
  * Executes at most one queued, already-routed work item.
  * The AI gateway performs the authoritative per-agent budget reservation,
  * model allow-list check, idempotency claim and usage settlement.
- * This first worker supports OpenAI only when explicitly selected in server
- * configuration; there is deliberately no default provider. It never executes
- * external tools or retries ambiguous paid requests.
+ * Missions may select a connected, verified provider and model. Legacy missions
+ * may still use the explicitly configured OpenAI runtime. The worker never
+ * retries ambiguous paid requests.
  */
 export async function processNextMissionRun({
   database,
