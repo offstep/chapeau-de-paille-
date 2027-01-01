@@ -231,7 +231,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         method: request.method,
         pathname: url.pathname,
         actor,
-        database: databaseFactory(env),
+        database: url.pathname === "/api/admin/apinex-paid-model-authorization" ? databaseFactory(env) : null,
         readBody: () => readJsonBody(request)
       });
       if (apinexAuthorizationResponse) {
