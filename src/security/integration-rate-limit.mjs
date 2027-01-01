@@ -4,7 +4,7 @@ const WINDOW_SECONDS = 60;
 const MAX_ATTEMPTS = 8;
 
 export async function enforceIntegrationRateLimit(sql, { actorId, connectionId, action }) {
-  if (!actorId || !connectionId || !["test", "models"].includes(action)) {
+  if (!actorId || !connectionId || !["test", "models", "direct"].includes(action)) {
     throw Object.assign(new Error("Contexte de limitation de fréquence invalide."), { statusCode: 400 });
   }
   const key = createHash("sha256")
