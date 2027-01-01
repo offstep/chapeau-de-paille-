@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import * as lu from "react-icons/lu";
 import { api } from "../services";
 import { Empty, PageHeader } from "../components/ui";
@@ -85,6 +85,74 @@ export function missionResultText(result: Mission["result"]): string {
   if (!result || typeof result !== "object") return "";
   const candidates = [result.text, result.outputText, result.response?.outputText];
   return candidates.find(value => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
+}
+
+
+function InlineMissionMarkdown({ text }: { text: string }) {
+  const tokens = text.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`|\\*[^*]+\\*)/g).filter(Boolean);
+  return <>{tokens.map((token, index) => {
+    if (token.startsWith("**") && token.endsWith("**")) return <strong key={index} className="font-semibold text-main">{token.slice(2, -2)}</strong>;
+    if (token.startsWith("`") && token.endsWith("`")) return <code key={index} className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-[0.9em]">{token.slice(1, -1)}</code>;
+    if (token.startsWith("*") && token.endsWith("*")) return <em key={index}>{token.slice(1, -1)}</em>;
+    return <Fragment key={index}>{token}</Fragment>;
+  })}</>;
+}
+
+function MissionMarkdown({ content }: { content: string }) {
+  const lines = content.replace(/\\r/g, "").split("\\n");
+  const blocks: Array<{ type: string; value: string[]; level?: number }> = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index].trim();
+    if (!line) { index++; continue; }
+    if (/^(---+|\\*\\*\\*+)$/.test(line)) { blocks.push({ type: "rule", value: [] }); index++; continue; }
+    const heading = /^(#{1,3})\\s+(.+)$/.exec(line);
+    if (heading) { blocks.push({ type: "heading", value: [heading[2]], level: heading[1].length }); index++; continue; }
+    const ordered = /^\\d+\\.\\s+/.test(line);
+    const unordered = /^[-*]\\s+/.test(line);
+    if (ordered || unordered) {
+      const items: string[] = [];
+      while (index < lines.length && (ordered ? /^\\s*\\d+\\.\\s+/.test(lines[index]) : /^\\s*[-*]\\s+/.test(lines[index]))) {
+        items.push(lines[index].replace(/^\\s*(?:\\d+\\.|[-*])\\s+/, "").trim());
+        index++;
+      }
+      blocks.push({ type: ordered ? "ordered" : "unordered", value: items });
+      continue;
+    }
+    if (line.startsWith("```")) {
+      index++;
+      const code: string[] = [];
+      while (index < lines.length && !lines[index].trim().startsWith("```")) code.push(lines[index++]);
+      if (index < lines.length) index++;
+      blocks.push({ type: "code", value: [code.join("\\n")] });
+      continue;
+    }
+    const paragraph = [line];
+    index++;
+    while (index < lines.length && lines[index].trim() && !/^(#{1,3}\\s|---+$|\\*\\*\\*+$|\\d+\\.\\s+|[-*]\\s+|```)/.test(lines[index].trim())) {
+      paragraph.push(lines[index].trim());
+      index++;
+    }
+    blocks.push({ type: "paragraph", value: [paragraph.join(" ")] });
+  }
+
+  return <div className="mx-auto w-full max-w-3xl space-y-4 text-[15px] leading-7 text-main">
+    {blocks.map((block, i) => {
+      if (block.type === "rule") return <hr key={i} className="border-line" />;
+      if (block.type === "heading") {
+        const headingClass = block.level === 1 ? "text-xl font-bold tracking-tight" : block.level === 2 ? "text-lg font-semibold tracking-tight" : "text-base font-semibold";
+        return <h3 key={i} className={headingClass}><InlineMissionMarkdown text={block.value[0]} /></h3>;
+      }
+      if (block.type === "ordered" || block.type === "unordered") {
+        const Tag = block.type === "ordered" ? "ol" : "ul";
+        return <Tag key={i} className={block.type === "ordered" ? "list-decimal space-y-2 pl-6 marker:font-semibold marker:text-accent" : "list-disc space-y-2 pl-6 marker:text-accent"}>
+          {block.value.map((item, j) => <li key={j} className="pl-1"><InlineMissionMarkdown text={item} /></li>)}
+        </Tag>;
+      }
+      if (block.type === "code") return <pre key={i} className="overflow-x-auto rounded-xl border border-line bg-raised p-4 text-sm leading-6"><code>{block.value[0]}</code></pre>;
+      return <p key={i} className="whitespace-normal break-words"><InlineMissionMarkdown text={block.value[0]} /></p>;
+    })}
+  </div>;
 }
 
 export function titleFromObjective(objective: string) {
@@ -313,7 +381,7 @@ export function DirectMissionsPage() {
           <button type="button" onClick={() => setSelectedMission(null)} aria-label="Fermer le résultat" className="shrink-0 rounded-lg border border-line p-2 text-muted hover:bg-raised"><lu.LuX className="size-4" /></button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-          {missionResultText(selectedMission.result) ? <div className="whitespace-pre-wrap break-words text-sm leading-7 text-main">{missionResultText(selectedMission.result)}</div> : <div role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-6 text-amber-700">La mission est marquée comme terminée, mais aucun texte de résultat n’est présent dans les données renvoyées. Aucune nouvelle génération n’a été lancée. Actualise l’historique ou vérifie l’enregistrement du résultat côté serveur.</div>}
+          {missionResultText(selectedMission.result) ? <MissionMarkdown content={missionResultText(selectedMission.result)} /> : <div role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-6 text-amber-700">La mission est marquée comme terminée, mais aucun texte de résultat n’est présent dans les données renvoyées. Aucune nouvelle génération n’a été lancée. Actualise l’historique ou vérifie l’enregistrement du résultat côté serveur.</div>}
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4"><span className="text-xs text-muted">Résultat enregistré · consultation sans nouvel appel IA</span><button type="button" onClick={() => setSelectedMission(null)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">Fermer</button></footer>
       </section>
