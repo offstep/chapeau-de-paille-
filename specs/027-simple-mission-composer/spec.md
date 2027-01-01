@@ -14,7 +14,9 @@ Permettre au Président de lancer le routage d'une mission en décrivant simplem
 - Réutiliser les routes authentifiées existantes de création et de routage.
 - Ne pas demander au Président de saisir des compétences déjà attachées aux agents.
 - Ne pas simuler l'exécution IA ou annoncer un résultat avant le retour du worker.
-- Ne pas afficher de sélection fournisseur/modèle tant que le runtime des missions n'accepte pas ces paramètres.
+- Proposer les connexions fournisseurs actives et testées, avec leurs modèles dont la tarification serveur est configurée.
+- Enregistrer la connexion, le fournisseur et le modèle sélectionnés sur la mission; le worker réutilise ce choix.
+- Les modèles autorisés doivent être qualifiés par fournisseur dans le budget agent (provider:model), sauf compatibilité historique OpenAI.
 - Aucun secret, changement de configuration, appel fournisseur, migration, activation d'agent, merge ou déploiement.
 
 ## Acceptation
