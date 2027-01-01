@@ -753,8 +753,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const rows = await sql.unsafe("SELECT c.id,c.status,c.provider_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
         if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
         const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
-        const adapter = getIntegrationAdapter(rows[0].provider_id);
-        if (!adapter) return sendJson(response, 501, { error: "Aucun adaptateur compatible n'est enregistré pour ce fournisseur. La connexion reste en attente et aucun faux test n'est effectué.", connection_id: connectionId, adapter_required: true });
+        const customProvider = rows[0].provider_id.startsWith("custom-");
+        const adapter = customProvider ? null : getIntegrationAdapter(rows[0].provider_id);
+        if (!adapter && !customProvider) return sendJson(response, 501, { error: "Aucun adaptateur compatible n'est enregistré pour ce fournisseur. La connexion reste en attente et aucun faux test n'est effectué.", connection_id: connectionId, adapter_required: true });
         if (connectionPath[4] === "refresh" && typeof adapter.refresh !== "function") {
           return sendJson(response, 501, { error: "Cet adaptateur ne prend pas en charge l'actualisation.", connection_id: connectionId, adapter_required: true });
         }
@@ -762,9 +763,11 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const { decryptSecret } = await import("./integrations/secret-vault.mjs");
         const secret = decryptSecret(rows[0], env);
         const connection = { id: rows[0].id, providerId: rows[0].provider_id, status: rows[0].status };
-        const outcome = connectionPath[4] === "refresh"
-          ? await adapter.refresh({ connection, secret, env })
-          : await adapter.test({ connection, secret, env });
+        const outcome = customProvider
+          ? await (await import("./integrations/custom-openai-adapter.mjs")).createCustomOpenAiAdapter().test({baseUrl:secret.baseUrl,apiKey:secret.apiKey})
+          : connectionPath[4] === "refresh"
+            ? await adapter.refresh({ connection, secret, env })
+            : await adapter.test({ connection, secret, env });
         if (!outcome || typeof outcome.ok !== "boolean") throw Object.assign(new Error("Réponse invalide de l'adaptateur fournisseur."), { statusCode: 502 });
         const status = outcome.ok ? "connected" : "error";
         await sql.unsafe("UPDATE integration_connections SET status=$2,last_tested_at=now(),updated_at=now() WHERE id=$1", [connectionId,status]);
@@ -795,6 +798,45 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           return connections[0];
         });
         return sendJson(response, 201, { connection: result, message: "Clé chiffrée et enregistrée. Lancez le test de connexion avant d’accorder cet outil à un agent." });
+      }
+
+      const customConnect = url.pathname.match(/^\\/api\\/integrations\\/([^/]+)\\/custom$/);
+      if (request.method === "POST" && customConnect) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        const name = typeof body.name === "string" ? body.name.trim().slice(0,120) : "";
+        const baseUrl = typeof body.baseUrl === "string" ? body.baseUrl.trim() : "";
+        const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+        const model = typeof body.model === "string" ? body.model.trim() : "";
+        if (name.length < 2 || apiKey.length < 8 || apiKey.length > 4096 || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) throw Object.assign(new Error("Nom, clé API ou modèle invalide."), {statusCode:400});
+        const { validateCustomBaseUrl } = await import("./integrations/custom-openai-adapter.mjs");
+        const safeBaseUrl = await validateCustomBaseUrl(baseUrl);
+        const { encryptSecret } = await import("./integrations/secret-vault.mjs");
+        const encrypted = encryptSecret({apiKey,baseUrl:safeBaseUrl,model},env);
+        const providerId = "custom-" + randomUUID();
+        const sql = databaseFactory(env);
+        const result = await sql.begin(async tx => {
+          const provider = await tx.unsafe("INSERT INTO integration_providers(id,name,category,auth_type,status,description,metadata) VALUES($1,$2,'ai','custom','available','API compatible OpenAI personnalisée',$3::jsonb) RETURNING id,name",[providerId,name,JSON.stringify({protocol:"openai-compatible",baseUrl:safeBaseUrl})]);
+          const vault = await tx.unsafe("INSERT INTO integration_secret_vault(ciphertext,iv,auth_tag,key_version,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[encrypted.ciphertext,encrypted.iv,encrypted.authTag,encrypted.keyVersion,actor.actorId]);
+          const connection = await tx.unsafe("INSERT INTO integration_connections(provider_id,display_name,auth_type,status,secret_ref,metadata) VALUES($1,$2,'custom','pending',$3,$4::jsonb) RETURNING id,provider_id,display_name,auth_type,status,created_at",[providerId,name,vault[0].id,JSON.stringify({baseUrl:safeBaseUrl,model,credentialStored:true})]);
+          await tx.unsafe("INSERT INTO integration_tools(provider_id,tool_key,name,description,enabled,input_schema) VALUES($1,'generate_text','Générer du texte','Génération via API compatible OpenAI.',true,$2::jsonb) ON CONFLICT(provider_id,tool_key) DO NOTHING",[providerId,JSON.stringify({type:"object",required:["model","prompt"],properties:{model:{type:"string",maxLength:160},prompt:{type:"string",maxLength:16000},maxOutputTokens:{type:"integer",minimum:1,maximum:8192}}})]);
+          await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES($1,$2,'integration.custom_provider.created','integration_connection',$3,$4::jsonb)",[actor.role === "president" ? "president" : "agent",actor.actorId,connection[0].id,JSON.stringify({provider_id:providerId,base_url:safeBaseUrl,model,secret_encrypted:true})]);
+          return {provider:provider[0],connection:connection[0]};
+        });
+        return sendJson(response,201,{...result,message:"Fournisseur créé et clé chiffrée. Lancez le test de connexion avant utilisation."});
+      }
+
+      const customModels = url.pathname.match(/^\\/api\\/connections\\/([0-9a-f-]{36})\\/models$/i);
+      if (request.method === "POST" && customModels) {
+        requirePermission(actor,ACTION.MANAGE_INTEGRATIONS);
+        const sql = databaseFactory(env);
+        const rows = await sql.unsafe("SELECT c.metadata,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 AND c.auth_type='custom' AND c.status<>'revoked' LIMIT 1",[customModels[1]]);
+        if (!rows[0] || !rows[0].ciphertext) throw Object.assign(new Error("Connexion personnalisée introuvable ou inactive."),{statusCode:404});
+        const {decryptSecret} = await import("./integrations/secret-vault.mjs");
+        const secret = decryptSecret(rows[0],env);
+        const {createCustomOpenAiAdapter} = await import("./integrations/custom-openai-adapter.mjs");
+        const models = await createCustomOpenAiAdapter().listModels({baseUrl:secret.baseUrl,apiKey:secret.apiKey});
+        return sendJson(response,200,{models});
       }
 
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
