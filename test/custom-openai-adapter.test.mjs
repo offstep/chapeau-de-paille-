@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCustomOpenAiAdapter, validateCustomBaseUrl } from "../src/integrations/custom-openai-adapter.mjs";
+import { createCustomOpenAiAdapter, createPinnedLookup, validateCustomBaseUrl } from "../src/integrations/custom-openai-adapter.mjs";
 
 const publicLookup = async () => [{ address: "8.8.8.8", family: 4 }];
 const response = (status, value) => ({ status, body: JSON.stringify(value) });
@@ -12,6 +12,20 @@ test("custom API base URL requires HTTPS and globally routable public DNS", asyn
     await assert.rejects(validateCustomBaseUrl("https://api.example.com", async () => [{ address }]), /adresses IP publiques/);
   }
   assert.equal(await validateCustomBaseUrl("https://api.example.com/v1/", publicLookup), "https://api.example.com/v1");
+});
+
+
+test("pinned DNS lookup supports Node's single and all-address callback contracts", () => {
+  const lookup = createPinnedLookup("8.8.8.8");
+  let single;
+  lookup("api.example.com", { all: false }, (...args) => { single = args; });
+  assert.deepEqual(single, [null, "8.8.8.8", 4]);
+
+  let all;
+  lookup("api.example.com", { all: true }, (...args) => { all = args; });
+  assert.deepEqual(all, [null, [{ address: "8.8.8.8", family: 4 }]]);
+
+  assert.throws(() => createPinnedLookup("not-an-ip"), /Adresse IP/);
 });
 
 test("connection test pins the validated DNS address and uses GET /models only", async () => {
