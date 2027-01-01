@@ -17,6 +17,7 @@ type WorkspaceApi = {
   overview: () => Promise<WorkspaceOverview>;
   projects: () => Promise<WorkspaceRecord[]>;
   poles: () => Promise<WorkspaceRecord[]>;
+  poleDetails: (id: string) => Promise<{ pole: WorkspaceRecord; agents: WorkspaceRecord[]; missions: WorkspaceRecord[]; projects: WorkspaceRecord[] }>;
   createProject: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   updateProject: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   createPole: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
@@ -131,6 +132,7 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
       overview: () => call<{ overview: any }>("GET", "/api/command-center/overview").then(d => d.overview),
       projects: () => get<any[]>("/api/projects", "projects"),
       poles: () => get<any[]>("/api/poles", "poles"),
+      poleDetails: (id: string) => call<{ pole: any; agents: any[]; missions: any[]; projects: any[] }>("GET", "/api/poles/" + e(id)),
       createProject: (body: any) => call<{ project: any }>("POST", "/api/projects", body).then(d => d.project),
       updateProject: (id: string, body: any) => call<{ project: any }>("PUT", "/api/projects/" + e(id), body).then(d => d.project),
       createPole: (body: any) => call<{ pole: any }>("POST", "/api/poles", body).then(d => d.pole),
