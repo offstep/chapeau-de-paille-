@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { enforceIntegrationRateLimit } from "../src/security/integration-rate-limit.mjs";
+
+test("integration rate limiter hashes identities and allows requests within the minute", async () => {
+  const calls = [];
+  const sql = { unsafe: async (query, values) => {
+    calls.push({ query, values });
+    return [{ request_count: calls.length }];
+  }};
+  const first = await enforceIntegrationRateLimit(sql, { actorId: "actor-1", connectionId: "conn-1", action: "test" });
+  assert.equal(first.limit, 8);
+  assert.equal(first.remaining, 7);
+  assert.equal(calls[0].values[0].length, 64);
+  assert.equal(calls[0].values[0].includes("actor-1"), false);
+});
+
+test("integration rate limiter rejects the ninth request in the same minute", async () => {
+  const sql = { unsafe: async () => [{ request_count: 9 }] };
+  await assert.rejects(
+    enforceIntegrationRateLimit(sql, { actorId: "actor-1", connectionId: "conn-1", action: "models" }),
+    error => error.statusCode === 429 && error.retryAfterSeconds === 60
+  );
+});
+
+test("integration rate limiter rejects invalid contexts", async () => {
+  await assert.rejects(enforceIntegrationRateLimit({ unsafe() {} }, { actorId: "", connectionId: "c", action: "test" }), { statusCode: 400 });
+});

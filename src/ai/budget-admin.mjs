@@ -10,7 +10,7 @@ export function validateGlobalAiBudget(body) {
   if (!Number.isSafeInteger(body.monthlyLimitMicroUsd) || body.monthlyLimitMicroUsd < 0 || body.monthlyLimitMicroUsd > MAX_MONTHLY_MICRO_USD) {
     invalid("Le plafond mensuel global doit être un entier en micro-USD compris entre 0 et 1 000 000 000 000.");
   }
-  if (body.enabled && body.monthlyLimitMicroUsd < 1) invalid("Un budget activé doit avoir un plafond supérieur à zéro.");
+  // 0 means unlimited globally; per-agent limits remain independently enforced.
   return { enabled: body.enabled, monthlyLimitMicroUsd: body.monthlyLimitMicroUsd };
 }
 

@@ -1,0 +1,233 @@
+import { timingSafeEqual } from "node:crypto";
+import { runOpenAiForAgent } from "../ai/openai-runtime.mjs";
+
+const MAX_OUTPUT_TOKENS = 2048;
+const LEASE_SECONDS = 180;
+
+export function isValidMissionWorkerToken(configured, supplied) {
+  if (typeof configured !== "string" || configured.length < 32 ||
+      typeof supplied !== "string" || !supplied) return false;
+  const expected = Buffer.from(configured);
+  const actual = Buffer.from(supplied);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+export function buildMissionPrompt(mission) {
+  const sections = [
+    "Tu es un agent d'exécution de Chapeau de Paille.",
+    "Travaille uniquement sur l'objectif fourni. N'affirme jamais avoir réalisé une action externe ou modifié un système si aucun outil ne l'a effectivement fait.",
+    "Si une information manque, indique-la clairement. Produis un résultat concret, structuré et vérifiable.",
+    `MISSION : ${String(mission.title ?? "").slice(0, 180)}`,
+    `OBJECTIF : ${String(mission.objective ?? "").slice(0, 3000)}`,
+    mission.instructions ? `INSTRUCTIONS : ${String(mission.instructions).slice(0, 5000)}` : null,
+    "Réponds en français avec : résultat, éléments réalisés, limites et prochaines étapes."
+  ];
+  return sections.filter(Boolean).join("\n\n");
+}
+
+function safeFailure(error) {
+  if (error?.reservationId || error?.idempotencyRequestId) {
+    return { status: "blocked", code: "ai_reconciliation_required", summary: "L'appel IA doit être rapproché par un administrateur avant toute nouvelle tentative." };
+  }
+  const statusCode = Number(error?.statusCode);
+  if (statusCode === 429) return { status: "blocked", code: "ai_budget_or_policy_denied", summary: "L'appel IA a été refusé par les quotas ou la politique de sécurité." };
+  if (statusCode === 503) return { status: "blocked", code: "ai_runtime_unavailable", summary: "Le runtime IA est indisponible ou sa configuration est incomplète." };
+  return { status: "failed", code: "mission_execution_failed", summary: "L'exécution de la mission a échoué. Consultez les journaux serveur." };
+}
+
+/**
+ * Executes at most one queued, already-routed work item.
+ * The AI gateway performs the authoritative per-agent budget reservation,
+ * model allow-list check, idempotency claim and usage settlement.
+ * This first worker supports OpenAI only when explicitly selected in server
+ * configuration; there is deliberately no default provider. It never executes
+ * external tools or retries ambiguous paid requests.
+ */
+export async function processNextMissionRun({
+  database,
+  env = process.env,
+  workerId,
+  runInference = runOpenAiForAgent
+}) {
+  if (!database || typeof database.begin !== "function" || typeof database.unsafe !== "function") {
+    throw new TypeError("Transactional database client unavailable.");
+  }
+  if (typeof workerId !== "string" || !workerId.trim() || workerId.length > 120) {
+    throw new TypeError("Worker identity is required.");
+  }
+  const provider = typeof env.ORCHESTRATION_PROVIDER === "string" ? env.ORCHESTRATION_PROVIDER.trim().toLowerCase() : "";
+  if (!provider) {
+    throw Object.assign(new Error("ORCHESTRATION_PROVIDER is not configured. No AI provider is selected by default."), { statusCode: 503 });
+  }
+  if (provider !== "openai") {
+    throw Object.assign(new Error("The selected mission provider is not yet supported by this worker."), { statusCode: 501 });
+  }
+  const model = typeof env.ORCHESTRATION_DEFAULT_MODEL === "string" ? env.ORCHESTRATION_DEFAULT_MODEL.trim() : "";
+  if (!model || model.length > 160) {
+    throw Object.assign(new Error("ORCHESTRATION_DEFAULT_MODEL is not configured."), { statusCode: 503 });
+  }
+  if (typeof env.OPENAI_API_KEY !== "string" || !env.OPENAI_API_KEY) {
+    throw Object.assign(new Error("OPENAI_API_KEY is not configured."), { statusCode: 503 });
+  }
+  let pricingByModel;
+  try {
+    pricingByModel = JSON.parse(env.OPENAI_MODEL_PRICING_JSON ?? "{}");
+  } catch {
+    throw Object.assign(new Error("AI model pricing configuration is invalid."), { statusCode: 503 });
+  }
+  const rates = pricingByModel?.[model];
+  if (!rates || !Number.isSafeInteger(rates.inputRateMicroUsdPerMillion) ||
+      rates.inputRateMicroUsdPerMillion < 0 ||
+      !Number.isSafeInteger(rates.outputRateMicroUsdPerMillion) ||
+      rates.outputRateMicroUsdPerMillion < 0 ||
+      (rates.inputRateMicroUsdPerMillion === 0 && rates.outputRateMicroUsdPerMillion === 0)) {
+    throw Object.assign(new Error("The orchestration model has no valid server-side pricing."), { statusCode: 503 });
+  }
+
+  const claimed = await database.begin(async tx => {
+    // Serialize worker claims and keep the first release to one paid mission at a time.
+    await tx.unsafe("SELECT pg_advisory_xact_lock($1::bigint)", [7820210101]);
+    const expired = await tx.unsafe(`
+      UPDATE orchestration_runs
+      SET status='blocked', error_code='worker_lease_expired',
+        error_summary='Le worker a interrompu son traitement ; vérification opérateur requise.',
+        completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
+      WHERE status='running' AND run_type='commanded_mission' AND mission_id IS NOT NULL AND lease_expires_at < now()
+      RETURNING id, mission_id
+    `);
+    for (const run of expired) {
+      await tx.unsafe("UPDATE orchestration_work_items SET status='blocked',updated_at=now() WHERE run_id=$1 AND status='running'", [run.id]);
+      if (run.mission_id) await tx.unsafe("UPDATE missions SET status='blocked',updated_at=now() WHERE id=$1 AND status='in_progress'", [run.mission_id]);
+      await tx.unsafe(`
+        INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
+        VALUES('system',$1,'mission.execution.lease_expired','mission',$2,$3::jsonb)
+      `, [workerId, run.mission_id, JSON.stringify({ runId: run.id, retryDispatched: false })]);
+    }
+    const rows = await tx.unsafe(`
+      SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id,
+        wi.assigned_agent_id, wi.title, wi.objective, m.instructions,
+        a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active,
+        (EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
+          OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())) AS has_runtime_identity,
+        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND $1=ANY(b.allowed_models)) AS has_agent_budget,
+        EXISTS (SELECT 1 FROM ai_usage_global_budget g WHERE g.singleton=true AND g.enabled=true) AS global_enabled
+      FROM orchestration_runs r
+      JOIN orchestration_work_items wi ON wi.run_id=r.id
+      JOIN missions m ON m.id=wi.mission_id
+      LEFT JOIN agents a ON a.id=wi.assigned_agent_id
+      WHERE r.status='queued'
+        AND wi.status IN ('queued','assigned')
+        AND m.status='in_progress'
+        AND NOT EXISTS (SELECT 1 FROM orchestration_runs active_run WHERE active_run.run_type='commanded_mission' AND active_run.status='running')
+      ORDER BY CASE wi.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
+        r.created_at ASC, wi.created_at ASC
+      LIMIT 1
+      FOR UPDATE OF r, wi SKIP LOCKED
+    `, [model]);
+    const item = rows[0];
+    if (!item) return null;
+    const blockedReason = !item.agent_active ? ["agent_inactive", "L'agent affecté n'est pas actif."]
+      : !item.has_runtime_identity ? ["runtime_identity_missing", "L'agent ne possède aucune identité technique active."]
+      : !item.global_enabled ? ["global_ai_disabled", "L'utilisation globale de l'IA est désactivée."]
+      : !item.has_agent_budget ? ["agent_budget_or_model_denied", "Le budget de l'agent est désactivé ou le modèle n'est pas autorisé."]
+      : null;
+    if (blockedReason) {
+      await tx.unsafe("UPDATE orchestration_runs SET status='blocked',error_code=$2,error_summary=$3,completed_at=now(),updated_at=now() WHERE id=$1 AND status='queued'", [item.run_id, blockedReason[0], blockedReason[1]]);
+      await tx.unsafe("UPDATE orchestration_work_items SET status='blocked',result=$2::jsonb,updated_at=now() WHERE id=$1 AND status IN ('queued','assigned')", [item.work_item_id, JSON.stringify({ error: blockedReason[1] })]);
+      await tx.unsafe("UPDATE missions SET status='blocked',updated_at=now() WHERE id=$1 AND status='in_progress'", [item.mission_id]);
+      await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('system',$1,'mission.execution.blocked','mission',$2,$3::jsonb)", [workerId,item.mission_id,JSON.stringify({runId:item.run_id,workItemId:item.work_item_id,errorCode:blockedReason[0]})]);
+      return { blocked: true, missionId: item.mission_id, runId: item.run_id, workItemId: item.work_item_id, code: blockedReason[0], error: blockedReason[1] };
+    }
+    const updatedRuns = await tx.unsafe(`
+      UPDATE orchestration_runs
+      SET status='running', lease_owner=$2,
+        lease_expires_at=now()+($3::int * interval '1 second'),
+        heartbeat_at=now(), started_at=COALESCE(started_at,now()),
+        attempt_count=attempt_count+1, updated_at=now()
+      WHERE id=$1 AND status='queued'
+      RETURNING id
+    `, [item.run_id, workerId, LEASE_SECONDS]);
+    if (!updatedRuns[0]) return null;
+    const updatedItems = await tx.unsafe(`
+      UPDATE orchestration_work_items
+      SET status='running', attempt_count=attempt_count+1,
+        started_at=COALESCE(started_at,now()), updated_at=now()
+      WHERE id=$1 AND status IN ('queued','assigned')
+      RETURNING id
+    `, [item.work_item_id]);
+    if (!updatedItems[0]) throw new Error("Work item claim lost inside transaction.");
+    return item;
+  });
+
+  if (!claimed) return { claimed: false, status: "idle" };
+  if (claimed.blocked) return { claimed: false, status: "blocked", ...claimed };
+
+  const prompt = buildMissionPrompt(claimed);
+  const idempotencyKey = `mission-work-${claimed.work_item_id}`;
+  try {
+    const result = await runInference({
+      agentId: claimed.assigned_agent_id,
+      missionId: claimed.mission_id,
+      model,
+      input: prompt,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      idempotencyKey,
+      env,
+      database,
+      pricingByModel
+    });
+    const output = {
+      text: String(result.text ?? "").slice(0, 24000),
+      model: result.model ?? model,
+      usage: result.usage ?? null,
+      agentName: claimed.agent_name
+    };
+    await database.begin(async tx => {
+      await tx.unsafe(`
+        UPDATE orchestration_work_items
+        SET status='succeeded', result=$2::jsonb, completed_at=now(), updated_at=now()
+        WHERE id=$1 AND status='running'
+      `, [claimed.work_item_id, JSON.stringify(output)]);
+      await tx.unsafe(`
+        UPDATE orchestration_runs
+        SET status='succeeded', result=$2::jsonb, cost_amount=$3,
+          completed_at=now(), lease_owner=NULL, lease_expires_at=NULL,
+          heartbeat_at=now(), updated_at=now(), error_code=NULL, error_summary=NULL
+        WHERE id=$1 AND status='running'
+      `, [claimed.run_id, JSON.stringify(output), Math.max(0, Number(output.usage?.costMicroUsd ?? 0) / 1000000)]);
+      await tx.unsafe(`
+        UPDATE missions SET status='completed', progress=100, result=$2::jsonb, updated_at=now()
+        WHERE id=$1 AND status='in_progress'
+      `, [claimed.mission_id, JSON.stringify(output)]);
+      await tx.unsafe(`
+        INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
+        VALUES('system',$1,'mission.execution.succeeded','mission',$2,$3::jsonb)
+      `, [workerId, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, model, usage: output.usage })]);
+    });
+    return { claimed: true, status: "succeeded", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, result: output };
+  } catch (error) {
+    const failure = safeFailure(error);
+    await database.begin(async tx => {
+      await tx.unsafe(`
+        UPDATE orchestration_work_items
+        SET status=$2, result=$3::jsonb, updated_at=now()
+        WHERE id=$1 AND status='running'
+      `, [claimed.work_item_id, failure.status, JSON.stringify({ error: failure.summary })]);
+      await tx.unsafe(`
+        UPDATE orchestration_runs
+        SET status=$2, error_code=$3, error_summary=$4,
+          completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
+        WHERE id=$1 AND status='running'
+      `, [claimed.run_id, failure.status, failure.code, failure.summary]);
+      await tx.unsafe(`
+        UPDATE missions SET status=$2, updated_at=now()
+        WHERE id=$1 AND status='in_progress'
+      `, [claimed.mission_id, failure.status === "blocked" ? "blocked" : "failed"]);
+      await tx.unsafe(`
+        INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
+        VALUES('system',$1,'mission.execution.' || $2,'mission',$3,$4::jsonb)
+      `, [workerId, failure.status, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, errorCode: failure.code })]);
+    });
+    return { claimed: true, status: failure.status, missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, error: failure.summary, code: failure.code };
+  }
+}

@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { handleCommandCenterRequest } from "./application/command-center-service.mjs";
+import { processNextMissionRun, isValidMissionWorkerToken } from "./application/mission-worker-service.mjs";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
@@ -151,6 +152,21 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
 
 
+      if (request.method === "POST" && url.pathname === "/api/cron/orchestration-worker") {
+        const configured = String(env.ORCHESTRATION_WORKER_TOKEN || "");
+        const authorization = String(request.headers.authorization || "");
+        const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
+        if (!isValidMissionWorkerToken(configured, supplied)) {
+          return sendJson(response, 401, { error: "Authentification du worker invalide." });
+        }
+        const result = await processNextMissionRun({
+          database: databaseFactory(env),
+          env,
+          workerId: randomUUID()
+        });
+        return sendJson(response, 200, { ok: true, ...result });
+      }
+
       if (request.method === "GET" && url.pathname === "/health") {
         return sendJson(response, 200, { ok: true, service: "chapeau-de-paille" });
       }
@@ -229,7 +245,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const database = getDatabase(env);
         const savedBudget = await database.begin(async transaction => {
           const globalBudget = await transaction.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true FOR UPDATE");
-          if (budget.enabled && globalBudget[0]?.enabled && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
+          if (budget.enabled && globalBudget[0]?.enabled && Number(globalBudget[0].monthly_limit_micro_usd) > 0 && budget.monthlyLimitMicroUsd > Number(globalBudget[0].monthly_limit_micro_usd)) {
             throw Object.assign(new Error("Le plafond de l’agent ne peut pas dépasser le plafond global."), { statusCode: 400 });
           }
           const agent = await transaction.unsafe("SELECT id FROM agents WHERE id=$1 AND status='active' LIMIT 1", [agentBudgetMatch[1]]);
@@ -750,11 +766,16 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (connectionId && request.method === "POST" && connectionPath.length === 5 && ["test","refresh"].includes(connectionPath[4])) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
+        if (connectionPath[4] === "test") {
+          const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+          await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId, action: "test" });
+        }
         const rows = await sql.unsafe("SELECT c.id,c.status,c.provider_id,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
         if (!rows[0]) throw Object.assign(new Error("Connexion introuvable."), { statusCode: 404 });
         const { getIntegrationAdapter } = await import("./integrations/adapter-registry.mjs");
-        const adapter = getIntegrationAdapter(rows[0].provider_id);
-        if (!adapter) return sendJson(response, 501, { error: "Aucun adaptateur compatible n'est enregistré pour ce fournisseur. La connexion reste en attente et aucun faux test n'est effectué.", connection_id: connectionId, adapter_required: true });
+        const customProvider = rows[0].provider_id.startsWith("custom-");
+        const adapter = customProvider ? null : getIntegrationAdapter(rows[0].provider_id);
+        if (!adapter && !customProvider) return sendJson(response, 501, { error: "Aucun adaptateur compatible n'est enregistré pour ce fournisseur. La connexion reste en attente et aucun faux test n'est effectué.", connection_id: connectionId, adapter_required: true });
         if (connectionPath[4] === "refresh" && typeof adapter.refresh !== "function") {
           return sendJson(response, 501, { error: "Cet adaptateur ne prend pas en charge l'actualisation.", connection_id: connectionId, adapter_required: true });
         }
@@ -762,9 +783,11 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const { decryptSecret } = await import("./integrations/secret-vault.mjs");
         const secret = decryptSecret(rows[0], env);
         const connection = { id: rows[0].id, providerId: rows[0].provider_id, status: rows[0].status };
-        const outcome = connectionPath[4] === "refresh"
-          ? await adapter.refresh({ connection, secret, env })
-          : await adapter.test({ connection, secret, env });
+        const outcome = customProvider
+          ? await (await import("./integrations/custom-openai-adapter.mjs")).createCustomOpenAiAdapter().test({baseUrl:secret.baseUrl,apiKey:secret.apiKey})
+          : connectionPath[4] === "refresh"
+            ? await adapter.refresh({ connection, secret, env })
+            : await adapter.test({ connection, secret, env });
         if (!outcome || typeof outcome.ok !== "boolean") throw Object.assign(new Error("Réponse invalide de l'adaptateur fournisseur."), { statusCode: 502 });
         const status = outcome.ok ? "connected" : "error";
         await sql.unsafe("UPDATE integration_connections SET status=$2,last_tested_at=now(),updated_at=now() WHERE id=$1", [connectionId,status]);
@@ -795,6 +818,47 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           return connections[0];
         });
         return sendJson(response, 201, { connection: result, message: "Clé chiffrée et enregistrée. Lancez le test de connexion avant d’accorder cet outil à un agent." });
+      }
+
+      const customConnect = url.pathname.match(/^\/api\/integrations\/([^/]+)\/custom$/);
+      if (request.method === "POST" && customConnect) {
+        requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const body = await readJsonBody(request);
+        const name = typeof body.name === "string" ? body.name.trim().slice(0,120) : "";
+        const baseUrl = typeof body.baseUrl === "string" ? body.baseUrl.trim() : "";
+        const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+        const model = typeof body.model === "string" ? body.model.trim() : "";
+        if (name.length < 2 || apiKey.length < 8 || apiKey.length > 4096 || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) throw Object.assign(new Error("Nom, clé API ou modèle invalide."), {statusCode:400});
+        const { validateCustomBaseUrl } = await import("./integrations/custom-openai-adapter.mjs");
+        const safeBaseUrl = await validateCustomBaseUrl(baseUrl);
+        const { encryptSecret } = await import("./integrations/secret-vault.mjs");
+        const encrypted = encryptSecret({apiKey,baseUrl:safeBaseUrl,model},env);
+        const providerId = "custom-" + randomUUID();
+        const sql = databaseFactory(env);
+        const result = await sql.begin(async tx => {
+          const provider = await tx.unsafe("INSERT INTO integration_providers(id,name,category,auth_type,status,description,metadata) VALUES($1,$2,'ai','custom','available','API compatible OpenAI personnalisée',$3::jsonb) RETURNING id,name",[providerId,name,JSON.stringify({protocol:"openai-compatible",baseUrl:safeBaseUrl})]);
+          const vault = await tx.unsafe("INSERT INTO integration_secret_vault(ciphertext,iv,auth_tag,key_version,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[encrypted.ciphertext,encrypted.iv,encrypted.authTag,encrypted.keyVersion,actor.actorId]);
+          const connection = await tx.unsafe("INSERT INTO integration_connections(provider_id,display_name,auth_type,status,secret_ref,metadata) VALUES($1,$2,'custom','pending',$3,$4::jsonb) RETURNING id,provider_id,display_name,auth_type,status,created_at",[providerId,name,vault[0].id,JSON.stringify({baseUrl:safeBaseUrl,model,credentialStored:true})]);
+          await tx.unsafe("INSERT INTO integration_tools(provider_id,tool_key,name,description,enabled,input_schema) VALUES($1,'generate_text','Générer du texte','Génération via API compatible OpenAI.',true,$2::jsonb) ON CONFLICT(provider_id,tool_key) DO NOTHING",[providerId,JSON.stringify({type:"object",required:["model","prompt"],properties:{model:{type:"string",maxLength:160},prompt:{type:"string",maxLength:16000},maxOutputTokens:{type:"integer",minimum:1,maximum:8192}}})]);
+          await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES($1,$2,'integration.custom_provider.created','integration_connection',$3,$4::jsonb)",[actor.role === "president" ? "president" : "agent",actor.actorId,connection[0].id,JSON.stringify({provider_id:providerId,base_url:safeBaseUrl,model,secret_encrypted:true})]);
+          return {provider:provider[0],connection:connection[0]};
+        });
+        return sendJson(response,201,{...result,message:"Fournisseur créé et clé chiffrée. Lancez le test de connexion avant utilisation."});
+      }
+
+      const customModels = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})\/models$/i);
+      if (request.method === "POST" && customModels) {
+        requirePermission(actor,ACTION.MANAGE_INTEGRATIONS);
+        const sql = databaseFactory(env);
+        const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+        await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId: customModels[1], action: "models" });
+        const rows = await sql.unsafe("SELECT c.metadata,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 AND c.auth_type='custom' AND c.status<>'revoked' LIMIT 1",[customModels[1]]);
+        if (!rows[0] || !rows[0].ciphertext) throw Object.assign(new Error("Connexion personnalisée introuvable ou inactive."),{statusCode:404});
+        const {decryptSecret} = await import("./integrations/secret-vault.mjs");
+        const secret = decryptSecret(rows[0],env);
+        const {createCustomOpenAiAdapter} = await import("./integrations/custom-openai-adapter.mjs");
+        const models = await createCustomOpenAiAdapter().listModels({baseUrl:secret.baseUrl,apiKey:secret.apiKey});
+        return sendJson(response,200,{models});
       }
 
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
@@ -838,6 +902,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             const adapter = getIntegrationAdapter(row.provider_id);
             if (typeof adapter?.listModels !== "function" || !row.secret_ref || !row.ciphertext) continue;
             try {
+              if (row.provider_id.startsWith("custom-")) {
+                const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+                await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId: row.connection_id, action: "models" });
+              }
               const secret = decryptSecret(row, env);
               const discovered = await adapter.listModels({ secret, connection: { id: row.connection_id, providerId: row.provider_id } });
               const models = discovered.map(model => {
@@ -888,6 +956,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             throw Object.assign(new Error("La connexion fournisseur n'est plus vérifiée. Retournez dans Intégrations et relancez le test."), { statusCode: 409 });
           }
           const adapter = getIntegrationAdapter(connection.provider_id);
+          if (connection.provider_id.startsWith("custom-")) {
+            const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+            await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId: connection.id, action: "direct" });
+          }
           if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") {
             throw Object.assign(new Error("Cet adaptateur ne prend pas en charge les conversations directes."), { statusCode: 501 });
           }
@@ -1016,7 +1088,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           const connectionId = typeof body.connectionId === "string" ? body.connectionId : "";
           const model = typeof body.model === "string" ? body.model.trim() : "";
           if (!/^[0-9a-f-]{36}$/i.test(connectionId)) throw Object.assign(new Error("Identifiant de connexion invalide."), { statusCode: 400 });
-          if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
+          if (!/^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
           const rows = await sql.unsafe(
             "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
             [connectionId]
@@ -1027,6 +1099,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           const adapter = getIntegrationAdapter(connection.provider_id);
           if (typeof adapter?.listModels !== "function") throw Object.assign(new Error("Catalogue de modèles indisponible pour ce fournisseur."), { statusCode: 501 });
+          if (connection.provider_id.startsWith("custom-")) {
+            const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+            await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId, action: "models" });
+          }
           const secret = decryptSecret(connection, env);
           const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId: connection.provider_id } });
           if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
@@ -1100,6 +1176,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         );
         if (!rows[0]) throw Object.assign(new Error("Agent inactif, outil désactivé ou autorisation/connexion manquante."), { statusCode: 403 });
         const row = rows[0];
+        if (row.provider_id.startsWith("custom-")) {
+          throw Object.assign(new Error("L'exécution des fournisseurs personnalisés par les agents reste désactivée jusqu'à l'intégration du budget de mission et de la réservation de consommation."), { statusCode: 501 });
+        }
         if (Array.isArray(row.provider_scopes) && row.provider_scopes.length && !row.provider_scopes.includes(row.tool_key) && !row.provider_scopes.includes("*")) {
           throw Object.assign(new Error("La portée accordée à cet agent ne couvre pas cet outil."), { statusCode: 403 });
         }

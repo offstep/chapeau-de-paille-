@@ -11,6 +11,7 @@ type IntegrationApi = {
   permissions: () => Promise<unknown[]>;
   grants: () => Promise<unknown[]>;
   connectApiKey: (id: string, input: { apiKey: string; displayName: string }) => Promise<void>;
+  connectCustom: (id: string, input: { name: string; baseUrl: string; apiKey: string; model: string }) => Promise<void>;
   test: (id: string) => Promise<string>;
   refresh: (id: string) => Promise<string>;
   disconnect: (id: string) => Promise<void>;
@@ -51,6 +52,10 @@ export function IntegrationsPage() {
   const [selectedProvider, setSelectedProvider] = useState("");
   const [credentialName, setCredentialName] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [customName, setCustomName] = useState("");
+  const [customBaseUrl, setCustomBaseUrl] = useState("");
+  const [customApiKey, setCustomApiKey] = useState("");
+  const [customModel, setCustomModel] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [selectedTool, setSelectedTool] = useState("");
   const [testDialog, setTestDialog] = useState<{ id: string; name: string; phase: "waiting" | "success" | "error"; message: string }>();
@@ -158,6 +163,17 @@ export function IntegrationsPage() {
         <div className="md:col-span-2"><button type="submit" disabled={!!busy || !selectedProvider || !credentialName.trim() || apiKey.trim().length < 8} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-45">{busy === "credential" ? "Chiffrement et enregistrement…" : "Enregistrer la connexion"}</button></div>
       </form>
     </Card>}
+
+    <Card>
+      <div className="mb-4"><h3 className="font-semibold">API personnalisée compatible OpenAI</h3><p className="mt-1 text-sm text-muted">Connecte un agrégateur ou un endpoint compatible. La clé est chiffrée côté serveur et n'est jamais renvoyée à l'interface.</p></div>
+      <form onSubmit={event => { event.preventDefault(); if (!customName.trim() || !customBaseUrl.trim() || customApiKey.trim().length < 8 || !customModel.trim()) return; void runAction("custom-provider", async () => { await integrationApi.connectCustom("custom", {name:customName.trim(),baseUrl:customBaseUrl.trim(),apiKey:customApiKey.trim(),model:customModel.trim()}); setCustomApiKey(""); setCustomName(""); setCustomBaseUrl(""); setCustomModel(""); return "API personnalisée enregistrée. Lance le test de connexion."; }, "API personnalisée enregistrée."); }} className="grid gap-3 md:grid-cols-2">
+        <label className="grid gap-1 text-sm">Nom du fournisseur<input required minLength={2} maxLength={120} value={customName} onChange={e=>setCustomName(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="Mon agrégateur IA" /></label>
+        <label className="grid gap-1 text-sm">URL de base HTTPS<input required type="url" value={customBaseUrl} onChange={e=>setCustomBaseUrl(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="https://api.exemple.com/v1" /></label>
+        <label className="grid gap-1 text-sm">Clé API<input required type="password" autoComplete="off" minLength={8} maxLength={4096} value={customApiKey} onChange={e=>setCustomApiKey(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="Clé API secrète" /></label>
+        <label className="grid gap-1 text-sm">Modèle par défaut<input required maxLength={160} value={customModel} onChange={e=>setCustomModel(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="provider/model-name" /></label>
+        <div className="md:col-span-2"><button type="submit" disabled={!!busy || customName.trim().length<2 || !customBaseUrl.trim() || customApiKey.trim().length<8 || !customModel.trim()} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-45">{busy==="custom-provider" ? "Chiffrement et enregistrement…" : "Ajouter l'API personnalisée"}</button></div>
+      </form>
+    </Card>
 
     <div className="mb-7 grid gap-3">
       {loading ? <Card><p role="status" className="text-sm text-muted">Chargement des connexions…</p></Card> : filteredConnections.length === 0 ? <Card><p className="font-medium">Aucune connexion trouvée</p><p className="mt-1 text-sm text-muted">{search ? "Modifie ta recherche." : "Ajoute une clé API pour connecter ton premier fournisseur."}</p></Card> : filteredConnections.map(row => {

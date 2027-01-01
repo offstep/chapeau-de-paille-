@@ -31,10 +31,9 @@ export function evaluateAiCall({ actorId, model, estimatedInputTokens, maxOutput
   const agent = policy?.agents?.[actorId];
   if (!agent || agent.enabled !== true) return deny("Agent is not allowed to use the AI API.");
   if (!Array.isArray(agent.models) || !agent.models.includes(model)) return deny("Model is not allowed for this agent.");
-  const values = [policy.globalMonthlyLimitMicroUsd, agent.monthlyLimitMicroUsd, usage?.globalMonthlySpentMicroUsd, usage?.agents?.[actorId]?.monthlySpentMicroUsd];
+  const values = [agent.monthlyLimitMicroUsd, usage?.globalMonthlySpentMicroUsd, usage?.agents?.[actorId]?.monthlySpentMicroUsd];
   if (!values.every(validInt)) return deny("Invalid budget or usage counter.");
   const estimate = calculateAiUsageCost({ inputTokens: estimatedInputTokens, outputTokens: maxOutputTokens, pricing });
-  if (usage.globalMonthlySpentMicroUsd + estimate > policy.globalMonthlyLimitMicroUsd) return deny("Global monthly limit reached or insufficient.");
   if (usage.agents[actorId].monthlySpentMicroUsd + estimate > agent.monthlyLimitMicroUsd) return deny("Agent monthly limit reached or insufficient.");
   return Object.freeze({ allowed: true, status: "authorized", actorId, model, estimatedCostMicroUsd: estimate, maxOutputTokens, execution: "NOT_EXECUTED" });
 }

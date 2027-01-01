@@ -5,21 +5,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
 const { DirectMissionsPage } = await import("./Missions");
 
-test("direct mission page exposes accessible provider, model and message controls", () => {
+test("missions workspace exposes its operational overview and accessible filters", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
-  assert.match(html, /Échange direct avec le modèle IA choisi/);
-  assert.match(html, /Aucun agent ni pôle n(?:&#x27;|')est mobilisé/);
-  assert.match(html, /<label[^>]*>Fournisseur/);
-  assert.match(html, /<label[^>]*>Modèle/);
-  assert.match(html, /<textarea[^>]*maxlength="16000"/i);
-  assert.match(html, /placeholder="Écris ta question à Claude ou à un autre modèle/);
-  assert.match(html, /Envoyer au modèle/);
-  assert.match(html, /disabled=""/);
+  assert.match(html, /Pilotage opérationnel/);
+  assert.match(html, /De l’objectif à l’exécution/);
+  assert.match(html, /Toutes les missions/);
+  assert.match(html, /En cours/);
+  assert.match(html, /À traiter/);
+  assert.match(html, /Terminées/);
+  assert.match(html, /aria-label="Rechercher une mission"/);
+  assert.match(html, /aria-label="Filtrer par statut"/);
+  assert.match(html, /aria-label="Filtrer par priorité"/);
+  assert.match(html, /Gérer les missions/);
 });
 
-test("direct mission page keeps its conversation layout responsive on narrow screens", () => {
+test("missions workspace keeps a responsive card grid and truthful execution state", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
-  assert.match(html, /xl:grid-cols-\[280px_minmax\(0,1fr\)\]/);
-  assert.match(html, /sm:grid-cols-2/);
-  assert.match(html, /max-h-\[56vh\]/);
+  assert.match(html, /sm:grid-cols-2 xl:grid-cols-3/);
+  assert.match(html, /Le lancement automatique des agents et l’exécution IA ne sont pas activés/);
 });
