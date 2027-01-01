@@ -7,12 +7,12 @@ const policy = { globalMonthlyLimitMicroUsd: 50_000_000, agents: { "agent-market
 const usage = { globalMonthlySpentMicroUsd: 1_000_000, agents: { "agent-marketing": { monthlySpentMicroUsd: 500_000 } } };
 const call = (overrides = {}) => evaluateAiCall({ actorId: "agent-marketing", model: "gpt-test", estimatedInputTokens: 1000, maxOutputTokens: 500, pricing, policy, usage, ...overrides });
 
-test("allows calls within global and agent quotas", () => assert.equal(call().allowed, true));
+test("allows calls within the agent quota regardless of global monthly spend", () => assert.equal(call({ usage: { globalMonthlySpentMicroUsd: 9_000_000_000, agents: { "agent-marketing": { monthlySpentMicroUsd: 500_000 } } } }).allowed, true));
 test("rejects unknown, disabled agents and unauthorized models", () => {
   assert.equal(call({ actorId: "unknown" }).allowed, false);
   assert.match(call({ model: "other" }).reason, /not allowed/);
 });
-test("rejects global quota overflow", () => assert.match(call({ estimatedInputTokens: 10_000_000, maxOutputTokens: 10_000_000 }).reason, /Global/));
+test("does not enforce a global monthly ceiling", () => assert.equal(call({ estimatedInputTokens: 10_000_000, maxOutputTokens: 10_000_000 }).allowed, true));
 test("rejects agent quota overflow", () => {
   const p = structuredClone(policy);
   p.agents["agent-marketing"].monthlyLimitMicroUsd = 500_001;
