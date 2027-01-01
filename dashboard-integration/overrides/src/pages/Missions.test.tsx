@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders, providerOptionLabel, modelOptionLabel } = await import("./Missions");
+const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders, providerOptionLabel, modelOptionLabel, missionResultText } = await import("./Missions");
 
 test("mission composer offers a single objective field and one launch action", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
@@ -88,6 +88,15 @@ test("mission provider selector clearly distinguishes custom API-compatible conn
     displayName: "Anthropic — Claude | Chapeau de Paille",
     models: []
   }), "Anthropic — Claude | Chapeau de Paille");
+});
+
+test("mission result viewer extracts persisted provider output without starting a new run", () => {
+  assert.equal(missionResultText({ text: "Réponse complète du modèle" }), "Réponse complète du modèle");
+  assert.equal(missionResultText({ outputText: "Réponse Responses API" }), "Réponse Responses API");
+  assert.equal(missionResultText({ response: { outputText: "Réponse imbriquée" } }), "Réponse imbriquée");
+  assert.equal(missionResultText("  Résultat texte  "), "Résultat texte");
+  assert.equal(missionResultText(null), "");
+  assert.equal(missionResultText({ text: "   " }), "");
 });
 
 test("mission model selector shows the exact provider model identifier", () => {
