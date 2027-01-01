@@ -170,7 +170,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     });
     return { status: 201, payload: { mission } };
   }
-  const missionActionMatch = pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/(archive|restore)$/i);
+  const missionActionMatch = pathname.match(/^\/api\/missions\/([0-9a-f-]{36})\/(archive|restore)$/i);
   if (method === "POST" && missionActionMatch) {
     permission(actor);
     const [, id, action] = missionActionMatch;
@@ -193,7 +193,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     });
     return {status:200,payload:{mission}};
   }
-  const missionDeleteMatch = pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})$/i);
+  const missionDeleteMatch = pathname.match(/^\/api\/missions\/([0-9a-f-]{36})$/i);
   if (method === "DELETE" && missionDeleteMatch) {
     permission(actor);
     const id = missionDeleteMatch[1];
