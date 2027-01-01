@@ -9,7 +9,7 @@
 - [x] Record success, failure and blocked reconciliation states in mission/run/work-item records and audit events.
 - [x] Preserve six-decimal USD precision for recorded run costs.
 - [x] Add tests for token validation, prompt boundaries and idle queue behavior.
-- [ ] Wire the dedicated worker route and run the full CI suite.
+- [x] Wire the dedicated worker route and pass the full CI suite on the PR head.
 - [ ] Configure worker secret and model in the hosting environment (operator action).
 - [ ] Add custom-provider mission execution only after provider-specific cost estimation and settlement are supported.
 - [ ] Obtain independent security review of worker authentication and queue claiming.
