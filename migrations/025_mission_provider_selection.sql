@@ -30,7 +30,7 @@ CREATE INDEX IF NOT EXISTS idx_missions_ai_provider_connection
 
 CREATE OR REPLACE FUNCTION public.reserve_ai_usage_for_provider(
   p_agent_id uuid, p_provider text, p_model text, p_estimated_cost_micro_usd bigint, p_mission_id uuid DEFAULT NULL
-) RETURNS uuid LANGUAGE plpgsql AS $
+) RETURNS uuid LANGUAGE plpgsql AS $function$
 DECLARE
   g public.ai_usage_global_budget%ROWTYPE;
   a public.ai_usage_agent_budgets%ROWTYPE;
@@ -69,7 +69,7 @@ BEGIN
     VALUES(p_agent_id,p_mission_id,p_model,p_estimated_cost_micro_usd) RETURNING id INTO rid;
   RETURN rid;
 END;
-$;
+$function$;
 
 REVOKE EXECUTE ON FUNCTION public.reserve_ai_usage_for_provider(uuid,text,text,bigint,uuid) FROM PUBLIC;
 
