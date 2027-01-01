@@ -16,6 +16,10 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
   const rows = await database.unsafe("SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
   const connection = rows[0];
   if (!connection || connection.provider_id !== providerId || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) throw Object.assign(new Error("La connexion fournisseur choisie n'est plus active ou vérifiée."), { statusCode: 409 });
+  if (providerId.startsWith("custom-")) {
+    const { enforceIntegrationRateLimit } = await import("../security/integration-rate-limit.mjs");
+    await enforceIntegrationRateLimit(database, { actorId: "agent:" + agentId, connectionId, action: "direct" });
+  }
   const adapter = getIntegrationAdapter(providerId);
   if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") throw Object.assign(new Error("L'adaptateur de ce fournisseur ne prend pas en charge l'exécution de missions."), { statusCode: 501 });
   const secret = decryptSecret(connection, env);
