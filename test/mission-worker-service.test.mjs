@@ -1,6 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMissionPrompt, isValidMissionWorkerToken, processNextMissionRun } from "../src/application/mission-worker-service.mjs";
+import { buildMissionPrompt, isValidMissionWorkerToken, processNextMissionRun, safeFailure } from "../src/application/mission-worker-service.mjs";
+
+test("mission failure classification preserves definite provider rejections without retry ambiguity", () => {
+  const rejected = safeFailure(Object.assign(new Error("Clé API refusée : vérifiez la clé et ses autorisations."), {
+    providerRejected: true,
+    providerStatusCode: 401,
+    statusCode: 502
+  }));
+  assert.deepEqual(rejected, {
+    status: "failed",
+    code: "provider_rejected",
+    summary: "Clé API refusée : vérifiez la clé et ses autorisations."
+  });
+  const uncertain = safeFailure(Object.assign(new Error("uncertain"), {
+    idempotencyRequestId: "request-1",
+    diagnosticCode: "ENOTFOUND"
+  }));
+  assert.equal(uncertain.status, "blocked");
+  assert.equal(uncertain.code, "ai_reconciliation_required");
+  assert.match(uncertain.summary, /domaine du fournisseur/);
+});
 
 test("worker token comparison rejects missing, short and unequal tokens", () => {
   assert.equal(isValidMissionWorkerToken("", "x"), false);
