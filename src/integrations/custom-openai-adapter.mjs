@@ -1,21 +1,45 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isIP, BlockList } from "node:net";
+import { request as httpsRequest } from "node:https";
 
 function httpError(message, statusCode = 400) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-function isPrivateAddress(address) {
-  if (isIP(address) === 4) {
-    const [a,b] = address.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+// Only globally routable unicast destinations are allowed. This deliberately
+// blocks documentation, benchmarking, transition, multicast and special-use
+// ranges as well as RFC1918, loopback and link-local networks.
+const blockedAddresses = new BlockList();
+for (const [subnet, prefix, type] of [
+  ["0.0.0.0",8,"ipv4"],["10.0.0.0",8,"ipv4"],["100.64.0.0",10,"ipv4"],
+  ["127.0.0.0",8,"ipv4"],["169.254.0.0",16,"ipv4"],["172.16.0.0",12,"ipv4"],
+  ["192.0.0.0",24,"ipv4"],["192.0.2.0",24,"ipv4"],["192.88.99.0",24,"ipv4"],
+  ["192.168.0.0",16,"ipv4"],["198.18.0.0",15,"ipv4"],["198.51.100.0",24,"ipv4"],
+  ["203.0.113.0",24,"ipv4"],["224.0.0.0",4,"ipv4"],["240.0.0.0",4,"ipv4"],
+  ["::",128,"ipv6"],["::1",128,"ipv6"],["::ffff:0:0",96,"ipv6"],
+  ["64:ff9b:1::",48,"ipv6"],["100::",64,"ipv6"],["2001::",23,"ipv6"],
+  ["2001:db8::",32,"ipv6"],["2002::",16,"ipv6"],["3fff::",20,"ipv6"],
+  ["fc00::",7,"ipv6"],["fe80::",10,"ipv6"],["ff00::",8,"ipv6"]
+]) blockedAddresses.addSubnet(subnet, prefix, type);
+
+function isPublicAddress(address) {
+  const family = isIP(address);
+  if (!family) return false;
+  // IPv4-mapped IPv6 addresses must be evaluated as IPv4, not as IPv6.
+  const mapped = address.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  if (mapped) return isPublicAddress(mapped[1]);
+  return !blockedAddresses.check(address, family === 4 ? "ipv4" : "ipv6");
+}
+
+async function resolvePublicAddresses(hostname, lookupImpl) {
+  let records;
+  try { records = await lookupImpl(hostname, { all: true, verbatim: true }); }
+  catch { throw httpError("Le domaine de l'API personnalisée ne peut pas être résolu."); }
+  if (!Array.isArray(records) || records.length === 0 ||
+      records.some(record => !record || !isPublicAddress(record.address))) {
+    throw httpError("Le domaine de l'API personnalisée doit résoudre uniquement vers des adresses IP publiques.");
   }
-  const value = address.toLowerCase().split("%")[0];
-  return value === "::" || value === "::1" || value.startsWith("fc") ||
-    value.startsWith("fd") || /^fe[89ab]/.test(value) ||
-    value.startsWith("::ffff:") || value.startsWith("2001:db8:");
+  return records;
 }
 
 export async function validateCustomBaseUrl(value, lookupImpl = lookup) {
@@ -23,18 +47,13 @@ export async function validateCustomBaseUrl(value, lookupImpl = lookup) {
   let url;
   try { url = new URL(value); } catch { throw httpError("URL de base invalide."); }
   if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash ||
-      !url.hostname || url.port && url.port !== "443" ||
+      !url.hostname || (url.port && url.port !== "443") ||
       url.hostname === "localhost" || url.hostname.endsWith(".localhost") ||
       url.hostname.endsWith(".local") || url.hostname.endsWith(".internal")) {
     throw httpError("L'API personnalisée doit utiliser une URL HTTPS publique sans identifiants, paramètres ni port non standard.");
   }
   if (isIP(url.hostname)) throw httpError("Les adresses IP directes ne sont pas autorisées pour l'API personnalisée.");
-  let addresses;
-  try { addresses = await lookupImpl(url.hostname, { all: true, verbatim: true }); }
-  catch { throw httpError("Le domaine de l'API personnalisée ne peut pas être résolu."); }
-  if (!addresses.length || addresses.some(item => isPrivateAddress(item.address))) {
-    throw httpError("Le domaine de l'API personnalisée doit résoudre uniquement vers des adresses IP publiques.");
-  }
+  await resolvePublicAddresses(url.hostname, lookupImpl);
   return url.toString().replace(/\/$/, "");
 }
 
@@ -46,10 +65,42 @@ function safeFailure(status) {
   return "Le fournisseur a refusé la requête.";
 }
 
-async function jsonResponse(response) {
-  const raw = await response.text();
-  if (raw.length > 1_000_000) throw httpError("Réponse fournisseur trop volumineuse.", 502);
-  try { return JSON.parse(raw); } catch { throw httpError("Réponse JSON invalide du fournisseur.", 502); }
+function pinnedHttpsRequest({ url, address, method, headers, body, timeoutMs, maxResponseBytes }) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const family = isIP(address);
+    const req = httpsRequest(target, {
+      method, headers, servername: target.hostname, rejectUnauthorized: true,
+      // Pin the socket to the exact address that passed validation. TLS SNI
+      // and certificate verification continue to use the original hostname.
+      lookup: (_hostname, _options, callback) => callback(null, address, family)
+    }, response => {
+      const chunks = [];
+      let size = 0;
+      response.on("data", chunk => {
+        size += chunk.length;
+        if (size > maxResponseBytes) {
+          req.destroy(httpError("Réponse fournisseur trop volumineuse.", 502));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on("end", () => resolve({
+        status: response.statusCode ?? 502,
+        body: Buffer.concat(chunks).toString("utf8")
+      }));
+      response.on("error", reject);
+    });
+    req.setTimeout(timeoutMs, () => req.destroy(httpError("Délai dépassé pendant la requête fournisseur.", 504)));
+    req.on("error", reject);
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+function parseResponse(raw) {
+  try { return JSON.parse(raw); }
+  catch { throw httpError("Réponse JSON invalide du fournisseur.", 502); }
 }
 
 function extractText(data) {
@@ -61,21 +112,34 @@ function extractText(data) {
   return "";
 }
 
-export function createCustomOpenAiAdapter({ fetchImpl = fetch, lookupImpl = lookup, timeoutMs = 12000 } = {}) {
+export function createCustomOpenAiAdapter({
+  lookupImpl = lookup, requestImpl = pinnedHttpsRequest, timeoutMs = 12000,
+  maxResponseBytes = 1_000_000
+} = {}) {
   async function request({ baseUrl, apiKey, path = "/models", method = "GET", body }) {
     const safeBase = await validateCustomBaseUrl(baseUrl, lookupImpl);
     if (typeof apiKey !== "string" || apiKey.trim().length < 8 || apiKey.length > 4096) {
       throw httpError("Clé API absente ou invalide.", 400);
     }
-    const response = await fetchImpl(safeBase + path, {
-      method,
-      headers: { authorization: `Bearer ${apiKey}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(timeoutMs),
-      redirect: "error"
+    const target = new URL(safeBase + path);
+    // Resolve once, validate every answer, then pin the socket to one of those
+    // exact answers. A later DNS answer cannot redirect this request internally.
+    const addresses = await resolvePublicAddresses(target.hostname, lookupImpl);
+    const address = addresses[0].address;
+    const result = await requestImpl({
+      url: target.toString(), address, method,
+      headers: { authorization: `Bearer ${apiKey}`, accept: "application/json",
+        ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      timeoutMs, maxResponseBytes
     });
-    if (!response.ok) throw httpError(safeFailure(response.status), response.status >= 400 && response.status < 600 ? response.status : 502);
-    return jsonResponse(response);
+    if (result.status < 200 || result.status >= 300) {
+      throw httpError(safeFailure(result.status), result.status >= 400 && result.status < 600 ? result.status : 502);
+    }
+    if (Buffer.byteLength(result.body, "utf8") > maxResponseBytes) {
+      throw httpError("Réponse fournisseur trop volumineuse.", 502);
+    }
+    return parseResponse(result.body);
   }
 
   return Object.freeze({
@@ -84,7 +148,7 @@ export function createCustomOpenAiAdapter({ fetchImpl = fetch, lookupImpl = look
         await request({ ...input, path: "/models" });
         return { ok: true, message: "API personnalisée joignable : catalogue de modèles reçu." };
       } catch (error) {
-        return { ok: false, message: error?.name === "TimeoutError" || error?.name === "AbortError"
+        return { ok: false, message: error?.statusCode === 504
           ? "Délai dépassé pendant la vérification de l'API personnalisée."
           : error?.statusCode ? error.message : "Impossible de joindre l'API personnalisée. Vérifiez l'URL et sa disponibilité." };
       }
