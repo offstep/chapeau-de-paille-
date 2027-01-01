@@ -1,0 +1,24 @@
+# Implementation Plan: Controlled Mission Execution Worker
+
+## Architecture
+
+- A dedicated cron-style HTTP route authenticates with `ORCHESTRATION_WORKER_TOKEN` before normal user authentication.
+- The application service claims one queued run/work item in a database transaction with `FOR UPDATE ... SKIP LOCKED`.
+- Eligibility checks require an active agent, a live runtime identity or service credential, enabled global usage, an enabled per-agent budget, and the configured model in the allow-list.
+- Paid inference is delegated to `runOpenAiForAgent`, preserving reservation, idempotency, pricing, and settlement.
+- A successful single-step text result completes the work item, run, and mission in one transaction and emits an audit event.
+- Ambiguous provider outcomes are quarantined as blocked; no retry is attempted.
+
+## Configuration
+
+- `ORCHESTRATION_WORKER_TOKEN`: dedicated random secret, minimum 32 characters.
+- `ORCHESTRATION_DEFAULT_MODEL`: model identifier.
+- Existing `OPENAI_API_KEY` and `OPENAI_MODEL_PRICING_JSON` are required.
+- Existing global AI enablement and per-agent model/budget settings remain authoritative.
+
+## Safety
+
+- No production secret is created or configured by this change.
+- No worker is scheduled automatically.
+- No provider request occurs until the authenticated worker endpoint is invoked and a fully eligible work item is claimed.
+- The initial implementation is text-only and does not execute tools or external actions.
