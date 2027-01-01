@@ -34,7 +34,7 @@ The patch now allows custom-provider mission inference to pass the application's
 
 ## Local Verification
 
-- GitHub Actions on the earlier implementation commit: test suite passed (193 tests, 0 failures), dashboard build passed, and combined build passed.
+- Final GitHub Actions for this branch: 198 tests passed (0 failures); dashboard integration checks and combined frontend build passed.
 - A new CI run was triggered after adding the custom-provider runtime regression tests. Its final result is recorded in `test.md` after completion.
 - Production database was inspected read-only: `missions_status_check` still contains only the pre-lifecycle states. The migration has not been applied.
 - No live APInex request was sent and no existing mission was modified.
