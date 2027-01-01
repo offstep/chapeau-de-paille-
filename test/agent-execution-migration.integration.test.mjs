@@ -10,7 +10,7 @@ test("ECC reasoning migration applies to the isolated test database", {
 }, async () => {
   const sql = postgres(databaseUrl, { max: 1, prepare: false });
   try {
-    const migration = await readFile(new URL("../migrations/016_ecc_reasoning_engine.sql", import.meta.url), "utf8");
+    const migration = await readFile(new URL("../migrations/031_ecc_reasoning_engine.sql", import.meta.url), "utf8");
     await sql.unsafe(migration);
     const tables = await sql.unsafe(
       "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1::text[]) ORDER BY table_name",
