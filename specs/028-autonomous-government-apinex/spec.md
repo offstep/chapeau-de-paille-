@@ -27,7 +27,7 @@ L'autonomie maximale s'exerce dans un mandat présidentiel explicite et dans les
 - Permettre au Premier ministre de décomposer le projet en programmes, missions, sous-tâches et dépendances, puis de les attribuer aux ministères et équipes.
 - Permettre aux ministères de planifier et coordonner les travaux de leur portefeuille, avec arbitrage du Premier ministre.
 - Permettre à l'État-major de proposer, configurer et gérer les profils d'agents et équipes dans les limites d'effectifs et de délégations approuvées.
-- Utiliser Open Agent Skills comme catalogue de compétences consultable, versionné et qualifié ; une skill ne confère jamais de permission.
+- Utiliser le dépôt `offstep/open-assistant-skills` (Open Assistant Skills) comme catalogue de compétences consultable, versionné et qualifié ; une skill ne confère jamais de permission.
 - Ajouter APInex comme fournisseur unique du runtime autonome, avec catalogue de modèles dynamique, tests de connexion et consultation des quotas.
 - Sélectionner automatiquement un modèle APInex par tâche en fonction de la difficulté, du coût, des capacités et de la disponibilité.
 - Ajouter dans l'onglet « Tarifs » un interrupteur présidentiel persistant permettant d'autoriser ou d'interdire l'utilisation des modèles APInex payants sur le portefeuille prépayé. L'autorisation est désactivée par défaut.
@@ -99,7 +99,7 @@ En tant que gouvernement, je veux connaître et respecter le quota partagé, les
 
 ### US6 — Sélectionner les skills et modèles (Priority: P1)
 
-En tant que Premier ministre ou ministère, je veux que le système sélectionne les compétences pertinentes dans Open Agent Skills et les modèles APInex adaptés à chaque tâche.
+En tant que Premier ministre ou ministère, je veux que le système sélectionne les compétences pertinentes dans Open Assistant Skills et les modèles APInex adaptés à chaque tâche.
 
 **Independent test:** donner plusieurs tâches de difficulté différente et vérifier que les skills sont sélectionnées sur leur pertinence/qualité et les modèles sur des critères mesurables, avec justification enregistrée.
 
