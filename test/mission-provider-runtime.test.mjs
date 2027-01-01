@@ -44,6 +44,7 @@ test("mission provider runtime validates the connection, reserves agent budget a
   };
   let calls = 0;
   const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }),
     listModels: async ({ secret }) => {
       assert.equal(secret.apiKey, "mock-provider-secret");
       return [{ id: "claude-test", name: "Claude Test" }];
