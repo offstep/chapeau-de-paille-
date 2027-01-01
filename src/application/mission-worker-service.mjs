@@ -91,7 +91,7 @@ export async function processNextMissionRun({
         a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active,
         (EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
           OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())) AS has_runtime_identity,
-        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND COALESCE(m.ai_model,$1)=ANY(b.allowed_models)) AS has_agent_budget,
+        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND (CASE WHEN m.ai_provider_connection_id IS NOT NULL THEN (m.ai_provider_id || ':' || m.ai_model)=ANY(b.allowed_models) OR (m.ai_provider_id='openai' AND m.ai_model=ANY(b.allowed_models)) ELSE $1=ANY(b.allowed_models) OR ('openai:' || $1)=ANY(b.allowed_models) END)) AS has_agent_budget,
         EXISTS (SELECT 1 FROM ai_usage_global_budget g WHERE g.singleton=true AND g.enabled=true) AS global_enabled
       FROM orchestration_runs r
       JOIN orchestration_work_items wi ON wi.run_id=r.id
