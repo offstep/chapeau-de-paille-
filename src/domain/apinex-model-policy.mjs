@@ -8,7 +8,8 @@
 export function evaluateApinexModelAccess({
   providerId,
   model,
-  paidModelsEnabled = false
+  paidModelsEnabled = false,
+  paidSpendingControlsReady = false
 } = {}) {
   if (providerId !== "apinex") {
     return Object.freeze({ allowed: false, tier: null, reason: "provider_not_allowed" });
@@ -26,6 +27,10 @@ export function evaluateApinexModelAccess({
 
   if (paidModelsEnabled !== true) {
     return Object.freeze({ allowed: false, tier: "paid", reason: "paid_models_disabled" });
+  }
+
+  if (paidSpendingControlsReady !== true) {
+    return Object.freeze({ allowed: false, tier: "paid", reason: "paid_spending_controls_unavailable" });
   }
 
   return Object.freeze({ allowed: true, tier: "paid", reason: "paid_models_authorized" });
