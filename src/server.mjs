@@ -22,6 +22,7 @@ import { normalizeProviderTokenUsage, validateSkillUsage } from "./domain/skill-
 import { getSkillUsageOverview, recordSkillUsage } from "./repositories/skill-usage-repository.mjs";
 import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
 import { handleApinexPaidModelAuthorizationRequest } from "./http/apinex-paid-model-authorization-routes.mjs";
+import { evaluateApinexModelAccess } from "./domain/apinex-model-policy.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -1014,8 +1015,24 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           const secret = decryptSecret(connection, env);
           const availableModels = await adapter.listModels({ secret, connection: { id: connection.id, providerId: connection.provider_id } });
-          if (!availableModels.some(model => model.id === conversation.model)) {
+          const selectedModel = availableModels.find(model => model.id === conversation.model);
+          if (!selectedModel) {
             throw Object.assign(new Error("Ce modèle n'est plus disponible pour cette connexion. Choisissez un modèle à nouveau."), { statusCode: 409 });
+          }
+          const paidAuthorization = await sql.unsafe(
+            "SELECT paid_models_enabled FROM apinex_model_authorization WHERE singleton=true LIMIT 1"
+          );
+          const admission = evaluateApinexModelAccess({
+            providerId: conversation.provider_id,
+            model: selectedModel,
+            paidModelsEnabled: paidAuthorization[0]?.paid_models_enabled === true
+          });
+          if (!admission.allowed) {
+            throw Object.assign(new Error(admission.reason === "paid_models_disabled"
+              ? "Les modèles payants APInex sont désactivés par le Président."
+              : admission.reason === "paid_spending_controls_unavailable"
+                ? "Appel payant bloqué : les contrôles de solde, de budget et de rapprochement APInex ne sont pas encore raccordés."
+                : "Modèle non autorisé par la politique APInex-only."), { statusCode: 403 });
           }
 
           const reservation = await sql.begin(async tx => {
