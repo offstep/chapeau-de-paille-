@@ -41,7 +41,7 @@ These entries are a snapshot of open PRs observed on 2026-12-26. The GitHub acco
 ## New task reservations
 
 
-| CDP-2027-0101-001 | gpt6-session-2027-01-01-a | in_progress | `feat/028-apinex-paid-model-governance` → `main` | pending | 28d0fe94fcb41c043b7e9630442d4369f3787bde | `src/domain/apinex-model-policy.mjs`, `test/apinex-model-policy.test.mjs`, `migrations/030_apinex_model_authorization.sql`; dashboard/API/runtime wiring blocked pending PR #68 ownership reconciliation | #68, #88 | 2027-01-01T22:20:00Z | Added fail-closed APInex model tier policy, unit tests, and additive setting migration. Tests not yet executed. PR #68 coordination comment posted; no response yet. No merge, deploy, production migration, provider activation or paid API call authorized. |
+| CDP-2027-0101-001 | gpt6-session-2027-01-01-a | in_review | `feat/028-apinex-paid-model-governance` → `main` | [#89](https://github.com/offstep/chapeau-de-paille-/pull/89) | 7bfaab11c2593183c795568c11e12722d83b6783 | `src/domain/apinex-model-policy.mjs`, `test/apinex-model-policy.test.mjs`, `migrations/030_apinex_model_authorization.sql`; dashboard/API/runtime wiring blocked pending PR #68 ownership reconciliation | #68, #88 | 2027-01-01T22:15:00Z | Draft PR #89 opened. CI runs triggered and pending at handoff; no local test execution claimed. PR #68 coordination comment posted; owner response pending. No merge, deploy, production migration, provider activation or paid API call authorized. |
 
 Reservation recorded for the APInex paid-model authorization feature. Runtime/server integration remains blocked until PR #68 overlap is coordinated.
 
