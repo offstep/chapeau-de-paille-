@@ -89,7 +89,7 @@ export function missionResultText(result: Mission["result"]): string {
 
 
 function InlineMissionMarkdown({ text }: { text: string }) {
-  const tokens = text.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`|\\*[^*]+\\*)/g).filter(Boolean);
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).filter(Boolean);
   return <>{tokens.map((token, index) => {
     if (token.startsWith("**") && token.endsWith("**")) return <strong key={index} className="font-semibold text-main">{token.slice(2, -2)}</strong>;
     if (token.startsWith("`") && token.endsWith("`")) return <code key={index} className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-[0.9em]">{token.slice(1, -1)}</code>;
@@ -99,21 +99,21 @@ function InlineMissionMarkdown({ text }: { text: string }) {
 }
 
 function MissionMarkdown({ content }: { content: string }) {
-  const lines = content.replace(/\\r/g, "").split("\\n");
+  const lines = content.replace(/\r/g, "").split("\n");
   const blocks: Array<{ type: string; value: string[]; level?: number }> = [];
   let index = 0;
   while (index < lines.length) {
     const line = lines[index].trim();
     if (!line) { index++; continue; }
-    if (/^(---+|\\*\\*\\*+)$/.test(line)) { blocks.push({ type: "rule", value: [] }); index++; continue; }
-    const heading = /^(#{1,3})\\s+(.+)$/.exec(line);
+    if (/^(---+|\*\*\*+)$/.test(line)) { blocks.push({ type: "rule", value: [] }); index++; continue; }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     if (heading) { blocks.push({ type: "heading", value: [heading[2]], level: heading[1].length }); index++; continue; }
-    const ordered = /^\\d+\\.\\s+/.test(line);
-    const unordered = /^[-*]\\s+/.test(line);
+    const ordered = /^\d+\.\s+/.test(line);
+    const unordered = /^[-*]\s+/.test(line);
     if (ordered || unordered) {
       const items: string[] = [];
-      while (index < lines.length && (ordered ? /^\\s*\\d+\\.\\s+/.test(lines[index]) : /^\\s*[-*]\\s+/.test(lines[index]))) {
-        items.push(lines[index].replace(/^\\s*(?:\\d+\\.|[-*])\\s+/, "").trim());
+      while (index < lines.length && (ordered ? /^\s*\d+\.\s+/.test(lines[index]) : /^\s*[-*]\s+/.test(lines[index]))) {
+        items.push(lines[index].replace(/^\s*(?:\d+\.|[-*])\s+/, "").trim());
         index++;
       }
       blocks.push({ type: ordered ? "ordered" : "unordered", value: items });
@@ -124,12 +124,12 @@ function MissionMarkdown({ content }: { content: string }) {
       const code: string[] = [];
       while (index < lines.length && !lines[index].trim().startsWith("```")) code.push(lines[index++]);
       if (index < lines.length) index++;
-      blocks.push({ type: "code", value: [code.join("\\n")] });
+      blocks.push({ type: "code", value: [code.join("\n")] });
       continue;
     }
     const paragraph = [line];
     index++;
-    while (index < lines.length && lines[index].trim() && !/^(#{1,3}\\s|---+$|\\*\\*\\*+$|\\d+\\.\\s+|[-*]\\s+|```)/.test(lines[index].trim())) {
+    while (index < lines.length && lines[index].trim() && !/^(#{1,3}\s|---+$|\*\*\*+$|\d+\.\s+|[-*]\s+|```)/.test(lines[index].trim())) {
       paragraph.push(lines[index].trim());
       index++;
     }
