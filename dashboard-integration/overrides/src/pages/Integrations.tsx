@@ -52,10 +52,7 @@ export function IntegrationsPage() {
   const [selectedProvider, setSelectedProvider] = useState("");
   const [credentialName, setCredentialName] = useState("");
   const [apiKey, setApiKey] = useState("");
-  const [customName, setCustomName] = useState("");
-  const [customBaseUrl, setCustomBaseUrl] = useState("");
-  const [customApiKey, setCustomApiKey] = useState("");
-  const [customModel, setCustomModel] = useState("");
+  const [apinexApiKey, setApinexApiKey] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [selectedTool, setSelectedTool] = useState("");
   const [testDialog, setTestDialog] = useState<{ id: string; name: string; phase: "waiting" | "success" | "error"; message: string }>();
@@ -165,13 +162,10 @@ export function IntegrationsPage() {
     </Card>}
 
     <Card>
-      <div className="mb-4"><h3 className="font-semibold">API personnalisée compatible OpenAI</h3><p className="mt-1 text-sm text-muted">Connecte un agrégateur ou un endpoint compatible. La clé est chiffrée côté serveur et n'est jamais renvoyée à l'interface.</p></div>
-      <form onSubmit={event => { event.preventDefault(); if (!customName.trim() || !customBaseUrl.trim() || customApiKey.trim().length < 8 || !customModel.trim()) return; void runAction("custom-provider", async () => { await integrationApi.connectCustom("custom", {name:customName.trim(),baseUrl:customBaseUrl.trim(),apiKey:customApiKey.trim(),model:customModel.trim()}); setCustomApiKey(""); setCustomName(""); setCustomBaseUrl(""); setCustomModel(""); return "API personnalisée enregistrée. Lance le test de connexion."; }, "API personnalisée enregistrée."); }} className="grid gap-3 md:grid-cols-2">
-        <label className="grid gap-1 text-sm">Nom du fournisseur<input required minLength={2} maxLength={120} value={customName} onChange={e=>setCustomName(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="Mon agrégateur IA" /></label>
-        <label className="grid gap-1 text-sm">URL de base HTTPS<input required type="url" value={customBaseUrl} onChange={e=>setCustomBaseUrl(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="https://api.exemple.com/v1" /></label>
-        <label className="grid gap-1 text-sm">Clé API<input required type="password" autoComplete="off" minLength={8} maxLength={4096} value={customApiKey} onChange={e=>setCustomApiKey(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="Clé API secrète" /></label>
-        <label className="grid gap-1 text-sm">Modèle par défaut<input required maxLength={160} value={customModel} onChange={e=>setCustomModel(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="provider/model-name" /></label>
-        <div className="md:col-span-2"><button type="submit" disabled={!!busy || customName.trim().length<2 || !customBaseUrl.trim() || customApiKey.trim().length<8 || !customModel.trim()} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-45">{busy==="custom-provider" ? "Chiffrement et enregistrement…" : "Ajouter l'API personnalisée"}</button></div>
+      <div className="mb-4"><h3 className="font-semibold">Connecter APInex</h3><p className="mt-1 text-sm text-muted">Une seule clé pour accéder au catalogue de modèles APInex. L'adresse et la découverte des modèles sont configurées automatiquement.</p></div>
+      <form onSubmit={event => { event.preventDefault(); if (apinexApiKey.trim().length < 8) return; void runAction("apinex-provider", async () => { await integrationApi.connectCustom("custom", {name:"APInex",baseUrl:"https://api.apinex.bond/v1",apiKey:apinexApiKey.trim(),model:""}); setApinexApiKey(""); return "Clé APInex enregistrée et chiffrée. Lance le test de connexion."; }, "Connexion APInex enregistrée."); }} className="grid gap-3">
+        <label className="grid gap-1 text-sm">Clé API APInex<input required type="password" autoComplete="off" minLength={8} maxLength={4096} value={apinexApiKey} onChange={e=>setApinexApiKey(e.target.value)} className="h-11 rounded-lg border border-line bg-surface px-3" placeholder="Coller votre clé APInex (sk-apx-…)" /></label>
+        <div><button type="submit" disabled={!!busy || apinexApiKey.trim().length<8} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-45">{busy==="apinex-provider" ? "Chiffrement et enregistrement…" : "Enregistrer la clé APInex"}</button></div>
       </form>
     </Card>
 
