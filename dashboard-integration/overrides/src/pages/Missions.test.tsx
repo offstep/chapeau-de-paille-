@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-const { DirectMissionsPage, titleFromObjective } = await import("./Missions");
+const { DirectMissionsPage, titleFromObjective, filterPricedProviders } = await import("./Missions");
 
 test("mission composer offers a single objective field and one launch action", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
@@ -31,4 +31,31 @@ test("mission history renders a real loading state and no simulated execution re
   assert.match(html, /Historique des missions/);
   assert.match(html, /Chargement des missions/);
   assert.match(html, /Le fournisseur et le modèle sont validés côté serveur/);
+});
+
+
+test("mission provider choices exclude models without verified pricing", () => {
+  const providers = [
+    {
+      connectionId: "anthropic-connection",
+      providerId: "anthropic",
+      providerName: "Anthropic",
+      displayName: "Claude",
+      models: [
+        { id: "claude-opus-5-6", name: "Claude Opus 5.6", pricingConfigured: true },
+        { id: "claude-sonnet-unpriced", name: "Claude Sonnet", pricingConfigured: false },
+        { id: "claude-unknown", name: "Claude Unknown" }
+      ]
+    },
+    {
+      connectionId: "openai-connection",
+      providerId: "openai",
+      providerName: "OpenAI",
+      displayName: "OpenAI",
+      models: [{ id: "gpt-unpriced", name: "GPT Unpriced", pricingConfigured: false }]
+    }
+  ];
+  const result = filterPricedProviders(providers);
+  assert.equal(result.length, 1);
+  assert.deepEqual(result[0].models.map(model => model.id), ["claude-opus-5-6"]);
 });
