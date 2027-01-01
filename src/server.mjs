@@ -161,7 +161,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const result = await processNextMissionRun({
           database: databaseFactory(env),
           env,
-          workerId: `cron:${randomUUID()}`
+          workerId: randomUUID()
         });
         return sendJson(response, 200, { ok: true, ...result });
       }
