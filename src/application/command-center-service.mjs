@@ -177,7 +177,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     const [, id, action] = missionActionMatch;
     const mission = await sql.begin(async tx => {
       const target = await tx.unsafe("SELECT id,status,result FROM missions WHERE id=$1 FOR UPDATE", [id]);
-      if (!target[0] || target[0].status === "deleted") fail("Mission introuvable.", 404);
+      if (!target[0] || (target[0].status === "deleted" && action !== "restore")) fail("Mission introuvable.", 404);
       if (action === "archive") {
         if (target[0].status === "in_progress") {
           await tx.unsafe("UPDATE orchestration_runs SET status='cancelled',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE mission_id=$1 AND status='queued'", [id]);
@@ -189,7 +189,7 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
       }
       const restoredStatus = target[0].result?.text ? "completed" : "proposed";
       const rows = await tx.unsafe("UPDATE missions SET status=$2,updated_at=now() WHERE id=$1 RETURNING *", [id,restoredStatus]);
-      await audit(tx,actor,"mission.restored","mission",id,{status:restoredStatus});
+      await audit(tx,actor,"mission.restored","mission",id,{status:restoredStatus,softRestore:target[0].status === "deleted"});
       return rows[0];
     });
     return {status:200,payload:{mission}};
