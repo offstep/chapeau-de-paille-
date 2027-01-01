@@ -100,7 +100,7 @@ export function DirectMissionsPage() {
       <Metric label="Toutes les missions" value={counts.total} detail="Enregistrées dans le système" icon={lu.LuLayers3} />
       <Metric label="En cours" value={counts.active} detail="Exécution déclarée active" icon={lu.LuActivity} />
       <Metric label="À traiter" value={counts.pending} detail="Brouillons, propositions et validations" icon={lu.LuClock3} />
-      <Metric label="Terminées" value={counts.completed} detail="Missions clôturées" icon={lu.LuCheckCircle2} />
+      <Metric label="Terminées" value={counts.completed} detail="Missions clôturées" icon={lu.LuCircleCheck} />
     </div>
 
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
