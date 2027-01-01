@@ -81,7 +81,7 @@ export function DirectMissionsPage() {
   const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
   const availableModels = selectedProvider?.models ?? [];
   const selectedModelOption = availableModels.find(model => model.id === selectedModel);
-  const selectedModelReady = selectedModelOption?.pricingConfigured === true;
+  const selectedModelReady = !!selectedModelOption;
 
   async function refresh(initial = false) {
     if (initial) setLoading(true); else setRefreshing(true);
@@ -203,13 +203,13 @@ export function DirectMissionsPage() {
               Modèle
               <select aria-label="Modèle IA" value={selectedModel} disabled={!selectedProvider || availableModels.length === 0} onChange={event => setSelectedModel(event.target.value)} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
                 <option value="">{selectedProvider ? "Choisir un modèle" : "Sélectionner d'abord un fournisseur"}</option>
-                {availableModels.map(model => <option key={model.id} value={model.id} disabled={model.pricingConfigured !== true}>{model.name}{model.pricingConfigured === true ? "" : " · tarif à configurer"}</option>)}
+                {availableModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
             </label>
           </div>
           {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté et testé n'a été renvoyé par le catalogue. Vérifie les connexions dans Intégrations.</p>}
           {!catalogLoading && selectedProvider?.modelError && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">{selectedProvider.modelError}</p>}
-          {!catalogLoading && selectedProvider && availableModels.length > 0 && !availableModels.some(model => model.pricingConfigured === true) && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Les modèles de ce fournisseur sont visibles, mais leur tarification doit être configurée côté serveur avant de pouvoir lancer une mission.</p>}
+          
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-muted">Agent et pôle attribués automatiquement. Le fournisseur et le modèle choisis sont enregistrés avec la mission.</p>
             <button type="submit" disabled={launching || objective.trim().length < 3 || !selectedProvider || !selectedModelReady || catalogLoading} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
