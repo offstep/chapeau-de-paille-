@@ -1,14 +1,14 @@
-# Tasks: Custom OpenAI-Compatible API
+# Tasks: Custom API Security Hardening
 
-- [x] Reserve isolated branch and register ownership.
-- [x] Add OpenAI-compatible adapter with models, test and completion support.
-- [x] Add unit tests for URL validation, model listing, normalization and safe errors.
-- [x] Add feature specification.
-- [ ] Add backend custom-provider creation route using existing encrypted vault.
-- [ ] Add backend test and model-list routes with authenticated ownership checks.
-- [ ] Connect custom provider execution to existing integration permission and budget gates.
-- [ ] Add UI form for provider name, HTTPS base URL, API key and model.
-- [ ] Add UI test feedback and model selection.
-- [ ] Add integration tests for backend routes and secret redaction.
-- [ ] Run complete test suite, typecheck/build and CI on exact PR head.
-- [ ] Review SSRF/DNS-rebinding mitigation before enabling production egress.
+- [x] Specify SSRF, DNS-rebinding and special-use address threat model.
+- [x] Replace unpinned fetch with pinned HTTPS transport using validated DNS answers.
+- [x] Reject mixed public/private DNS answers and special-use IPv4/IPv6 ranges.
+- [x] Preserve TLS SNI and certificate verification against the provider hostname.
+- [x] Disable redirects by using a transport that does not follow them.
+- [x] Enforce timeout and response byte limit at the transport layer.
+- [x] Add deterministic tests for IPv4/IPv6 blocks, DNS answer changes, pinning and response limits.
+- [ ] Run full test suite and syntax checks locally/CI on the updated PR head.
+- [ ] Independent review of special-use IP range policy and HTTPS lookup pinning.
+- [ ] Add backend rate limiting for provider connectivity/model discovery endpoints.
+- [ ] Complete custom-provider mission runtime authorization and budget-gate integration.
+- [ ] Reassess production egress enablement only after all security and runtime acceptance criteria pass.
