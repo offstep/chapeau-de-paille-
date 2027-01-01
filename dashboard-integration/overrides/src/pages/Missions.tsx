@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as lu from "react-icons/lu";
 import { api } from "../services";
-import { Card, Empty, PageHeader } from "../components/ui";
+import { Empty, PageHeader } from "../components/ui";
 
 type Mission = {
   id: string;
