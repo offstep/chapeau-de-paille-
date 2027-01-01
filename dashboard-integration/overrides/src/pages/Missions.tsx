@@ -32,7 +32,7 @@ type DirectAiCatalogApi = {
 
 type WorkspaceApi = {
   createMission: (input: Record<string, unknown>) => Promise<{ id: string; [key: string]: unknown }>;
-  routeMission: (id: string) => Promise<{ routed?: boolean; staffed?: boolean; pole?: { name?: string }; agents?: Array<{ name?: string }> }>;
+  routeMission: (id: string) => Promise<{ routed?: boolean; staffed?: boolean; pole?: { name?: string }; agents?: Array<{ name?: string }>; execution?: { status?: string; error?: string; code?: string; result?: { text?: string } } }>;
 };
 
 const statusLabels: Record<string, string> = {
@@ -51,6 +51,15 @@ const statusStyles: Record<string, string> = {
   failed: "border-rose-500/25 bg-rose-500/10 text-rose-600",
   cancelled: "border-line bg-raised text-muted"
 };
+
+export function filterPricedProviders(providers: ProviderOption[]) {
+  return providers
+    .map(provider => ({
+      ...provider,
+      models: provider.models.filter(model => model.pricingConfigured === true)
+    }))
+    .filter(provider => provider.models.length > 0);
+}
 
 export function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
@@ -72,7 +81,8 @@ export function DirectMissionsPage() {
   const [selectedModel, setSelectedModel] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
 
-  const availableProviders = providers.filter(provider => provider.models.length > 0);
+  const availableProviders = filterPricedProviders(providers);
+  const connectedProviders = providers.filter(provider => provider.models.length > 0);
   const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
   const availableModels = selectedProvider?.models ?? [];
 
@@ -95,11 +105,9 @@ export function DirectMissionsPage() {
     void directAi.catalog().then(catalog => {
       const rows = Array.isArray(catalog.providers) ? catalog.providers : [];
       setProviders(rows);
-      const first = rows.find(provider => provider.models.length > 0);
-      if (first) {
-        setSelectedConnectionId(first.connectionId);
-        setSelectedModel(first.models[0]?.id ?? "");
-      }
+      // L'utilisateur choisit explicitement le fournisseur et le modèle pour chaque mission.
+      setSelectedConnectionId("");
+      setSelectedModel("");
     }).catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : "Impossible de charger les fournisseurs IA.");
     }).finally(() => setCatalogLoading(false));
@@ -133,7 +141,15 @@ export function DirectMissionsPage() {
         } else {
           const agent = routed.agents?.[0]?.name;
           const pole = routed.pole?.name;
-          setNotice("Mission confiée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ".");
+          const execution = routed.execution;
+          if (execution?.status === "succeeded") {
+            setNotice("Mission exécutée automatiquement" + (agent ? " par " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ".");
+          } else if (execution?.status === "blocked" || execution?.status === "failed") {
+            setNotice("Mission attribuée automatiquement" + (agent ? " à " + agent : "") + ", mais l'exécution est " + (execution.status === "blocked" ? "bloquée" : "en échec") + ".");
+            if (execution.error) setError(execution.error);
+          } else {
+            setNotice("Mission attribuée automatiquement" + (agent ? " à " + agent : "") + (pole ? " · " + pole : "") + " · " + selectedProvider.displayName + " / " + selectedModel + ". État : " + (execution?.status ?? "en attente") + ".");
+          }
         }
       } catch (cause) {
         routeError = cause instanceof Error ? cause.message : "Routage indisponible.";
@@ -180,19 +196,21 @@ export function DirectMissionsPage() {
               <select aria-label="Fournisseur IA" value={selectedConnectionId} disabled={catalogLoading || availableProviders.length === 0} onChange={event => {
                 const next = availableProviders.find(provider => provider.connectionId === event.target.value);
                 setSelectedConnectionId(event.target.value);
-                setSelectedModel(next?.models[0]?.id ?? "");
+                setSelectedModel("");
               }} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
-                {availableProviders.length === 0 ? <option value="">Aucun fournisseur prêt</option> : availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
+                <option value="">{catalogLoading ? "Chargement des fournisseurs…" : availableProviders.length === 0 ? "Aucun fournisseur prêt" : "Choisir un fournisseur connecté"}</option>
+                {availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
               </select>
             </label>
             <label className="space-y-1.5 text-xs font-medium text-muted">
               Modèle
               <select aria-label="Modèle IA" value={selectedModel} disabled={!selectedProvider || availableModels.length === 0} onChange={event => setSelectedModel(event.target.value)} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
+                <option value="">{selectedProvider ? "Choisir un modèle" : "Sélectionner d'abord un fournisseur"}</option>
                 {availableModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
             </label>
           </div>
-          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté et testé n'est prêt. Configure un fournisseur dans Intégrations pour lancer une mission.</p>}
+          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">{connectedProviders.length > 0 ? "Les fournisseurs sont connectés, mais aucun de leurs modèles ne possède de tarification vérifiée. Configure les tarifs côté serveur pour les rendre sélectionnables." : "Aucun fournisseur connecté et testé n'est prêt. Configure un fournisseur dans Intégrations pour lancer une mission."}</p>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-muted">Agent et pôle attribués automatiquement. Le fournisseur et le modèle choisis sont enregistrés avec la mission.</p>
             <button type="submit" disabled={launching || objective.trim().length < 3 || !selectedProvider || !selectedModel || catalogLoading} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">

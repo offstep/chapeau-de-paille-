@@ -1,6 +1,6 @@
 import { getIntegrationAdapter } from "../integrations/adapter-registry.mjs";
 import { decryptSecret } from "../integrations/secret-vault.mjs";
-import { normalizeDirectUsage } from "../integrations/direct-conversation.mjs";
+import { getDirectAiPricingConfig, estimateDirectCostMicroUsd, normalizeDirectUsage, calculateDirectActualCost } from "../integrations/direct-conversation.mjs";
 import { claimInferenceRequest, finishInferenceRequest, hashInferenceRequest, markInferenceRequest } from "./idempotency.mjs";
 
 export async function runConnectedProviderForAgent({ agentId, missionId, connectionId, providerId, model, input, maxOutputTokens = 2048, idempotencyKey, database, env = process.env }) {
@@ -13,6 +13,8 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
     const { enforceIntegrationRateLimit } = await import("../security/integration-rate-limit.mjs");
     await enforceIntegrationRateLimit(database, { actorId: "agent:" + agentId, connectionId, action: "direct" });
   }
+  const pricingConfig = getDirectAiPricingConfig(env);
+  const estimate = estimateDirectCostMicroUsd({ providerId, model, prompt, maxOutputTokens, pricing: pricingConfig.pricing });
   const adapter = getIntegrationAdapter(providerId);
   if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") throw Object.assign(new Error("L'adaptateur de ce fournisseur ne prend pas en charge l'exécution de missions."), { statusCode: 501 });
   const secret = decryptSecret(connection, env);
@@ -33,10 +35,15 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
     throw Object.assign(new Error(String(outcome?.message ?? "Le fournisseur n'a pas confirmé de réponse exploitable.").slice(0, 300)), { statusCode: definite ? 502 : 503, ...(definite ? {} : { idempotencyRequestId: claim.id }) });
   }
   const usage = normalizeDirectUsage(providerId, outcome.usage);
+  const actualCostMicroUsd = calculateDirectActualCost(usage, estimate.rates);
+  if (actualCostMicroUsd === null) {
+    await markInferenceRequest(database, claim.id, "ambiguous", "provider_usage_missing");
+    throw Object.assign(new Error("Le fournisseur n'a pas fourni de consommation vérifiable. La mission est bloquée pour éviter une facturation non rapprochée."), { statusCode: 503, idempotencyRequestId: claim.id });
+  }
   const response = {
     id: outcome.diagnostic?.responseId ?? null, model, provider: providerId,
     text: outcome.output.text.slice(0, 24000),
-    usage: usage ? { provider: providerId, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null } : null
+    usage: { provider: providerId, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costMicroUsd: actualCostMicroUsd }
   };
   await finishInferenceRequest(database, claim.id, { response, providerRequestId: response.id });
   return response;
