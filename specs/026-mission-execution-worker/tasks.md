@@ -2,7 +2,7 @@
 
 - [x] Define the bounded, text-only worker acceptance criteria and threat boundaries.
 - [x] Add a dedicated worker token validator using constant-time comparison.
-- [x] Claim one eligible queued work item transactionally with row locking.
+- [x] Claim one eligible queued work item transactionally with row locking and serialize paid work to one active mission.
 - [x] Reuse the existing AI gateway for per-agent budget reservation, model allow-list, idempotency and usage settlement.
 - [x] Enforce each mission's optional positive budget atomically across all assigned agents while keeping the global ceiling unlimited.
 - [x] Record success, failure and blocked reconciliation states in mission/run/work-item records and audit events.
