@@ -16,7 +16,7 @@ type Mission = {
   ai_provider_id?: string;
   ai_model?: string;
   progress?: number;
-  result?: { text?: string } | null;
+  result?: { text?: string; outputText?: string; response?: { outputText?: string } } | string | null;
 };
 
 type ProviderOption = {
@@ -80,6 +80,13 @@ export function modelOptionLabel(model: { id: string; name: string }) {
   return model.name === model.id ? model.name : model.name + " (" + model.id + ")";
 }
 
+export function missionResultText(result: Mission["result"]): string {
+  if (typeof result === "string") return result.trim();
+  if (!result || typeof result !== "object") return "";
+  const candidates = [result.text, result.outputText, result.response?.outputText];
+  return candidates.find(value => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
+}
+
 export function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
   return (firstLine || objective.trim()).slice(0, 180);
@@ -102,6 +109,7 @@ export function DirectMissionsPage() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
   const [actionBusy, setActionBusy] = useState("");
+  const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
 
   const availableProviders = preserveConnectedProviders(providers);
   const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
@@ -282,7 +290,6 @@ export function DirectMissionsPage() {
               <div className="min-w-0 flex-1"><h3 className="font-semibold">{mission.title}</h3><p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm leading-5 text-muted">{mission.objective}</p></div>
               <span className={"shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold " + (statusStyles[mission.status] ?? statusStyles.draft)}>{statusLabels[mission.status] ?? mission.status}</span>
             </div>
-            {mission.status === "completed" && mission.result?.text && <div className="mt-3 rounded-lg bg-raised p-3 text-sm leading-6 whitespace-pre-wrap">{mission.result.text}</div>}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               <span>{mission.lead_agent_name || "Agent à attribuer"}</span>
               <span>{mission.unit_name || "Pôle à déterminer"}</span>
@@ -290,6 +297,7 @@ export function DirectMissionsPage() {
               {mission.created_at && <span>{new Date(mission.created_at).toLocaleDateString()}</span>}
             </div>
             <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+              {mission.status === "completed" && <button type="button" onClick={() => setSelectedMission(mission)} className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-110"><lu.LuFileText className="size-3.5" />Voir le résultat</button>}
               {["archived", "deleted"].includes(mission.status)
                 ? <button type="button" onClick={() => void missionAction(mission.id, "restore")} disabled={!!actionBusy} className="rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">{actionBusy === mission.id + ":restore" ? "Restauration…" : "Restaurer"}</button>
                 : <button type="button" onClick={() => void missionAction(mission.id, "archive")} disabled={!!actionBusy} className="rounded-lg border border-line px-3 py-2 text-xs font-medium disabled:opacity-50">{actionBusy === mission.id + ":archive" ? "Archivage…" : "Archiver"}</button>}
@@ -298,6 +306,18 @@ export function DirectMissionsPage() {
           </article>)}
         </div>}
     </section>
+    {selectedMission && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-3 sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedMission(null); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="mission-result-title" className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+        <header className="flex items-start justify-between gap-4 border-b border-line p-4 sm:p-6">
+          <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Résultat de mission</p><h2 id="mission-result-title" className="mt-1 text-lg font-semibold sm:text-xl">{selectedMission.title}</h2><p className="mt-1 text-xs text-muted">{selectedMission.ai_provider_name || selectedMission.ai_provider_id || "Fournisseur inconnu"}{selectedMission.ai_model ? " · " + selectedMission.ai_model : ""}</p></div>
+          <button type="button" onClick={() => setSelectedMission(null)} aria-label="Fermer le résultat" className="shrink-0 rounded-lg border border-line p-2 text-muted hover:bg-raised"><lu.LuX className="size-4" /></button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          {missionResultText(selectedMission.result) ? <div className="whitespace-pre-wrap break-words text-sm leading-7 text-main">{missionResultText(selectedMission.result)}</div> : <div role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-6 text-amber-700">La mission est marquée comme terminée, mais aucun texte de résultat n’est présent dans les données renvoyées. Aucune nouvelle génération n’a été lancée. Actualise l’historique ou vérifie l’enregistrement du résultat côté serveur.</div>}
+        </div>
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4"><span className="text-xs text-muted">Résultat enregistré · consultation sans nouvel appel IA</span><button type="button" onClick={() => setSelectedMission(null)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">Fermer</button></footer>
+      </section>
+    </div>}
     <p className="px-1 text-xs text-muted">Le fournisseur et le modèle sont validés côté serveur, puis transmis au worker. Aucun budget interne ne bloque le lancement.</p>
   </div>;
 }
