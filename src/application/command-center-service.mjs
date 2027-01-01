@@ -9,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const statuses = {
   project: ["planned", "active", "paused", "completed", "archived"],
   pole: ["active", "paused", "closed"],
-  mission: ["draft", "proposed", "approved", "in_progress", "blocked", "completed", "failed", "cancelled"],
+  mission: ["draft", "proposed", "approved", "in_progress", "blocked", "completed", "failed", "cancelled", "archived", "deleted"],
   agent: ["planned", "training", "active", "paused", "retired"]
 };
 const fail = (message, statusCode = 400) => { throw Object.assign(new Error(message), { statusCode }); };
@@ -31,7 +31,7 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 async function bodyFor(readBody) { return await readBody(); }
 
 export async function handleCommandCenterRequest({ method, pathname, actor, readBody, env = process.env }) {
-  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/route$", "i").test(pathname) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
+  const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/(route|archive|restore)$", "i").test(pathname) || (method === "DELETE" && new RegExp("^/api/missions/[0-9a-f-]{36}$", "i").test(pathname)) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
   if (!handled) return null;
   if (method === "GET") { const readAccess = authorize({ role: actor.role, action: ACTION.VIEW_REPORTS }); if (!readAccess.allowed) fail(readAccess.reason, 403); }
   const sql = getDatabase();
@@ -129,31 +129,12 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     permission(actor);
     const result = await routeApprovedMission({ missionId: routeMissionMatch[1], actor });
     if (!result.routed || !result.staffed) return { status: result.routed ? 200 : 409, payload: result.routed ? result : { ...result, error: result.message } };
-    let execution;
-    if (env.INNGEST_EVENT_KEY && env.INNGEST_SIGNING_KEY) {
-      try {
-        const dispatch = await inngest.send({
-          name: "chapeau/mission.routed",
-          data: { missionId: routeMissionMatch[1] }
-        });
-        execution = { status: "queued", engine: "inngest", eventId: dispatch.ids?.[0] ?? null };
-      } catch (error) {
-        // Preserve the existing immediate execution path if the durable queue
-        // is temporarily unavailable; the worker's idempotency guard prevents
-        // duplicate paid inference if the event was accepted upstream.
-        execution = await processNextMissionRun({
-          database: getDatabase(),
-          env,
-          workerId: "mission-launch-fallback:" + randomUUID()
-        });
-      }
-    } else {
-      execution = await processNextMissionRun({
-        database: getDatabase(),
-        env,
-        workerId: "mission-launch:" + randomUUID()
-      });
-    }
+    // Execute synchronously; Inngest must not be a prerequisite for mission execution.
+    const execution = await processNextMissionRun({
+      database: getDatabase(),
+      env,
+      workerId: "mission-launch:" + randomUUID()
+    });
     return { status: 200, payload: { ...result, execution } };
   }
   if (method === "POST" && pathname === "/api/missions") {
@@ -188,6 +169,44 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
       await audit(tx,actor,"mission.created","mission",id,{title,status,priority,requiredCapabilities,assignedAgents:0,providerId,model}); return rows[0];
     });
     return { status: 201, payload: { mission } };
+  }
+  const missionActionMatch = pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})\\/(archive|restore)$/i);
+  if (method === "POST" && missionActionMatch) {
+    permission(actor);
+    const [, id, action] = missionActionMatch;
+    const mission = await sql.begin(async tx => {
+      const target = await tx.unsafe("SELECT id,status,result FROM missions WHERE id=$1 FOR UPDATE", [id]);
+      if (!target[0] || target[0].status === "deleted") fail("Mission introuvable.", 404);
+      if (action === "archive") {
+        if (target[0].status === "in_progress") {
+          await tx.unsafe("UPDATE orchestration_runs SET status='cancelled',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE mission_id=$1 AND status='queued'", [id]);
+          await tx.unsafe("UPDATE orchestration_work_items SET status='cancelled',updated_at=now() WHERE mission_id=$1 AND status IN ('queued','assigned')", [id]);
+        }
+        const rows = await tx.unsafe("UPDATE missions SET status='archived',updated_at=now() WHERE id=$1 RETURNING *", [id]);
+        await audit(tx,actor,"mission.archived","mission",id,{previousStatus:target[0].status});
+        return rows[0];
+      }
+      const restoredStatus = target[0].result ? "completed" : "proposed";
+      const rows = await tx.unsafe("UPDATE missions SET status=$2,updated_at=now() WHERE id=$1 RETURNING *", [id,restoredStatus]);
+      await audit(tx,actor,"mission.restored","mission",id,{status:restoredStatus});
+      return rows[0];
+    });
+    return {status:200,payload:{mission}};
+  }
+  const missionDeleteMatch = pathname.match(/^\\/api\\/missions\\/([0-9a-f-]{36})$/i);
+  if (method === "DELETE" && missionDeleteMatch) {
+    permission(actor);
+    const id = missionDeleteMatch[1];
+    const mission = await sql.begin(async tx => {
+      const target = await tx.unsafe("SELECT id,status FROM missions WHERE id=$1 FOR UPDATE", [id]);
+      if (!target[0] || target[0].status === "deleted") fail("Mission introuvable.",404);
+      await tx.unsafe("UPDATE orchestration_runs SET status='cancelled',completed_at=now(),lease_owner=NULL,lease_expires_at=NULL,updated_at=now() WHERE mission_id=$1 AND status IN ('queued','running')", [id]);
+      await tx.unsafe("UPDATE orchestration_work_items SET status='cancelled',updated_at=now() WHERE mission_id=$1 AND status IN ('queued','assigned','running')", [id]);
+      const rows = await tx.unsafe("UPDATE missions SET status='deleted',updated_at=now() WHERE id=$1 RETURNING id,title,status", [id]);
+      await audit(tx,actor,"mission.deleted","mission",id,{previousStatus:target[0].status,softDelete:true});
+      return rows[0];
+    });
+    return {status:200,payload:{deleted:true,mission}};
   }
   const missionMatch = pathname.match(/^\/api\/missions\/([0-9a-f-]{36})$/i);
   if (method === "PUT" && missionMatch) {
