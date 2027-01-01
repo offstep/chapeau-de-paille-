@@ -27,7 +27,7 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
   let reservationId;
   try {
     reservationId = await database.begin(async tx => {
-      const reserved = await tx.unsafe("SELECT public.reserve_ai_usage($1::uuid,$2::text,$3::bigint,$4::uuid) AS reservation_id", [agentId, model, estimate.estimatedCostMicroUsd, missionId]);
+      const reserved = await tx.unsafe("SELECT public.reserve_ai_usage_for_provider($1::uuid,$2::text,$3::text,$4::bigint,$5::uuid) AS reservation_id", [agentId, providerId, model, estimate.estimatedCostMicroUsd, missionId]);
       const id = reserved[0]?.reservation_id;
       if (!id) throw new Error("Réservation budgétaire IA impossible.");
       await attachInferenceReservation(tx, claim.id, id);
