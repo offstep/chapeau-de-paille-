@@ -13,9 +13,11 @@ test("mission composer offers a single objective field and one launch action", (
   assert.match(html, /compétences déjà enregistrées/);
 });
 
-test("mission composer does not require skills, a pole, a project, or a model", () => {
+test("mission composer keeps agent staffing automatic but requires a connected provider and model", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
-  assert.doesNotMatch(html, /Compétences nécessaires|Pôle souhaité|Projet associé|Sélectionner un modèle/);
+  assert.doesNotMatch(html, /Compétences nécessaires|Pôle souhaité|Projet associé/);
+  assert.match(html, /Fournisseur IA/);
+  assert.match(html, /Modèle IA/);
   assert.match(html, /Agent et pôle attribués automatiquement/);
 });
 
