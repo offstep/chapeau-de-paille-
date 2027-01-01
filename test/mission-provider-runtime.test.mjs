@@ -208,3 +208,43 @@ test("custom-provider mission runtime rejects a model ID absent from the live pr
     unregister();
   }
 });
+
+
+test("custom-provider mission runtime labels catalogue failures without exposing provider secrets", async () => {
+  const providerId = "custom-cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const env = { INTEGRATION_VAULT_KEY: vaultKey };
+  const encrypted = encryptSecret({ apiKey: "mock-apinex-secret", baseUrl: "https://api.example.com/v1" }, env);
+  const connection = {
+    id: connectionId, provider_id: providerId, status: "connected",
+    last_tested_at: "2027-01-01T00:00:00.000Z",
+    secret_ref: "44444444-4444-4444-8444-444444444444",
+    ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag
+  };
+  const database = {
+    async unsafe(query) {
+      if (query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault")) return [connection];
+      if (query.includes("INSERT INTO integration_rate_limits")) return [{ request_count: 1 }];
+      return [];
+    },
+    async begin(callback) { return callback({ unsafe: async () => [] }); }
+  };
+  const unregister = registerIntegrationAdapter(providerId, {
+    test: async () => ({ ok: true }),
+    listModels: async () => { throw Object.assign(new Error("Catalogue indisponible."), { statusCode: 400 }); },
+    execute: async () => { throw new Error("must not dispatch"); }
+  });
+  try {
+    await assert.rejects(
+      runConnectedProviderForAgent({
+        agentId, missionId, connectionId, providerId,
+        model: "model-a", input: "Exécute.", idempotencyKey: "mission-catalogue-fail-003",
+        database, env
+      }),
+      error => error.statusCode === 400 &&
+        error.providerStage === "model_catalogue" &&
+        !String(error.message).includes("mock-apinex-secret")
+    );
+  } finally {
+    unregister();
+  }
+});
