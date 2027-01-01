@@ -12,6 +12,13 @@ const statuses = {
   mission: ["draft", "proposed", "approved", "in_progress", "blocked", "completed", "failed", "cancelled", "archived", "deleted"],
   agent: ["planned", "training", "active", "paused", "retired"]
 };
+export function restoredMissionStatus({ previousStatus, result }) {
+  const restorableStatuses = statuses.mission.filter(status => status !== "deleted");
+  if (restorableStatuses.includes(previousStatus)) {
+    return previousStatus === "in_progress" ? "proposed" : previousStatus;
+  }
+  return result?.text ? "completed" : "proposed";
+}
 const fail = (message, statusCode = 400) => { throw Object.assign(new Error(message), { statusCode }); };
 const clean = (value, min, max, label, optional = false) => {
   if (optional && (value === undefined || value === null || value === "")) return null;
@@ -187,7 +194,8 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
         await audit(tx,actor,"mission.archived","mission",id,{previousStatus:target[0].status});
         return rows[0];
       }
-      const restoredStatus = target[0].result?.text ? "completed" : "proposed";
+      const lifecycleEvents = await tx.unsafe("SELECT after_state->>'previousStatus' AS previous_status FROM audit_events WHERE entity_type='mission' AND entity_id=$1 AND action IN ('mission.archived','mission.deleted') ORDER BY occurred_at DESC LIMIT 1", [id]);
+      const restoredStatus = restoredMissionStatus({ previousStatus: lifecycleEvents[0]?.previous_status, result: target[0].result });
       const rows = await tx.unsafe("UPDATE missions SET status=$2,updated_at=now() WHERE id=$1 RETURNING *", [id,restoredStatus]);
       await audit(tx,actor,"mission.restored","mission",id,{status:restoredStatus,softRestore:target[0].status === "deleted"});
       return rows[0];
