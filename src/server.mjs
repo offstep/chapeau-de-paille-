@@ -22,6 +22,7 @@ import { validateWalletRequest } from "./domain/wallet.mjs";
 import { normalizeProviderTokenUsage, validateSkillUsage } from "./domain/skill-usage.mjs";
 import { getSkillUsageOverview, recordSkillUsage } from "./repositories/skill-usage-repository.mjs";
 import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
+import { handleApinexPaidModelAuthorizationRequest } from "./http/apinex-paid-model-authorization-routes.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -225,6 +226,17 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+      const apinexAuthorizationResponse = await handleApinexPaidModelAuthorizationRequest({
+        method: request.method,
+        pathname: url.pathname,
+        actor,
+        database: databaseFactory(env),
+        readBody: () => readJsonBody(request)
+      });
+      if (apinexAuthorizationResponse) {
+        return sendJson(response, apinexAuthorizationResponse.status, apinexAuthorizationResponse.payload);
+      }
 
       const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
       const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory, readBody: () => readJsonBody(request) });
