@@ -32,6 +32,7 @@ test("worker reports idle without dispatching when queue is empty", async () => 
     database,
     workerId: "worker-test",
     env: {
+      ORCHESTRATION_PROVIDER: "openai",
       ORCHESTRATION_DEFAULT_MODEL: "gpt-4.1-mini",
       OPENAI_API_KEY: "test-key",
       OPENAI_MODEL_PRICING_JSON: JSON.stringify({
@@ -70,6 +71,7 @@ test("worker blocks an ineligible queued mission without paid inference", async 
     database,
     workerId: "worker-test",
     env: {
+      ORCHESTRATION_PROVIDER: "openai",
       ORCHESTRATION_DEFAULT_MODEL: "gpt-4.1-mini",
       OPENAI_API_KEY: "test-key",
       OPENAI_MODEL_PRICING_JSON: JSON.stringify({
@@ -115,6 +117,7 @@ test("worker completes one eligible mission and persists its actual cost", async
     database,
     workerId: "worker-test",
     env: {
+      ORCHESTRATION_PROVIDER: "openai",
       ORCHESTRATION_DEFAULT_MODEL: "gpt-4.1-mini",
       OPENAI_API_KEY: "test-key",
       OPENAI_MODEL_PRICING_JSON: JSON.stringify({
@@ -135,4 +138,42 @@ test("worker completes one eligible mission and persists its actual cost", async
   assert.equal(result.status, "succeeded");
   assert.equal(result.result.text, "Rapport terminé");
   assert.ok(statements.some(query => query.includes("cost_amount=$3")));
+});
+
+test("worker does not select OpenAI when no provider is configured", async () => {
+  const database = {
+    async begin(callback) { return callback({ unsafe: async () => [] }); },
+    async unsafe() { return []; }
+  };
+  await assert.rejects(
+    processNextMissionRun({
+      database,
+      workerId: "worker-test",
+      env: {
+        ORCHESTRATION_DEFAULT_MODEL: "gpt-4.1-mini",
+        OPENAI_API_KEY: "test-key",
+        OPENAI_MODEL_PRICING_JSON: JSON.stringify({
+          "gpt-4.1-mini": { inputRateMicroUsdPerMillion: 1, outputRateMicroUsdPerMillion: 1 }
+        })
+      },
+      runInference: async () => { throw new Error("must not dispatch"); }
+    }),
+    error => error.statusCode === 503 && /No AI provider is selected by default/.test(error.message)
+  );
+});
+
+test("worker rejects an explicitly selected provider that is not implemented", async () => {
+  const database = {
+    async begin(callback) { return callback({ unsafe: async () => [] }); },
+    async unsafe() { return []; }
+  };
+  await assert.rejects(
+    processNextMissionRun({
+      database,
+      workerId: "worker-test",
+      env: { ORCHESTRATION_PROVIDER: "custom-123" },
+      runInference: async () => { throw new Error("must not dispatch"); }
+    }),
+    error => error.statusCode === 501
+  );
 });
