@@ -25,6 +25,9 @@ type WorkspaceApi = {
   createMission: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   updateMission: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   routeMission: (id: string) => Promise<WorkspaceRecord>;
+  archiveMission: (id: string) => Promise<WorkspaceRecord>;
+  restoreMission: (id: string) => Promise<WorkspaceRecord>;
+  deleteMission: (id: string) => Promise<{ deleted: boolean }>;
   createAgent: (body: Record<string, unknown>) => Promise<WorkspaceRecord>;
   updateAgent: (id: string, body: Record<string, unknown>) => Promise<WorkspaceRecord>;
 };
@@ -140,6 +143,9 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
       createMission: (body: any) => call<{ mission: any }>("POST", "/api/missions", body).then(d => d.mission),
       updateMission: (id: string, body: any) => call<{ mission: any }>("PUT", "/api/missions/" + e(id), body).then(d => d.mission),
       routeMission: (id: string) => call<WorkspaceRecord>("POST", "/api/missions/" + e(id) + "/route", {}, {}, directAiRequestTimeoutMs),
+      archiveMission: (id: string) => call<{ mission: WorkspaceRecord }>("POST", "/api/missions/" + e(id) + "/archive", {}).then(d => d.mission),
+      restoreMission: (id: string) => call<{ mission: WorkspaceRecord }>("POST", "/api/missions/" + e(id) + "/restore", {}).then(d => d.mission),
+      deleteMission: (id: string) => call<{ deleted: boolean }>("DELETE", "/api/missions/" + e(id)),
       createAgent: (body: any) => call<{ agent: any }>("POST", "/api/agents", body).then(d => d.agent),
       updateAgent: (id: string, body: any) => call<{ agent: any }>("PUT", "/api/agents/" + e(id), body).then(d => d.agent)
     },
