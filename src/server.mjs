@@ -886,6 +886,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             const adapter = getIntegrationAdapter(row.provider_id);
             if (typeof adapter?.listModels !== "function" || !row.secret_ref || !row.ciphertext) continue;
             try {
+              if (row.provider_id.startsWith("custom-")) {
+                const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+                await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId: row.connection_id, action: "models" });
+              }
               const secret = decryptSecret(row, env);
               const discovered = await adapter.listModels({ secret, connection: { id: row.connection_id, providerId: row.provider_id } });
               const models = discovered.map(model => {
@@ -936,6 +940,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             throw Object.assign(new Error("La connexion fournisseur n'est plus vérifiée. Retournez dans Intégrations et relancez le test."), { statusCode: 409 });
           }
           const adapter = getIntegrationAdapter(connection.provider_id);
+          if (connection.provider_id.startsWith("custom-")) {
+            const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+            await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId: connection.id, action: "direct" });
+          }
           if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") {
             throw Object.assign(new Error("Cet adaptateur ne prend pas en charge les conversations directes."), { statusCode: 501 });
           }
@@ -1064,7 +1072,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           const connectionId = typeof body.connectionId === "string" ? body.connectionId : "";
           const model = typeof body.model === "string" ? body.model.trim() : "";
           if (!/^[0-9a-f-]{36}$/i.test(connectionId)) throw Object.assign(new Error("Identifiant de connexion invalide."), { statusCode: 400 });
-          if (!/^[a-zA-Z0-9._:-]{1,100}$/.test(model)) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
+          if (!/^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) throw Object.assign(new Error("Identifiant de modèle invalide."), { statusCode: 400 });
           const rows = await sql.unsafe(
             "SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1",
             [connectionId]
@@ -1075,6 +1083,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           const adapter = getIntegrationAdapter(connection.provider_id);
           if (typeof adapter?.listModels !== "function") throw Object.assign(new Error("Catalogue de modèles indisponible pour ce fournisseur."), { statusCode: 501 });
+          if (connection.provider_id.startsWith("custom-")) {
+            const { enforceIntegrationRateLimit } = await import("./security/integration-rate-limit.mjs");
+            await enforceIntegrationRateLimit(sql, { actorId: actor.actorId, connectionId, action: "models" });
+          }
           const secret = decryptSecret(connection, env);
           const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId: connection.provider_id } });
           if (!models.some(item => item.id === model)) throw Object.assign(new Error("Ce modèle ne figure pas dans le catalogue actuel du fournisseur."), { statusCode: 400 });
@@ -1148,6 +1160,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         );
         if (!rows[0]) throw Object.assign(new Error("Agent inactif, outil désactivé ou autorisation/connexion manquante."), { statusCode: 403 });
         const row = rows[0];
+        if (row.provider_id.startsWith("custom-")) {
+          throw Object.assign(new Error("L'exécution des fournisseurs personnalisés par les agents reste désactivée jusqu'à l'intégration du budget de mission et de la réservation de consommation."), { statusCode: 501 });
+        }
         if (Array.isArray(row.provider_scopes) && row.provider_scopes.length && !row.provider_scopes.includes(row.tool_key) && !row.provider_scopes.includes("*")) {
           throw Object.assign(new Error("La portée accordée à cet agent ne couvre pas cet outil."), { statusCode: 403 });
         }
