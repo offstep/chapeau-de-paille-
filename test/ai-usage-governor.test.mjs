@@ -12,7 +12,7 @@ test("rejects unknown, disabled agents and unauthorized models", () => {
   assert.equal(call({ actorId: "unknown" }).allowed, false);
   assert.match(call({ model: "other" }).reason, /not allowed/);
 });
-test("does not enforce a global monthly ceiling", () => assert.equal(call({ estimatedInputTokens: 10_000_000, maxOutputTokens: 10_000_000 }).allowed, true));
+test("does not enforce a global monthly ceiling", () => { const p = structuredClone(policy); p.agents["agent-marketing"].monthlyLimitMicroUsd = 1_000_000_000; assert.equal(call({ estimatedInputTokens: 10_000_000, maxOutputTokens: 10_000_000, policy: p }).allowed, true); });
 test("rejects agent quota overflow", () => {
   const p = structuredClone(policy);
   p.agents["agent-marketing"].monthlyLimitMicroUsd = 500_001;
