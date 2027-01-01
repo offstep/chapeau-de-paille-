@@ -9,12 +9,9 @@ const agentId = "22222222-2222-4222-8222-222222222222";
 const missionId = "33333333-3333-4333-8333-333333333333";
 const vaultKey = "a".repeat(64);
 
-test("mission provider runtime validates the connection, reserves agent budget and settles provider-specific usage", async () => {
+test("mission provider runtime validates the connection and executes without budget tables", async () => {
   const env = {
     INTEGRATION_VAULT_KEY: vaultKey,
-    DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify({
-      "anthropic:claude-test": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 }
-    })
   };
   const encrypted = encryptSecret({ apiKey: "mock-provider-secret" }, env);
   const statements = [];
@@ -35,7 +32,6 @@ test("mission provider runtime validates the connection, reserves agent budget a
         async unsafe(query) {
           statements.push(query);
           if (query.includes("INSERT INTO ai_inference_idempotency")) return [{ id: "claim-1" }];
-          if (query.includes("reserve_ai_usage")) return [{ reservation_id: "reservation-1" }];
           if (query.includes("UPDATE ai_inference_idempotency")) return [{ id: "claim-1" }];
           return [];
         }
@@ -69,8 +65,7 @@ test("mission provider runtime validates the connection, reserves agent budget a
     assert.equal(result.text, "Analyse terminée.");
     assert.equal(result.usage.inputTokens, 10);
     assert.equal(result.usage.outputTokens, 20);
-    assert.ok(statements.some(query => query.includes("reserve_ai_usage")));
-    assert.ok(statements.some(query => query.includes("settle_ai_usage_reservation_for_provider")));
+    assert.equal(statements.some(query => /reserve_ai_usage|settle_ai_usage_reservation/.test(query)), false);
     assert.equal(JSON.stringify(result).includes("mock-provider-secret"), false);
   } finally {
     unregister();
