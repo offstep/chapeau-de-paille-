@@ -28,6 +28,51 @@ CREATE INDEX IF NOT EXISTS idx_missions_ai_provider_connection
   ON public.missions(ai_provider_connection_id)
   WHERE ai_provider_connection_id IS NOT NULL;
 
+CREATE OR REPLACE FUNCTION public.reserve_ai_usage_for_provider(
+  p_agent_id uuid, p_provider text, p_model text, p_estimated_cost_micro_usd bigint, p_mission_id uuid DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql AS $
+DECLARE
+  g public.ai_usage_global_budget%ROWTYPE;
+  a public.ai_usage_agent_budgets%ROWTYPE;
+  rid uuid;
+  current_period date := date_trunc('month', current_date)::date;
+  allowed_key text := p_provider || ':' || p_model;
+BEGIN
+  IF p_estimated_cost_micro_usd < 0 OR p_provider IS NULL OR length(trim(p_provider)) NOT BETWEEN 1 AND 100 OR
+     p_model IS NULL OR length(trim(p_model)) = 0 THEN
+    RAISE EXCEPTION 'Invalid provider AI usage reservation';
+  END IF;
+  SELECT * INTO g FROM public.ai_usage_global_budget WHERE singleton=true FOR UPDATE;
+  IF NOT FOUND OR NOT g.enabled THEN RAISE EXCEPTION 'Global AI usage budget is disabled'; END IF;
+  SELECT * INTO a FROM public.ai_usage_agent_budgets WHERE agent_id=p_agent_id FOR UPDATE;
+  IF NOT FOUND OR NOT a.enabled THEN RAISE EXCEPTION 'AI usage is disabled for this agent'; END IF;
+  IF NOT (allowed_key = ANY(a.allowed_models)) AND NOT (p_provider='openai' AND p_model=ANY(a.allowed_models)) THEN
+    RAISE EXCEPTION 'Model is not allowed for this agent';
+  END IF;
+  IF g.period_start <> current_period THEN
+    UPDATE public.ai_usage_global_budget SET monthly_spent_micro_usd=0,period_start=current_period,updated_at=now() WHERE singleton=true;
+    g.monthly_spent_micro_usd := 0;
+  END IF;
+  IF a.period_start <> current_period THEN
+    UPDATE public.ai_usage_agent_budgets SET monthly_spent_micro_usd=0,period_start=current_period,updated_at=now() WHERE agent_id=p_agent_id;
+    a.monthly_spent_micro_usd := 0;
+  END IF;
+  IF g.monthly_spent_micro_usd + g.monthly_reserved_micro_usd + p_estimated_cost_micro_usd > g.monthly_limit_micro_usd THEN
+    RAISE EXCEPTION 'Global AI usage budget exceeded';
+  END IF;
+  IF a.monthly_spent_micro_usd + a.monthly_reserved_micro_usd + p_estimated_cost_micro_usd > a.monthly_limit_micro_usd THEN
+    RAISE EXCEPTION 'Agent AI usage budget exceeded';
+  END IF;
+  UPDATE public.ai_usage_global_budget SET monthly_reserved_micro_usd=monthly_reserved_micro_usd+p_estimated_cost_micro_usd,updated_at=now() WHERE singleton=true;
+  UPDATE public.ai_usage_agent_budgets SET monthly_reserved_micro_usd=monthly_reserved_micro_usd+p_estimated_cost_micro_usd,updated_at=now() WHERE agent_id=p_agent_id;
+  INSERT INTO public.ai_usage_reservations(agent_id,mission_id,model,estimated_cost_micro_usd)
+    VALUES(p_agent_id,p_mission_id,p_model,p_estimated_cost_micro_usd) RETURNING id INTO rid;
+  RETURN rid;
+END;
+$;
+
+REVOKE EXECUTE ON FUNCTION public.reserve_ai_usage_for_provider(uuid,text,text,bigint,uuid) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION public.settle_ai_usage_reservation_for_provider(
   p_reservation_id uuid, p_provider text, p_input_tokens bigint, p_output_tokens bigint,
   p_input_cost_micro_usd bigint, p_output_cost_micro_usd bigint, p_provider_request_id text DEFAULT NULL
