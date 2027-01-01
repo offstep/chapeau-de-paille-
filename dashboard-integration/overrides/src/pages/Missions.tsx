@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import * as lu from "react-icons/lu";
 import { api } from "../services";
 import { Card, Empty, PageHeader } from "../components/ui";
@@ -67,7 +67,7 @@ export function DirectMissionsPage() {
 
   useEffect(() => { void refresh(true); }, []);
 
-  async function launchMission(event: React.FormEvent<HTMLFormElement>) {
+  async function launchMission(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanObjective = objective.trim();
     if (cleanObjective.length < 3 || launching) return;
@@ -96,9 +96,10 @@ export function DirectMissionsPage() {
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : "Routage indisponible.";
         setNotice("Mission enregistrée, mais elle n'a pas pu être confiée à un agent.");
+        await refresh();
         setError(reason);
       }
-      await refresh();
+      if (!error) await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "La création de la mission a échoué.");
     } finally {
