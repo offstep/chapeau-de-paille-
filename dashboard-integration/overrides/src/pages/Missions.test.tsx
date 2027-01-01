@@ -112,5 +112,5 @@ test("mission result Markdown is rendered as readable headings, emphasis and lis
   assert.match(html, /<ol/);
   assert.match(html, /<li/);
   assert.match(html, /<hr/);
-  assert.match(html, /Idée suggérée:/);
+  assert.match(html, /<strong[^>]*>Idée suggérée :<\/strong>/);
 });
