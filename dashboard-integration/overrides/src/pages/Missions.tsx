@@ -98,7 +98,7 @@ function InlineMissionMarkdown({ text }: { text: string }) {
   })}</>;
 }
 
-function MissionMarkdown({ content }: { content: string }) {
+export function MissionMarkdown({ content }: { content: string }) {
   const lines = content.replace(/\r/g, "").split("\n");
   const blocks: Array<{ type: string; value: string[]; level?: number }> = [];
   let index = 0;
