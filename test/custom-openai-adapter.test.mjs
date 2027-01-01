@@ -59,3 +59,15 @@ test("oversized and non-success responses fail with sanitized messages", async (
   const huge = createCustomOpenAiAdapter({lookupImpl:publicLookup,maxResponseBytes:8,requestImpl:async()=>({status:200,body:"123456789"})});
   await assert.rejects(huge.listModels({baseUrl:"https://api.example.com/v1",apiKey:"secret-key-123"}),/volumineuse/);
 });
+
+test("redirect responses are rejected and never followed", async () => {
+  let calls = 0;
+  const adapter = createCustomOpenAiAdapter({lookupImpl:publicLookup,requestImpl:async () => {
+    calls++;
+    return {status:302,body:"redirect"};
+  }});
+  const result = await adapter.test({baseUrl:"https://api.example.com/v1",apiKey:"secret-key-123"});
+  assert.equal(result.ok,false);
+  assert.equal(calls,1);
+  assert.equal(result.message.includes("redirect"),false);
+});
