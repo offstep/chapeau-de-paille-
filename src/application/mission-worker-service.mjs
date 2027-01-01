@@ -32,6 +32,7 @@ function safeFailure(error) {
   }
   const statusCode = Number(error?.statusCode);
   if (statusCode === 429) return { status: "blocked", code: "ai_budget_or_policy_denied", summary: "L'appel IA a été refusé par les quotas ou la politique de sécurité." };
+  if (statusCode === 409 || statusCode === 501) return { status: "blocked", code: "ai_provider_unavailable", summary: "Le fournisseur, sa connexion ou le modèle choisi n'est plus disponible pour cette mission." };
   if (statusCode === 503) return { status: "blocked", code: "ai_runtime_unavailable", summary: "Le runtime IA est indisponible ou sa configuration est incomplète." };
   return { status: "failed", code: "mission_execution_failed", summary: "L'exécution de la mission a échoué. Consultez les journaux serveur." };
 }
