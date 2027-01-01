@@ -9,6 +9,7 @@
 - The database reservation function revalidates the active agent and its runtime identity/credential under row locks, then checks the mission's optional positive USD budget under a mission row lock, counting both outstanding reservations and settled usage across all agents.
 - An advisory transaction lock serializes claims; the first release permits only one active paid mission at a time.
 - A successful single-step text result completes the work item, run, and mission in one transaction and emits an audit event.
+- Orchestration run cost storage is widened to six decimal places so micro-USD charges are not rounded to zero.
 - Ambiguous provider outcomes are quarantined as blocked; no retry is attempted.
 
 ## Configuration
