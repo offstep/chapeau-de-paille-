@@ -31,7 +31,7 @@ function safeFailure(error) {
     return { status: "blocked", code: "ai_reconciliation_required", summary: "L'appel IA doit être rapproché par un administrateur avant toute nouvelle tentative." };
   }
   const statusCode = Number(error?.statusCode);
-  if (statusCode === 429) return { status: "blocked", code: "ai_budget_or_policy_denied", summary: "L'appel IA a été refusé par les quotas ou la politique de sécurité." };
+  if (statusCode === 429) return { status: "blocked", code: "provider_rate_limited", summary: "Le fournisseur IA limite temporairement les appels." };
   if (statusCode === 409 || statusCode === 501) return { status: "blocked", code: "ai_provider_unavailable", summary: "Le fournisseur, sa connexion ou le modèle choisi n'est plus disponible pour cette mission." };
   if (statusCode === 503) return { status: "blocked", code: "ai_runtime_unavailable", summary: "Le runtime IA est indisponible ou sa configuration est incomplète." };
   return { status: "failed", code: "mission_execution_failed", summary: "L'exécution de la mission a échoué. Consultez les journaux serveur." };
@@ -39,8 +39,8 @@ function safeFailure(error) {
 
 /**
  * Executes at most one queued, already-routed work item.
- * The AI gateway performs the authoritative per-agent budget reservation,
- * model allow-list check, idempotency claim and usage settlement.
+ * The selected provider is validated at dispatch. Idempotency prevents duplicate
+ * paid requests; mission execution is not gated by internal budget settings.
  * Missions may select a connected, verified provider and model. Legacy missions
  * may still use the explicitly configured OpenAI runtime. The worker never
  * retries ambiguous paid requests.
@@ -92,8 +92,6 @@ export async function processNextMissionRun({
         a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active,
         (EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
           OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())) AS has_runtime_identity,
-        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND (CASE WHEN m.ai_provider_connection_id IS NOT NULL THEN (m.ai_provider_id || ':' || m.ai_model)=ANY(b.allowed_models) OR (m.ai_provider_id='openai' AND m.ai_model=ANY(b.allowed_models)) ELSE $1=ANY(b.allowed_models) OR ('openai:' || $1)=ANY(b.allowed_models) END)) AS has_agent_budget,
-        EXISTS (SELECT 1 FROM ai_usage_global_budget g WHERE g.singleton=true AND g.enabled=true) AS global_enabled
       FROM orchestration_runs r
       JOIN orchestration_work_items wi ON wi.run_id=r.id
       JOIN missions m ON m.id=wi.mission_id
@@ -106,7 +104,7 @@ export async function processNextMissionRun({
         r.created_at ASC, wi.created_at ASC
       LIMIT 1
       FOR UPDATE OF r, wi SKIP LOCKED
-    `, [legacyModel]);
+    `);
     const item = rows[0];
     if (!item) return null;
     const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id && item.ai_model);
@@ -114,8 +112,6 @@ export async function processNextMissionRun({
     const blockedReason = !item.agent_active ? ["agent_inactive", "L'agent affecté n'est pas actif."]
       : !item.has_runtime_identity ? ["runtime_identity_missing", "L'agent ne possède aucune identité technique active."]
       : !hasMissionProvider && !hasLegacyProvider ? ["ai_provider_not_configured", "Aucun fournisseur IA n'est sélectionné ou configuré pour cette mission."]
-      : !item.global_enabled ? ["global_ai_disabled", "L'utilisation globale de l'IA est désactivée."]
-      : !item.has_agent_budget ? ["agent_budget_or_model_denied", "Le budget de l'agent est désactivé ou le modèle n'est pas autorisé."]
       : null;
     if (blockedReason) {
       await tx.unsafe("UPDATE orchestration_runs SET status='blocked',error_code=$2,error_summary=$3,completed_at=now(),updated_at=now() WHERE id=$1 AND status='queued'", [item.run_id, blockedReason[0], blockedReason[1]]);

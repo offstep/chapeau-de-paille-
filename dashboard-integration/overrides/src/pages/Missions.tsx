@@ -72,9 +72,9 @@ export function DirectMissionsPage() {
   const [selectedModel, setSelectedModel] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
 
-  const availableProviders = providers.filter(provider => provider.models.some(model => model.pricingConfigured === true));
+  const availableProviders = providers.filter(provider => provider.models.length > 0);
   const selectedProvider = availableProviders.find(provider => provider.connectionId === selectedConnectionId);
-  const availableModels = selectedProvider?.models.filter(model => model.pricingConfigured === true) ?? [];
+  const availableModels = selectedProvider?.models ?? [];
 
   async function refresh(initial = false) {
     if (initial) setLoading(true); else setRefreshing(true);
@@ -95,10 +95,10 @@ export function DirectMissionsPage() {
     void directAi.catalog().then(catalog => {
       const rows = Array.isArray(catalog.providers) ? catalog.providers : [];
       setProviders(rows);
-      const first = rows.find(provider => provider.models.some(model => model.pricingConfigured === true));
+      const first = rows.find(provider => provider.models.length > 0);
       if (first) {
         setSelectedConnectionId(first.connectionId);
-        setSelectedModel(first.models.find(model => model.pricingConfigured === true)?.id ?? "");
+        setSelectedModel(first.models[0]?.id ?? "");
       }
     }).catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : "Impossible de charger les fournisseurs IA.");
@@ -180,7 +180,7 @@ export function DirectMissionsPage() {
               <select aria-label="Fournisseur IA" value={selectedConnectionId} disabled={catalogLoading || availableProviders.length === 0} onChange={event => {
                 const next = availableProviders.find(provider => provider.connectionId === event.target.value);
                 setSelectedConnectionId(event.target.value);
-                setSelectedModel(next?.models.find(model => model.pricingConfigured === true)?.id ?? "");
+                setSelectedModel(next?.models[0]?.id ?? "");
               }} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
                 {availableProviders.length === 0 ? <option value="">Aucun fournisseur prêt</option> : availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
               </select>
@@ -192,7 +192,7 @@ export function DirectMissionsPage() {
               </select>
             </label>
           </div>
-          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté, testé et tarifé n'est prêt. Configure un fournisseur dans Intégrations et renseigne sa tarification avant de lancer une mission.</p>}
+          {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté et testé n'est prêt. Configure un fournisseur dans Intégrations pour lancer une mission.</p>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-muted">Agent et pôle attribués automatiquement. Le fournisseur et le modèle choisis sont enregistrés avec la mission.</p>
             <button type="submit" disabled={launching || objective.trim().length < 3 || !selectedProvider || !selectedModel || catalogLoading} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
@@ -229,6 +229,6 @@ export function DirectMissionsPage() {
           </article>)}
         </div>}
     </section>
-    <p className="px-1 text-xs text-muted">Le fournisseur et le modèle sont validés côté serveur, puis transmis au worker. Le coût est contrôlé avec le budget de l'agent et la tarification configurée.</p>
+    <p className="px-1 text-xs text-muted">Le fournisseur et le modèle sont validés côté serveur, puis transmis au worker. Aucun budget interne ne bloque le lancement.</p>
   </div>;
 }

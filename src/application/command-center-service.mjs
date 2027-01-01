@@ -134,14 +134,11 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
       if (!connection || connection.provider_id !== providerId || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) fail("La connexion fournisseur doit être active et testée avant de lancer une mission.",409);
       const { getIntegrationAdapter } = await import("../integrations/adapter-registry.mjs");
       const { decryptSecret } = await import("../integrations/secret-vault.mjs");
-      const { getDirectAiPricingConfig, estimateDirectCostMicroUsd } = await import("../integrations/direct-conversation.mjs");
       const adapter = getIntegrationAdapter(providerId);
       if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") fail("Ce fournisseur ne prend pas en charge les missions IA.",501);
       const secret = decryptSecret(connection);
       const models = await adapter.listModels({secret,connection:{id:providerConnectionId,providerId}});
       if (!models.some(item => item.id === model)) fail("Le modèle choisi ne figure plus dans le catalogue fournisseur.",409);
-      const config = getDirectAiPricingConfig();
-      estimateDirectCostMicroUsd({providerId,model,prompt:objective,maxOutputTokens:2048,pricing:config.pricing});
     }
     const id = randomUUID();
     const mission = await sql.begin(async tx => {
