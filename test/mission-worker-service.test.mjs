@@ -106,13 +106,11 @@ test("worker blocks an ineligible queued mission without paid inference", async 
   assert.ok(statements.some(query => query.includes("mission.execution.blocked")));
 });
 
-test("worker completes one eligible mission and persists its actual cost", async () => {
+test("worker blocks legacy direct OpenAI missions instead of falling back", async () => {
   let inferenceCalls = 0;
-  let transactions = 0;
   const statements = [];
   const database = {
     async begin(callback) {
-      transactions += 1;
       return callback({
         async unsafe(query) {
           statements.push(query);
@@ -121,12 +119,10 @@ test("worker completes one eligible mission and persists its actual cost", async
               run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
               assigned_agent_id: "agent-1", title: "Mission", objective: "Construire un rapport",
               instructions: "Rester factuel", agent_name: "Agent",
-              agent_active: true, has_runtime_identity: true,
-              has_agent_budget: true, global_enabled: true
+              agent_active: true, ai_provider_connection_id: null,
+              ai_provider_id: null, ai_model: null
             }];
           }
-          if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
-          if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
           return [];
         }
       });
@@ -144,20 +140,42 @@ test("worker completes one eligible mission and persists its actual cost", async
         "gpt-4.1-mini": { inputRateMicroUsdPerMillion: 1, outputRateMicroUsdPerMillion: 1 }
       })
     },
-    runInference: async input => {
-      inferenceCalls += 1;
-      assert.equal(input.agentId, "agent-1");
-      assert.equal(input.missionId, "mission-1");
-      assert.equal(input.idempotencyKey, "mission-work-work-1");
-      assert.match(input.input, /Construire un rapport/);
-      return { text: "Rapport terminé", model: input.model, usage: { inputTokens: 10, outputTokens: 20, costMicroUsd: 1500 } };
-    }
+    runInference: async () => { inferenceCalls += 1; throw new Error("legacy inference must not run"); }
   });
-  assert.equal(inferenceCalls, 1);
-  assert.equal(transactions, 2);
-  assert.equal(result.status, "succeeded");
-  assert.equal(result.result.text, "Rapport terminé");
-  assert.ok(statements.some(query => query.includes("cost_amount=$3")));
+  assert.equal(inferenceCalls, 0);
+  assert.equal(result.status, "blocked");
+  assert.equal(result.code, "ai_provider_not_configured");
+  assert.ok(statements.some(query => query.includes("mission.execution.blocked")));
+});
+
+test("worker blocks a mission selecting a direct provider even when that connection exists", async () => {
+  let inferenceCalls = 0;
+  const database = {
+    async begin(callback) {
+      return callback({
+        async unsafe(query) {
+          if (query.includes("SELECT r.id AS run_id")) {
+            return [{
+              run_id: "run-2", mission_id: "mission-2", work_item_id: "work-2",
+              assigned_agent_id: "agent-2", title: "Mission", objective: "Objectif",
+              instructions: "", agent_name: "Agent", agent_active: true,
+              ai_provider_connection_id: "44444444-4444-4444-8444-444444444444",
+              ai_provider_id: "anthropic", ai_model: "claude-test"
+            }];
+          }
+          return [];
+        }
+      });
+    },
+    async unsafe() { return []; }
+  };
+  const result = await processNextMissionRun({
+    database, workerId: "worker-test", env: {},
+    runInference: async () => { inferenceCalls += 1; throw new Error("direct provider must not run"); }
+  });
+  assert.equal(inferenceCalls, 0);
+  assert.equal(result.status, "blocked");
+  assert.equal(result.code, "ai_provider_not_allowed");
 });
 
 test("worker stays idle without a configured legacy provider when no mission is queued", async () => {
