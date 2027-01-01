@@ -2,7 +2,7 @@
 
 **Branch**: `028-autonomous-government-apinex`  
 **Spec**: [spec.md](./spec.md)  
-**Status**: Draft — ne pas implémenter avant approbation de la spécification et du plan
+**Status**: Approved by the President on 2027-01-01; implementation authorized subject to dependency reconciliation and the explicit safety gates below
 
 ## Summary
 
@@ -29,8 +29,10 @@ L'implémentation sera incrémentale. Elle réutilisera le domaine, les reposito
 - [x] Les permissions et l'autorisation des modèles payants sont vérifiées côté serveur.
 - [x] Secrets conservés dans le coffre-fort serveur ; aucun secret dans Git ou dans le navigateur.
 - [x] Les actions financières, externes, irréversibles et les déploiements gardent leurs approbations explicites.
-- [ ] Approbation formelle de la spécification et du présent plan par le Président avant implémentation.
+- [x] Approbation présidentielle reçue (« Vas-y ») le 2027-01-01 ; l'implémentation est autorisée dans le respect des dépendances et contrôles ci-dessous.
 - [ ] Les seuils financiers exacts et délégations non encore définis doivent être inscrits dans le mandat ou la politique avant toute autonomie réelle.
+
+**Implementation gate — PR #68 :** La PR #68 contient un travail actif et non fusionnable sur plusieurs fichiers qui seront nécessaires à l'intégration APInex. Une demande de coordination a été postée sur la PR ; aucune modification des fichiers partagés ne sera faite avant clarification. Les modules isolés et tests sans dépendance au serveur peuvent avancer.
 
 **Constitution gate — point de blocage à respecter :** `docs/constitution.md` prévoit que les déploiements de nouveaux profils opérationnels passent par validation présidentielle. La cible de 40 profils ne permet donc pas à l'État-major de les activer librement. Le système peut enregistrer/préparer des profils, mais leur activation doit suivre le processus constitutionnel existant. Toute évolution de cette règle nécessite une modification constitutionnelle séparée.
 
