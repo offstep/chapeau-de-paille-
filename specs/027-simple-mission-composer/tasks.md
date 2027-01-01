@@ -6,6 +6,6 @@
 - [x] T004 Réutiliser la création et le routage existants sans demander de compétences.
 - [x] T005 Afficher honnêtement les résultats et erreurs de routage.
 - [x] T006 Ajouter des tests de rendu pour le parcours simplifié.
-- [ ] T007 Exécuter typecheck, tests et build dashboard en CI.
-- [ ] T008 Revue finale et mise à jour du registre.
+- [x] T007 Exécuter typecheck, tests et build dashboard en CI (Dashboard integration checks run 53166944342: success).
+- [x] T008 Revue finale et mise à jour du registre (revue statique terminée; aucun changement backend ou de permission).
 - [ ] T009 Demander une autorisation distincte avant merge et déploiement.
