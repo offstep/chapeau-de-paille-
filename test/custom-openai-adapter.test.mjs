@@ -14,7 +14,7 @@ test("custom API base URL requires HTTPS and public DNS", async () => {
 
 test("connection test lists models without generating a paid completion", async () => {
   const calls = [];
-  const adapter = createCustomOpenAiAdapter({ fetchImpl: async (url, options) => { calls.push({url,options}); return response(200,{data:[{id:"model-a"}]}); } });
+  const adapter = createCustomOpenAiAdapter({ lookupImpl: publicLookup, fetchImpl: async (url, options) => { calls.push({url,options}); return response(200,{data:[{id:"model-a"}]}); } });
   assert.deepEqual(await adapter.test({baseUrl:"https://api.example.com/v1",apiKey:"secret-key-123",lookupImpl:publicLookup}), {
     ok:true, message:"API personnalisée joignable : catalogue de modèles reçu."
   });
@@ -25,7 +25,7 @@ test("connection test lists models without generating a paid completion", async 
 });
 
 test("model listing and completion normalize OpenAI-compatible responses", async () => {
-  const adapter = createCustomOpenAiAdapter({ fetchImpl: async (url, options) => {
+  const adapter = createCustomOpenAiAdapter({ lookupImpl: publicLookup, fetchImpl: async (url, options) => {
     if (url.endsWith("/models")) return response(200,{data:[{id:"model-a"},{id:"model-a"}]});
     assert.equal(options.method,"POST");
     assert.equal(JSON.parse(options.body).model,"model-a");
@@ -37,7 +37,7 @@ test("model listing and completion normalize OpenAI-compatible responses", async
 
 test("redirects and provider errors do not expose credentials", async () => {
   const secret="top-secret-api-key";
-  const adapter=createCustomOpenAiAdapter({fetchImpl:async()=>{throw new Error(secret)}});
+  const adapter=createCustomOpenAiAdapter({lookupImpl:publicLookup,fetchImpl:async()=>{throw new Error(secret)}});
   const result=await adapter.test({baseUrl:"https://api.example.com/v1",apiKey:secret});
   assert.equal(result.ok,false);
   assert.equal(result.message.includes(secret),false);
