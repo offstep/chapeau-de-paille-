@@ -67,7 +67,7 @@ test("direct conversation calls only the selected mock provider and persists bot
     test: async () => ({ ok: true }),
     listModels: async ({ secret }) => {
       assert.equal(secret.apiKey, "mock-provider-secret");
-      return [{ id: "free/model-a", name: "Claude Test" }];
+      return [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }];
     },
     execute: async ({ toolKey, input, secret }) => {
       calls += 1;
@@ -104,7 +104,7 @@ test("direct conversation does not block provider execution when historical spen
   let calls = 0;
   const unregister = registerIntegrationAdapter("apinex", {
     test: async () => ({ ok: true }),
-    listModels: async () => [{ id: "free/model-a", name: "Claude Test" }],
+    listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { calls += 1; return { ok: true, output: { text: "should not run" } }; }
   });
   try {
@@ -151,7 +151,7 @@ test("direct conversation refuses a connection whose secret is missing", async (
   database.unsafe = async query => query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault") ? [] : originalUnsafe(query);
   let calls = 0;
   const unregister = registerIntegrationAdapter("apinex", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "Claude Test" }],
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { calls += 1; return { ok: true, output: { text: "no" } }; }
   });
   try {
@@ -188,7 +188,7 @@ test("direct conversation replays a completed idempotent request without a secon
   };
   let calls = 0;
   const unregister = registerIntegrationAdapter("apinex", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "Claude Test" }],
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { calls += 1; return { ok: true, output: { text: "should not run" } }; }
   });
   try {
@@ -219,7 +219,7 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
     return originalUnsafe(query, params);
   };
   const unregister = registerIntegrationAdapter("apinex", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "Claude Test" }],
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { throw new Error("timeout"); }
   });
   try {
@@ -251,7 +251,7 @@ test("direct conversation treats pre-dispatch adapter validation errors as defin
   };
   const unregister = registerIntegrationAdapter("apinex", {
     test: async () => ({ ok: true }),
-    listModels: async () => [{ id: "free/model-a", name: "Claude Test" }],
+    listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { throw Object.assign(new Error("Limite locale invalide."), { statusCode: 400 }); }
   });
   try {
@@ -280,7 +280,7 @@ test("direct conversation records a definite provider rejection as failed", asyn
     return originalUnsafe(query, params);
   };
   const unregister = registerIntegrationAdapter("apinex", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "Claude Test" }],
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => ({ ok: false, statusCode: 400, message: "Requête refusée." })
   });
   try {
