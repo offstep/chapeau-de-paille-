@@ -40,7 +40,10 @@ These entries are a snapshot of open PRs observed on 2026-12-26. The GitHub acco
 
 ## New task reservations
 
-No new task reservations have been made by this initialisation PR. Contributors must add a reservation here before beginning new work.
+
+| CDP-2027-0101-001 | gpt6-session-2027-01-01-a | reserved | `feat/028-apinex-paid-model-governance` → `main` | pending | c9e53ec3c6769a991a398bd8db2075b310c39467 | `src/ai/apinex-paid-model-policy.mjs`, `test/apinex-paid-model-policy.test.mjs`, `dashboard-integration/overrides/src/pages/ApiPricing.tsx`, new APInex paid-authorization migration and isolated route module; server/runtime integration explicitly blocked pending PR #68 ownership reconciliation | #68, #88 | 2027-01-01T22:00:00Z | President said “Vas-y” to proceed with the approved plan. Safe isolated policy/UI work only until PR #68 overlap is resolved; no merge, deploy, production migration, provider activation or paid API call authorized. |
+
+Reservation recorded for the APInex paid-model authorization feature. Runtime/server integration remains blocked until PR #68 overlap is coordinated.
 
 ## Coordination policy
 
