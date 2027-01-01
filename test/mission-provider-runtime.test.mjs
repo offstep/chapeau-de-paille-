@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runConnectedProviderForAgent } from "../src/ai/connected-provider-runtime.mjs";
+import { registerIntegrationAdapter } from "../src/integrations/adapter-registry.mjs";
+import { encryptSecret } from "../src/integrations/secret-vault.mjs";
+
+const connectionId = "11111111-1111-4111-8111-111111111111";
+const agentId = "22222222-2222-4222-8222-222222222222";
+const missionId = "33333333-3333-4333-8333-333333333333";
+const vaultKey = "a".repeat(64);
+
+test("mission provider runtime validates the connection, reserves agent budget and settles provider-specific usage", async () => {
+  const env = {
+    INTEGRATION_VAULT_KEY: vaultKey,
+    DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify({
+      "anthropic:claude-test": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 }
+    })
+  };
+  const encrypted = encryptSecret({ apiKey: "mock-provider-secret" }, env);
+  const statements = [];
+  const connection = {
+    id: connectionId, provider_id: "anthropic", status: "connected",
+    last_tested_at: "2027-01-01T00:00:00.000Z",
+    secret_ref: "44444444-4444-4444-8444-444444444444",
+    ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag
+  };
+  const database = {
+    async unsafe(query) {
+      statements.push(query);
+      if (query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault")) return [connection];
+      return [];
+    },
+    async begin(callback) {
+      return callback({
+        async unsafe(query) {
+          statements.push(query);
+          if (query.includes("INSERT INTO ai_inference_idempotency")) return [{ id: "claim-1" }];
+          if (query.includes("reserve_ai_usage")) return [{ reservation_id: "reservation-1" }];
+          if (query.includes("UPDATE ai_inference_idempotency")) return [{ id: "claim-1" }];
+          return [];
+        }
+      });
+    }
+  };
+  let calls = 0;
+  const unregister = registerIntegrationAdapter("anthropic", {
+    test: async () => ({ ok: true }),
+    listModels: async ({ secret }) => {
+      assert.equal(secret.apiKey, "mock-provider-secret");
+      return [{ id: "claude-test", name: "Claude Test" }];
+    },
+    execute: async ({ toolKey, input, secret }) => {
+      calls += 1;
+      assert.equal(toolKey, "generate_text");
+      assert.equal(input.model, "claude-test");
+      assert.equal(secret.apiKey, "mock-provider-secret");
+      return { ok: true, output: { text: "Analyse terminée." }, usage: { input_tokens: 10, output_tokens: 20 }, diagnostic: { responseId: "provider-request-1" } };
+    }
+  });
+  try {
+    const result = await runConnectedProviderForAgent({
+      agentId, missionId, connectionId, providerId: "anthropic",
+      model: "claude-test", input: "Analyse ce marché.", maxOutputTokens: 100,
+      idempotencyKey: "mission-work-test-123", database, env
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.provider, "anthropic");
+    assert.equal(result.model, "claude-test");
+    assert.equal(result.text, "Analyse terminée.");
+    assert.equal(result.usage.inputTokens, 10);
+    assert.equal(result.usage.outputTokens, 20);
+    assert.ok(statements.some(query => query.includes("reserve_ai_usage")));
+    assert.ok(statements.some(query => query.includes("settle_ai_usage_reservation_for_provider")));
+    assert.equal(JSON.stringify(result).includes("mock-provider-secret"), false);
+  } finally {
+    unregister();
+  }
+});
+
+test("mission provider runtime rejects a disconnected or untested connection before dispatch", async () => {
+  const database = {
+    async unsafe() { return [{ id: connectionId, provider_id: "anthropic", status: "revoked" }]; },
+    async begin(callback) { return callback({ unsafe: async () => [] }); }
+  };
+  await assert.rejects(
+    runConnectedProviderForAgent({
+      agentId, missionId, connectionId, providerId: "anthropic", model: "claude-test",
+      input: "Analyse.", idempotencyKey: "mission-work-test-456", database, env: { INTEGRATION_VAULT_KEY: vaultKey }
+    }),
+    error => error.statusCode === 409
+  );
+});

@@ -70,6 +70,32 @@ function requirePermission(actor, action) {
   if (!result.allowed) throw Object.assign(new Error(result.reason), { statusCode: 403 });
 }
 
+function getPricedAgentModels(env) {
+  const models = new Set();
+  if (typeof env.OPENAI_MODEL_PRICING_JSON === "string" && env.OPENAI_MODEL_PRICING_JSON) {
+    for (const model of Object.keys(parseOpenAiPricing(env))) {
+      models.add(model);
+      models.add("openai:" + model);
+    }
+  }
+  if (typeof env.DIRECT_AI_MODEL_PRICING_JSON === "string" && env.DIRECT_AI_MODEL_PRICING_JSON) {
+    try {
+      const pricing = JSON.parse(env.DIRECT_AI_MODEL_PRICING_JSON);
+      if (pricing && typeof pricing === "object" && !Array.isArray(pricing)) {
+        for (const [key, rates] of Object.entries(pricing)) {
+          const separator = key.indexOf(":");
+          if (separator < 1 || separator === key.length - 1 || key.length > 260) continue;
+          if (!rates || typeof rates !== "object" || Array.isArray(rates)) continue;
+          const input = rates.inputRateMicroUsdPerMillion;
+          const output = rates.outputRateMicroUsdPerMillion;
+          if (Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0 && (input > 0 || output > 0)) models.add(key);
+        }
+      }
+    } catch { /* malformed optional provider pricing is excluded from the model allow-list */ }
+  }
+  return [...models].sort();
+}
+
 export function parseOpenAiPricing(env) {
   if (typeof env.OPENAI_MODEL_PRICING_JSON !== "string" || !env.OPENAI_MODEL_PRICING_JSON) {
     throw Object.assign(new Error("Tarification des modèles IA non configurée."), { statusCode: 503 });
@@ -215,7 +241,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           WHERE a.status='active'
           ORDER BY a.name
         `);
-        const models = env.OPENAI_MODEL_PRICING_JSON ? Object.keys(parseOpenAiPricing(env)) : [];
+        const models = getPricedAgentModels(env);
         return sendJson(response, 200, { global: globalRows[0] ?? null, agents, models });
       }
 
@@ -240,8 +266,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const agentBudgetMatch = url.pathname.match(/^\/api\/ai\/budgets\/agents\/([0-9a-f-]{36})$/i);
       if (request.method === "PUT" && agentBudgetMatch) {
         if (actor.role !== ROLE.PRESIDENT || actor.status !== "active") throw Object.assign(new Error("Un compte Président actif est requis."), { statusCode: 403 });
-        const pricing = env.OPENAI_MODEL_PRICING_JSON ? parseOpenAiPricing(env) : {};
-        const budget = validateAgentAiBudget(await readJsonBody(request), Object.keys(pricing));
+        const budget = validateAgentAiBudget(await readJsonBody(request), getPricedAgentModels(env));
         const database = getDatabase(env);
         const savedBudget = await database.begin(async transaction => {
           const globalBudget = await transaction.unsafe("SELECT enabled,monthly_limit_micro_usd FROM ai_usage_global_budget WHERE singleton=true FOR UPDATE");
@@ -534,7 +559,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "GET" && url.pathname === "/api/missions") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const missions = await sql.unsafe("SELECT m.id, m.title, m.objective, m.instructions, m.status, m.priority, m.unit_id, m.lead_agent_id, m.opportunity_id, m.decision_id, m.budget_limit, m.due_at, m.result, m.created_at, m.updated_at, u.name AS unit_name, a.name AS lead_agent_name FROM missions m LEFT JOIN organizational_units u ON u.id=m.unit_id LEFT JOIN agents a ON a.id=m.lead_agent_id ORDER BY CASE m.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, m.created_at DESC");
+        const missions = await sql.unsafe("SELECT m.id, m.title, m.objective, m.instructions, m.status, m.priority, m.unit_id, m.lead_agent_id, m.opportunity_id, m.decision_id, m.budget_limit, m.due_at, m.result, m.ai_provider_connection_id, m.ai_provider_id, m.ai_model, m.created_at, m.updated_at, u.name AS unit_name, a.name AS lead_agent_name, c.display_name AS ai_provider_name FROM missions m LEFT JOIN organizational_units u ON u.id=m.unit_id LEFT JOIN agents a ON a.id=m.lead_agent_id LEFT JOIN integration_connections c ON c.id=m.ai_provider_connection_id ORDER BY CASE m.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, m.created_at DESC");
         return sendJson(response, 200, { missions });
       }
 

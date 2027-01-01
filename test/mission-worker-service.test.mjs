@@ -140,40 +140,27 @@ test("worker completes one eligible mission and persists its actual cost", async
   assert.ok(statements.some(query => query.includes("cost_amount=$3")));
 });
 
-test("worker does not select OpenAI when no provider is configured", async () => {
+test("worker stays idle without a configured legacy provider when no mission is queued", async () => {
   const database = {
     async begin(callback) { return callback({ unsafe: async () => [] }); },
     async unsafe() { return []; }
   };
-  await assert.rejects(
-    processNextMissionRun({
-      database,
-      workerId: "worker-test",
-      env: {
-        ORCHESTRATION_DEFAULT_MODEL: "gpt-4.1-mini",
-        OPENAI_API_KEY: "test-key",
-        OPENAI_MODEL_PRICING_JSON: JSON.stringify({
-          "gpt-4.1-mini": { inputRateMicroUsdPerMillion: 1, outputRateMicroUsdPerMillion: 1 }
-        })
-      },
-      runInference: async () => { throw new Error("must not dispatch"); }
-    }),
-    error => error.statusCode === 503 && /No AI provider is selected by default/.test(error.message)
-  );
+  const result = await processNextMissionRun({
+    database, workerId: "worker-test", env: {},
+    runInference: async () => { throw new Error("must not dispatch"); }
+  });
+  assert.deepEqual(result, { claimed: false, status: "idle" });
 });
 
-test("worker rejects an explicitly selected provider that is not implemented", async () => {
+test("worker does not use an unsupported global provider as a fallback", async () => {
   const database = {
     async begin(callback) { return callback({ unsafe: async () => [] }); },
     async unsafe() { return []; }
   };
-  await assert.rejects(
-    processNextMissionRun({
-      database,
-      workerId: "worker-test",
-      env: { ORCHESTRATION_PROVIDER: "custom-123" },
-      runInference: async () => { throw new Error("must not dispatch"); }
-    }),
-    error => error.statusCode === 501
-  );
+  const result = await processNextMissionRun({
+    database, workerId: "worker-test",
+    env: { ORCHESTRATION_PROVIDER: "custom-123" },
+    runInference: async () => { throw new Error("must not dispatch"); }
+  });
+  assert.deepEqual(result, { claimed: false, status: "idle" });
 });
