@@ -30,6 +30,7 @@ L'autonomie maximale s'exerce dans un mandat présidentiel explicite et dans les
 - Utiliser Open Agent Skills comme catalogue de compétences consultable, versionné et qualifié ; une skill ne confère jamais de permission.
 - Ajouter APInex comme fournisseur unique du runtime autonome, avec catalogue de modèles dynamique, tests de connexion et consultation des quotas.
 - Sélectionner automatiquement un modèle APInex par tâche en fonction de la difficulté, du coût, des capacités et de la disponibilité.
+- Ajouter dans l'onglet « Tarifs » un interrupteur présidentiel persistant permettant d'autoriser ou d'interdire l'utilisation des modèles APInex payants sur le portefeuille prépayé. L'autorisation est désactivée par défaut.
 - Orchestrer les appels via une file durable, un ordonnanceur global, des limites de concurrence, des baux, des checkpoints et une idempotence.
 - Mesurer l'usage par projet, mission, agent, ministère et modèle.
 - Fournir au Président une vue de contrôle, les rapports, alertes, décisions en attente, coûts et mécanismes d'arrêt.
@@ -118,7 +119,19 @@ En tant que Président, je veux suivre les budgets et les résultats par projet,
 - Given un budget de projet atteint, when une nouvelle tâche nécessiterait une consommation supplémentaire, then l'ordonnanceur bloque les appels concernés et alerte le Premier ministre et le Président.
 - Given une journée de quota qui se réinitialise, when APInex confirme le nouveau quota, then l'ordonnanceur actualise sa capacité sans supposer que le quota est par modèle.
 
-### US8 — Gouverner l'autonomie et arrêter proprement (Priority: P1)
+### US8 — Contrôler l'autorisation des modèles payants depuis Tarifs (Priority: P1)
+
+En tant que Président, je veux activer ou désactiver depuis l'onglet « Tarifs » l'autorisation d'utiliser le portefeuille prépayé APInex pour les modèles payants, afin de garder le contrôle direct des dépenses liées à l'inférence.
+
+**Independent test:** désactiver l'autorisation et vérifier qu'un modèle payant est refusé côté serveur ; l'activer puis vérifier qu'un modèle payant peut être sélectionné uniquement si le budget du projet, le solde APInex et les autres limites le permettent ; la désactiver pendant l'activité et vérifier que les nouveaux appels payants sont bloqués.
+
+- Given l'autorisation désactivée (valeur initiale), when le routeur choisit un modèle, then seuls les modèles `free/*` éligibles sont admissibles.
+- Given le Président active l'autorisation dans l'onglet « Tarifs », when le réglage est enregistré, then le serveur autorise les modèles payants APInex dans les limites du mandat et des budgets configurés.
+- Given le Président désactive l'autorisation, when une nouvelle tâche nécessite un modèle payant, then aucun nouvel appel payant n'est lancé et le routeur cherche un modèle gratuit admissible ou place la tâche en attente.
+- Given un appel payant déjà en cours, when l'autorisation est désactivée, then l'appel en cours n'est pas présenté comme annulé rétroactivement ; les nouveaux appels payants sont bloqués et l'état de l'appel existant reste auditable.
+- Given une tentative de modifier ce réglage par un agent, un modèle ou une requête navigateur non autorisée, when le serveur traite la demande, then le changement est refusé.
+
+### US9 — Gouverner l'autonomie et arrêter proprement (Priority: P1)
 
 En tant que Président, je veux que le gouvernement puisse agir sans validation mission par mission, tout en conservant des limites constitutionnelles, des permissions minimales, une traçabilité et un droit d'arrêt immédiat.
 
@@ -155,6 +168,10 @@ En tant que Président, je veux que le gouvernement puisse agir sans validation 
 - **FR-022**: Les journaux MUST enregistrer les décisions, routages, appels, consommations, approbations, refus, incidents et changements de mandat sans exposer les secrets.
 - **FR-023**: Le système MUST exposer un état de santé du fournisseur, du quota, du débit, du solde, de la file et des workers.
 - **FR-024**: Le système MUST fonctionner en mode simulation sans appel externe avant activation de l'autonomie réelle.
+- **FR-025**: L'onglet « Tarifs » MUST présenter un interrupteur « Autoriser les modèles payants APInex » avec état activé/désactivé, indication de l'impact et confirmation visuelle de l'enregistrement.
+- **FR-026**: L'autorisation des modèles payants MUST être persistée côté serveur, désactivée par défaut, modifiable uniquement par le Président ou un rôle explicitement autorisé, et vérifiée côté serveur avant chaque nouvel appel payant.
+- **FR-027**: Lorsque l'autorisation est désactivée, le routeur MUST exclure tous les modèles payants, même si le portefeuille APInex contient un solde disponible ; il MUST utiliser un modèle `free/*` admissible ou mettre la tâche en attente.
+- **FR-028**: Lorsque l'autorisation est activée, les modèles payants restent soumis au budget du projet, aux plafonds configurés, au solde APInex et aux règles de gouvernance ; l'interrupteur ne constitue pas une autorisation de dépense illimitée.
 
 ## Security, permissions and governance
 
@@ -239,7 +256,7 @@ Les entités existantes doivent être réutilisées lorsque leurs contrats couvr
 - APInex désigne le service du domaine `apinex.bond`, et non un autre domaine ressemblant tel que `apinext.bond`.
 - Les pages publiques APInex annoncent un quota quotidien de 25 millions de tokens pour les modèles éligibles Free-category, partagé entre modèles, avec remise à zéro UTC et check-in quotidien. Les pages publiques consultées ne sont pas parfaitement cohérentes sur les conditions de déblocage et les limites RPM ; l'état réel doit être lu depuis le compte et les endpoints authentifiés avant dimensionnement.
 - Le palier gratuit semble démarrer à 15 RPM selon la documentation commerciale consultée ; le plafond effectif du compte doit être vérifié par `GET /v1/rpm`. Le scheduler doit se configurer à partir de cette réponse et conserver une marge de sécurité.
-- **[NEEDS CLARIFICATION]** Le Président autorise-t-il le Premier ministre à utiliser des modèles APInex payants sur le portefeuille prépayé, ou les missions autonomes doivent-elles rester strictement sur les modèles `free/*` ?
+- Décision présidentielle : l'utilisation des modèles APInex payants est autorisable, mais doit être contrôlée par un interrupteur persistant dans l'onglet « Tarifs ». L'état initial est désactivé ; le Président peut l'activer ou le désactiver à tout moment. La désactivation bloque les nouveaux appels payants sans prétendre annuler les appels déjà en cours.
 - **[NEEDS CLARIFICATION]** Quel plafond financier par projet et par période le Premier ministre peut-il engager sans approbation supplémentaire ?
 - **[NEEDS CLARIFICATION]** Quelles actions externes sont déléguées : publication, création de comptes, achats, prospection, messages à des tiers, déploiement de code ?
 - **[NEEDS CLARIFICATION]** L'État-major peut-il activer/dupliquer automatiquement des profils jusqu'à 40 dans le cadre d'un plafond de capacité pré-approuvé, ou chaque nouveau profil exige-t-il une validation présidentielle ?
