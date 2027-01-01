@@ -43,7 +43,7 @@ The initial worker performs one text-generation step per invocation and does not
 - **FR-003**: The worker MUST require enabled global usage and an enabled agent budget allowing the configured model.
 - **FR-004**: The worker MUST call the existing idempotent AI gateway; it MUST NOT call a provider directly.
 - **FR-005**: The worker MUST NOT retry ambiguous paid calls automatically.
-- **FR-006**: The worker MUST record success/failure in the mission, run, work item, and audit ledger.
+- **FR-006**: The worker MUST record success/failure in the mission, run, work item, and audit ledger, preserving six-decimal USD cost precision for micro-USD usage.
 - **FR-007**: The first release MUST be text-only and support the existing OpenAI runtime. Custom-provider mission execution remains disabled until its provider-specific pricing and settlement are implemented.
 - **FR-008**: The worker endpoint MUST use a dedicated secret of at least 32 characters and constant-time comparison.
 - **FR-009**: One invocation MUST process at most one work item, and the first release MUST serialize paid mission execution to one active mission at a time.
