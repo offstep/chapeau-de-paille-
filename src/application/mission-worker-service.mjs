@@ -96,27 +96,18 @@ export async function processNextMissionRun({
     const rows = await tx.unsafe(`
       SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id,
         wi.assigned_agent_id, wi.title, wi.objective, m.instructions,
-        a.name AS agent_name
+        a.name AS agent_name, COALESCE(a.status='active',false) AS agent_active,
+        (EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
+          OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())) AS has_runtime_identity,
+        EXISTS (SELECT 1 FROM ai_usage_agent_budgets b WHERE b.agent_id=a.id AND b.enabled=true AND $1=ANY(b.allowed_models)) AS has_agent_budget,
+        EXISTS (SELECT 1 FROM ai_usage_global_budget g WHERE g.singleton=true AND g.enabled=true) AS global_enabled
       FROM orchestration_runs r
       JOIN orchestration_work_items wi ON wi.run_id=r.id
       JOIN missions m ON m.id=wi.mission_id
-      JOIN agents a ON a.id=wi.assigned_agent_id
+      LEFT JOIN agents a ON a.id=wi.assigned_agent_id
       WHERE r.status='queued'
         AND wi.status IN ('queued','assigned')
         AND m.status='in_progress'
-        AND a.status='active'
-        AND EXISTS (
-          SELECT 1 FROM ai_usage_agent_budgets b
-          WHERE b.agent_id=a.id AND b.enabled=true AND $1=ANY(b.allowed_models)
-        )
-        AND EXISTS (
-          SELECT 1 FROM ai_usage_global_budget g
-          WHERE g.singleton=true AND g.enabled=true
-        )
-        AND (
-          EXISTS (SELECT 1 FROM agent_runtime_identities i WHERE i.agent_id=a.id AND i.status='active')
-          OR EXISTS (SELECT 1 FROM agent_service_credentials c WHERE c.agent_id=a.id AND c.revoked_at IS NULL AND c.expires_at>now())
-        )
       ORDER BY CASE wi.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
         r.created_at ASC, wi.created_at ASC
       LIMIT 1
@@ -124,6 +115,18 @@ export async function processNextMissionRun({
     `, [model]);
     const item = rows[0];
     if (!item) return null;
+    const blockedReason = !item.agent_active ? ["agent_inactive", "L'agent affecté n'est pas actif."]
+      : !item.has_runtime_identity ? ["runtime_identity_missing", "L'agent ne possède aucune identité technique active."]
+      : !item.global_enabled ? ["global_ai_disabled", "L'utilisation globale de l'IA est désactivée."]
+      : !item.has_agent_budget ? ["agent_budget_or_model_denied", "Le budget de l'agent est désactivé ou le modèle n'est pas autorisé."]
+      : null;
+    if (blockedReason) {
+      await tx.unsafe("UPDATE orchestration_runs SET status='blocked',error_code=$2,error_summary=$3,completed_at=now(),updated_at=now() WHERE id=$1 AND status='queued'", [item.run_id, blockedReason[0], blockedReason[1]]);
+      await tx.unsafe("UPDATE orchestration_work_items SET status='blocked',result=$2::jsonb,updated_at=now() WHERE id=$1 AND status IN ('queued','assigned')", [item.work_item_id, JSON.stringify({ error: blockedReason[1] })]);
+      await tx.unsafe("UPDATE missions SET status='blocked',updated_at=now() WHERE id=$1 AND status='in_progress'", [item.mission_id]);
+      await tx.unsafe("INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES('system',$1,'mission.execution.blocked','mission',$2,$3::jsonb)", [workerId,item.mission_id,JSON.stringify({runId:item.run_id,workItemId:item.work_item_id,errorCode:blockedReason[0]})]);
+      return { blocked: true, missionId: item.mission_id, runId: item.run_id, workItemId: item.work_item_id, code: blockedReason[0], error: blockedReason[1] };
+    }
     const updatedRuns = await tx.unsafe(`
       UPDATE orchestration_runs
       SET status='running', lease_owner=$2,
@@ -146,6 +149,7 @@ export async function processNextMissionRun({
   });
 
   if (!claimed) return { claimed: false, status: "idle" };
+  if (claimed.blocked) return { claimed: false, status: "blocked", ...claimed };
 
   const prompt = buildMissionPrompt(claimed);
   const idempotencyKey = `mission-work-${claimed.work_item_id}`;
