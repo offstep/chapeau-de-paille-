@@ -106,9 +106,9 @@ test("mission model selector shows the exact provider model identifier", () => {
 
 
 test("mission result Markdown is rendered as readable headings, emphasis and lists", () => {
-  const html = renderToStaticMarkup(React.createElement(MissionMarkdown, { content: "### Résultat\\nNon applicable : mission en cours.\\n\\n### Éléments réalisés\\n1. **Analyse du contexte** : objectif compris.\\n2. **Recherche initiale** : critères identifiés.\\n\\n---\\n\\n**Idée suggérée :** SkillSwap" }));
+  const html = renderToStaticMarkup(React.createElement(MissionMarkdown, { content: "### Résultat\nNon applicable : mission en cours.\n\n### Éléments réalisés\n1. **Analyse du contexte** : objectif compris.\n2. **Recherche initiale** : critères identifiés.\n\n---\n\n**Idée suggérée :** SkillSwap" }));
   assert.match(html, /<h3/);
-  assert.match(html, /<strong[^>]*>Analyse du contexte<\\/strong>/);
+  assert.match(html, /<strong[^>]*>Analyse du contexte<\/strong>/);
   assert.match(html, /<ol/);
   assert.match(html, /<li/);
   assert.match(html, /<hr/);
