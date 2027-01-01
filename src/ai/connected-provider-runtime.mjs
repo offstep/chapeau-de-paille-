@@ -21,7 +21,12 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
   const adapter = getIntegrationAdapter(providerId);
   if (typeof adapter?.listModels !== "function" || typeof adapter?.execute !== "function") throw Object.assign(new Error("L'adaptateur de ce fournisseur ne prend pas en charge l'exécution de missions."), { statusCode: 501 });
   const secret = decryptSecret(connection, env);
-  const models = await adapter.listModels({ secret, connection: { id: connectionId, providerId } });
+  let models;
+  try {
+    models = await adapter.listModels({ secret, connection: { id: connectionId, providerId } });
+  } catch (error) {
+    throw Object.assign(error, { providerStage: "model_catalogue" });
+  }
   if (!models.some(item => item.id === model)) throw Object.assign(new Error("Le modèle choisi n'est plus disponible. Sélectionne un modèle actif."), { statusCode: 409 });
   const claim = await claimInferenceRequest(database, { agentId, idempotencyKey, requestHash: hashInferenceRequest({ model: providerId + ":" + model, input: prompt, maxOutputTokens, missionId }) });
   if (claim.kind === "replay") return claim.response;
@@ -37,12 +42,12 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
     if (definiteRejection) {
       await markInferenceRequest(database, claim.id, "failed", "provider_rejected");
       throw Object.assign(new Error("Le fournisseur a refusé la requête : " + String(error?.message ?? "requête non acceptée").slice(0, 180)), {
-        statusCode: 502, providerRejected: true, providerStatusCode, diagnosticCode
+        statusCode: 502, providerRejected: true, providerStatusCode, diagnosticCode, providerStage: "generation"
       });
     }
     await markInferenceRequest(database, claim.id, "ambiguous", "provider_outcome_uncertain");
     throw Object.assign(new Error("Réponse fournisseur incertaine. La mission est bloquée pour éviter un second appel facturable."), {
-      statusCode: 503, idempotencyRequestId: claim.id, providerStatusCode: Number.isInteger(providerStatusCode) ? providerStatusCode : null, diagnosticCode
+      statusCode: 503, idempotencyRequestId: claim.id, providerStatusCode: Number.isInteger(providerStatusCode) ? providerStatusCode : null, diagnosticCode, providerStage: "generation"
     });
   }
   if (outcome?.ok !== true || typeof outcome.output?.text !== "string" || !outcome.output.text.trim()) {
