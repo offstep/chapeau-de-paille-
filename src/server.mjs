@@ -800,7 +800,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response, 201, { connection: result, message: "Clé chiffrée et enregistrée. Lancez le test de connexion avant d’accorder cet outil à un agent." });
       }
 
-      const customConnect = url.pathname.match(/^\\/api\\/integrations\\/([^/]+)\\/custom$/);
+      const customConnect = url.pathname.match(/^\/api\/integrations\/([^/]+)\/custom$/);
       if (request.method === "POST" && customConnect) {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
         const body = await readJsonBody(request);
@@ -826,7 +826,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         return sendJson(response,201,{...result,message:"Fournisseur créé et clé chiffrée. Lancez le test de connexion avant utilisation."});
       }
 
-      const customModels = url.pathname.match(/^\\/api\\/connections\\/([0-9a-f-]{36})\\/models$/i);
+      const customModels = url.pathname.match(/^\/api\/connections\/([0-9a-f-]{36})\/models$/i);
       if (request.method === "POST" && customModels) {
         requirePermission(actor,ACTION.MANAGE_INTEGRATIONS);
         const sql = databaseFactory(env);
