@@ -1424,7 +1424,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         if (Sentry.getClient()) {
           Sentry.withScope(scope => {
             scope.setTag("http.method", request.method ?? "unknown");
-            scope.setTag("http.route", request.url ?? "unknown");
+            scope.setTag("http.route", new URL(request.url ?? "/", "http://localhost").pathname);
             Sentry.captureException(error);
           });
         }
