@@ -95,11 +95,9 @@ export function DirectMissionsPage() {
     void directAi.catalog().then(catalog => {
       const rows = Array.isArray(catalog.providers) ? catalog.providers : [];
       setProviders(rows);
-      const first = rows.find(provider => provider.models.length > 0);
-      if (first) {
-        setSelectedConnectionId(first.connectionId);
-        setSelectedModel(first.models[0]?.id ?? "");
-      }
+      // L'utilisateur choisit explicitement le fournisseur et le modèle pour chaque mission.
+      setSelectedConnectionId("");
+      setSelectedModel("");
     }).catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : "Impossible de charger les fournisseurs IA.");
     }).finally(() => setCatalogLoading(false));
@@ -182,12 +180,14 @@ export function DirectMissionsPage() {
                 setSelectedConnectionId(event.target.value);
                 setSelectedModel(next?.models[0]?.id ?? "");
               }} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
-                {availableProviders.length === 0 ? <option value="">Aucun fournisseur prêt</option> : availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
+                <option value="">{catalogLoading ? "Chargement des fournisseurs…" : availableProviders.length === 0 ? "Aucun fournisseur prêt" : "Choisir un fournisseur connecté"}</option>
+                {availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
               </select>
             </label>
             <label className="space-y-1.5 text-xs font-medium text-muted">
               Modèle
               <select aria-label="Modèle IA" value={selectedModel} disabled={!selectedProvider || availableModels.length === 0} onChange={event => setSelectedModel(event.target.value)} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
+                <option value="">{selectedProvider ? "Choisir un modèle" : "Sélectionner d'abord un fournisseur"}</option>
                 {availableModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
             </label>
