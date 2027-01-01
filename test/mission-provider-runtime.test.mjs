@@ -12,6 +12,7 @@ const vaultKey = "a".repeat(64);
 test("mission provider runtime validates the connection and executes without budget tables", async () => {
   const env = {
     INTEGRATION_VAULT_KEY: vaultKey,
+    DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify({ "anthropic:claude-test": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 } }),
   };
   const encrypted = encryptSecret({ apiKey: "mock-provider-secret" }, env);
   const statements = [];
