@@ -6,7 +6,6 @@ import { processNextMissionRun, isValidMissionWorkerToken } from "./application/
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
-import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { validateReconciliationId, validateReconciliationList, validateReconciliationRelease, validateReconciliationSettlement } from "./ai/reconciliation.mjs";
 import { recoverStaleInferenceRequests, validateIdempotencyRecoveryList } from "./ai/idempotency-recovery.mjs";
@@ -22,6 +21,8 @@ import { validateWalletRequest } from "./domain/wallet.mjs";
 import { normalizeProviderTokenUsage, validateSkillUsage } from "./domain/skill-usage.mjs";
 import { getSkillUsageOverview, recordSkillUsage } from "./repositories/skill-usage-repository.mjs";
 import { registerBuiltInIntegrationAdapters } from "./integrations/provider-adapters.mjs";
+import { handleApinexPaidModelAuthorizationRequest } from "./http/apinex-paid-model-authorization-routes.mjs";
+import { evaluateApinexModelAccess } from "./domain/apinex-model-policy.mjs";
 import {
   createWalletRequest,
   executeWalletRequest,
@@ -74,23 +75,19 @@ function requirePermission(actor, action) {
 
 function getPricedAgentModels(env) {
   const models = new Set();
-  if (typeof env.OPENAI_MODEL_PRICING_JSON === "string" && env.OPENAI_MODEL_PRICING_JSON) {
-    for (const model of Object.keys(parseOpenAiPricing(env))) {
-      models.add(model);
-      models.add("openai:" + model);
-    }
-  }
   if (typeof env.DIRECT_AI_MODEL_PRICING_JSON === "string" && env.DIRECT_AI_MODEL_PRICING_JSON) {
     try {
       const pricing = JSON.parse(env.DIRECT_AI_MODEL_PRICING_JSON);
       if (pricing && typeof pricing === "object" && !Array.isArray(pricing)) {
         for (const [key, rates] of Object.entries(pricing)) {
-          const separator = key.indexOf(":");
-          if (separator < 1 || separator === key.length - 1 || key.length > 260) continue;
-          if (!rates || typeof rates !== "object" || Array.isArray(rates)) continue;
+          if (!key.startsWith("apinex:") || key.length > 260) continue;
+          const model = key.slice("apinex:".length);
+          if (!model || !rates || typeof rates !== "object" || Array.isArray(rates)) continue;
           const input = rates.inputRateMicroUsdPerMillion;
           const output = rates.outputRateMicroUsdPerMillion;
-          if (Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0 && (input > 0 || output > 0)) models.add(key);
+          if (Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0 && (input > 0 || output > 0)) {
+            models.add(key);
+          }
         }
       }
     } catch { /* malformed optional provider pricing is excluded from the model allow-list */ }
@@ -225,6 +222,17 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
       if (!actor) return sendJson(response, 401, { error: "Authentification requise." });
+
+      const apinexAuthorizationResponse = await handleApinexPaidModelAuthorizationRequest({
+        method: request.method,
+        pathname: url.pathname,
+        actor,
+        database: url.pathname === "/api/admin/apinex-paid-model-authorization" ? databaseFactory(env) : null,
+        readBody: () => readJsonBody(request)
+      });
+      if (apinexAuthorizationResponse) {
+        return sendJson(response, apinexAuthorizationResponse.status, apinexAuthorizationResponse.payload);
+      }
 
       const { handleSocialOAuthRequest } = await import("./application/social-oauth-service.mjs");
       const socialHandled = await handleSocialOAuthRequest({ request, response, url, actor, env, databaseFactory, readBody: () => readJsonBody(request) });
@@ -511,45 +519,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       }
 
       if (request.method === "POST" && url.pathname === "/api/ai/responses") {
-        if (actor.role !== ROLE.AGENT || !actor.actorId || actor.status !== "active") {
-          throw Object.assign(new Error("Seuls les agents authentifiés peuvent utiliser le gateway IA."), { statusCode: 403 });
-        }
-        const body = await readJsonBody(request);
-        if (typeof body.model !== "string" || !body.model.trim() || body.model.length > 160) {
-          throw Object.assign(new Error("Modèle IA invalide."), { statusCode: 400 });
-        }
-        if (!(typeof body.input === "string" || Array.isArray(body.input) || (body.input && typeof body.input === "object"))) {
-          throw Object.assign(new Error("Entrée IA invalide."), { statusCode: 400 });
-        }
-        const maxOutputTokens = body.maxOutputTokens ?? 2048;
-        const missionId = body.missionId ?? null;
-        const database = getDatabase(env);
-        let agentId = actor.identityType === "service" ? actor.actorId : null;
-        if (!agentId) {
-          const identities = await database.unsafe(
-            "SELECT agent_id FROM agent_runtime_identities WHERE auth_user_id=$1 AND status='active' LIMIT 1",
-            [actor.actorId]
-          );
-          agentId = identities[0]?.agent_id ?? null;
-        }
-        if (!agentId) {
-          throw Object.assign(new Error("Aucune identité technique active n'est associée à ce compte."), { statusCode: 403 });
-        }
-        const result = await runOpenAiForAgent({
-          agentId,
-          missionId,
-          model: body.model.trim(),
-          input: body.input,
-          maxOutputTokens,
-          env,
-          database,
-          pricingByModel: parseOpenAiPricing(env),
-          idempotencyKey: request.headers["idempotency-key"]
-        });
-        return sendJson(response, 200, {
-          response: { id: result.id, model: result.model, outputText: result.text },
-          usage: result.usage
-        });
+        throw Object.assign(new Error("Ce point d'entrée fournisseur direct est désactivé par la politique APInex-only. Utilisez le runtime de mission connecté à APInex."), { statusCode: 403 });
       }
 
             if (request.method === "GET" && url.pathname === "/api/users") {
@@ -700,6 +670,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         const category = typeof body.category === "string" ? body.category.trim().slice(0,80) : "other";
         const authType = ["api_key","oauth","mcp","manual"].includes(body.auth_type) ? body.auth_type : null;
         const description = typeof body.description === "string" ? body.description.trim().slice(0,1000) : "";
+        if (["openai","anthropic","google-gemini","mistral","deepseek","xai"].includes(id) || id.startsWith("custom-")) {
+          throw Object.assign(new Error("Politique APInex-only : les fournisseurs IA directs et personnalisés ne peuvent plus être ajoutés."), { statusCode: 403 });
+        }
         if (!/^[a-z0-9][a-z0-9._-]{1,100}$/.test(id)) throw Object.assign(new Error("Identifiant invalide : utilisez 2 à 101 caractères alphanumériques, points, tirets ou underscores."), { statusCode: 400 });
         if (name.length < 2 || !authType) throw Object.assign(new Error("Nom et type d'authentification valides obligatoires."), { statusCode: 400 });
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
@@ -715,21 +688,21 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "GET" && url.pathname === "/api/integrations/catalog") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const integrations = await sql.unsafe("SELECT id, name, category, auth_type, status, description, metadata FROM integration_providers ORDER BY category, name");
+        const integrations = await sql.unsafe("SELECT id, name, category, auth_type, status, description, metadata FROM integration_providers WHERE id='apinex' OR (id NOT IN ('openai','anthropic','google-gemini','mistral','deepseek','xai') AND id NOT LIKE 'custom-%') ORDER BY category, name");
         return sendJson(response, 200, { integrations });
       }
 
       if (request.method === "GET" && url.pathname === "/api/connections") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const connections = await sql.unsafe("SELECT c.id, c.provider_id, p.name AS provider_name, c.display_name, c.auth_type, c.status, c.scopes, c.metadata, c.last_tested_at, c.created_at, c.updated_at FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id ORDER BY c.created_at DESC");
+        const connections = await sql.unsafe("SELECT c.id, c.provider_id, p.name AS provider_name, c.display_name, c.auth_type, c.status, c.scopes, c.metadata, c.last_tested_at, c.created_at, c.updated_at FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id WHERE c.provider_id='apinex' OR (c.provider_id NOT IN ('openai','anthropic','google-gemini','mistral','deepseek','xai') AND c.provider_id NOT LIKE 'custom-%') ORDER BY c.created_at DESC");
         return sendJson(response, 200, { connections });
       }
 
       if (request.method === "GET" && url.pathname === "/api/tools") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const tools = await sql.unsafe("SELECT t.id, t.provider_id, p.name AS provider_name, t.tool_key, t.name, t.description, t.enabled, t.input_schema, t.created_at, t.updated_at FROM integration_tools t JOIN integration_providers p ON p.id=t.provider_id ORDER BY p.name, t.name");
+        const tools = await sql.unsafe("SELECT t.id, t.provider_id, p.name AS provider_name, t.tool_key, t.name, t.description, t.enabled, t.input_schema, t.created_at, t.updated_at FROM integration_tools t JOIN integration_providers p ON p.id=t.provider_id WHERE t.provider_id='apinex' OR (t.provider_id NOT IN ('openai','anthropic','google-gemini','mistral','deepseek','xai') AND t.provider_id NOT LIKE 'custom-%') ORDER BY p.name, t.name");
         return sendJson(response, 200, { tools });
       }
 
@@ -934,6 +907,10 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       const integrationAction = url.pathname.match(/^\/api\/integrations\/([^/]+)\/(oauth\/start|api-key|mcp|custom|test)$/);
       if (integrationAction && request.method === "POST") {
         requirePermission(actor, ACTION.MANAGE_INTEGRATIONS);
+        const providerId = decodeURIComponent(integrationAction[1]);
+        if (["openai","anthropic","google-gemini","mistral","deepseek","xai"].includes(providerId) || providerId.startsWith("custom-")) {
+          throw Object.assign(new Error("Politique APInex-only : les connexions IA directes et personnalisées sont désactivées."), { statusCode: 403 });
+        }
         return sendJson(response, 501, { error: "Le coffre-fort de secrets et l'adaptateur de ce fournisseur ne sont pas encore configurés. Aucun identifiant ni secret n'a été enregistré.", adapter_required: true });
       }
 
@@ -963,7 +940,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
 
         if (isDirectCatalog && request.method === "GET") {
           const rows = await sql.unsafe(
-            "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
+            "SELECT c.id AS connection_id,c.provider_id,p.name AS provider_name,c.display_name,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c JOIN integration_providers p ON p.id=c.provider_id LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.provider_id='apinex' AND c.status='connected' AND c.last_tested_at IS NOT NULL ORDER BY p.name,c.created_at DESC"
           );
           const providers = [];
           let directPricing = null;
@@ -1012,6 +989,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
         }
 
         const sendDirectMessage = async ({ conversation, message, idempotencyKey }) => {
+          if (conversation.provider_id !== "apinex") {
+            throw Object.assign(new Error("Politique APInex-only : les conversations directes utilisent exclusivement APInex."), { statusCode: 403 });
+          }
           const config = getDirectAiPricingConfig(env);
           const pricing = estimateDirectCostMicroUsd({
             providerId: conversation.provider_id, model: conversation.model, prompt: message,
@@ -1035,8 +1015,24 @@ export function createAppServer({ env = process.env, logger = console, databaseF
           }
           const secret = decryptSecret(connection, env);
           const availableModels = await adapter.listModels({ secret, connection: { id: connection.id, providerId: connection.provider_id } });
-          if (!availableModels.some(model => model.id === conversation.model)) {
+          const selectedModel = availableModels.find(model => model.id === conversation.model);
+          if (!selectedModel) {
             throw Object.assign(new Error("Ce modèle n'est plus disponible pour cette connexion. Choisissez un modèle à nouveau."), { statusCode: 409 });
+          }
+          const paidAuthorization = await sql.unsafe(
+            "SELECT paid_models_enabled FROM apinex_model_authorization WHERE singleton=true LIMIT 1"
+          );
+          const admission = evaluateApinexModelAccess({
+            providerId: conversation.provider_id,
+            model: selectedModel,
+            paidModelsEnabled: paidAuthorization[0]?.paid_models_enabled === true
+          });
+          if (!admission.allowed) {
+            throw Object.assign(new Error(admission.reason === "paid_models_disabled"
+              ? "Les modèles payants APInex sont désactivés par le Président."
+              : admission.reason === "paid_spending_controls_unavailable"
+                ? "Appel payant bloqué : les contrôles de solde, de budget et de rapprochement APInex ne sont pas encore raccordés."
+                : "Modèle non autorisé par la politique APInex-only."), { statusCode: 403 });
           }
 
           const reservation = await sql.begin(async tx => {
@@ -1164,6 +1160,9 @@ export function createAppServer({ env = process.env, logger = console, databaseF
             [connectionId]
           );
           const connection = rows[0];
+          if (connection && connection.provider_id !== "apinex") {
+            throw Object.assign(new Error("Politique APInex-only : sélectionne une connexion APInex."), { statusCode: 403 });
+          }
           if (!connection || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) {
             throw Object.assign(new Error("Choisissez une connexion fournisseur active et testée dans Intégrations."), { statusCode: 409 });
           }

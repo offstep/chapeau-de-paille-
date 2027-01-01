@@ -1,4 +1,5 @@
 import { registerIntegrationAdapter } from "./adapter-registry.mjs";
+import { createApinexAdapter } from "./apinex-adapter.mjs";
 
 const CHECKS = {
   openai: { url: "https://api.openai.com/v1/models", headers: key => ({ authorization: `Bearer ${key}` }) },
@@ -227,5 +228,7 @@ export function createProviderAdapters({ fetchImpl = globalThis.fetch, timeoutMs
 }
 
 export function registerBuiltInIntegrationAdapters(register = registerIntegrationAdapter) {
-  return Object.entries(createProviderAdapters()).map(([providerId, adapter]) => register(providerId, adapter));
+  const registrations = Object.entries(createProviderAdapters()).map(([providerId, adapter]) => register(providerId, adapter));
+  registrations.push(register("apinex", createApinexAdapter()));
+  return registrations;
 }

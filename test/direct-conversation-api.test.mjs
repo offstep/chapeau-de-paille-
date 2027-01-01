@@ -17,19 +17,19 @@ function createDatabase({ spent = 0 } = {}) {
   const env = {
     INTEGRATION_VAULT_KEY: vaultKey,
     DIRECT_AI_MODEL_PRICING_JSON: JSON.stringify({
-      "anthropic:claude-test": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 }
+      "apinex:free/model-a": { inputRateMicroUsdPerMillion: 3000000, outputRateMicroUsdPerMillion: 15000000 }
     })
   };
   const encrypted = encryptSecret({ apiKey: "mock-provider-secret" }, env);
   const connection = {
-    id: connectionId, connection_id: connectionId, provider_id: "anthropic",
-    provider_name: "Anthropic", display_name: "Anthropic — test", status: "connected",
+    id: connectionId, connection_id: connectionId, provider_id: "apinex",
+    provider_name: "APInex", display_name: "APInex — test", status: "connected",
     last_tested_at: "2026-12-24T00:00:00.000Z", secret_ref: "55555555-5555-4555-8555-555555555555",
     ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag
   };
   const conversation = {
-    id: conversationId, title: "Question test", provider_id: "anthropic",
-    model: "claude-test", connection_id: connectionId,
+    id: conversationId, title: "Question test", provider_id: "apinex",
+    model: "free/model-a", connection_id: connectionId,
     created_at: "2026-12-24T00:00:00.000Z", updated_at: "2026-12-24T00:00:00.000Z"
   };
   const database = {
@@ -63,16 +63,16 @@ async function withServer(env, database, run) {
 test("direct conversation calls only the selected mock provider and persists both messages", async () => {
   const { env, database } = createDatabase();
   let calls = 0;
-  const unregister = registerIntegrationAdapter("anthropic", {
+  const unregister = registerIntegrationAdapter("apinex", {
     test: async () => ({ ok: true }),
     listModels: async ({ secret }) => {
       assert.equal(secret.apiKey, "mock-provider-secret");
-      return [{ id: "claude-test", name: "Claude Test" }];
+      return [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }];
     },
     execute: async ({ toolKey, input, secret }) => {
       calls += 1;
       assert.equal(toolKey, "generate_text");
-      assert.equal(input.model, "claude-test");
+      assert.equal(input.model, "free/model-a");
       assert.equal(input.maxOutputTokens, 8192);
       assert.equal(secret.apiKey, "mock-provider-secret");
       return { ok: true, output: { text: "Réponse simulée de Claude." }, usage: { input_tokens: 10, output_tokens: 20 } };
@@ -83,12 +83,12 @@ test("direct conversation calls only the selected mock provider and persists bot
       const response = await fetch(`${baseUrl}/api/direct-conversations`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "direct-chat-123456" },
-        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour Claude" })
+        body: JSON.stringify({ connectionId, model: "free/model-a", message: "Bonjour Claude" })
       });
       assert.equal(response.status, 201);
       const payload = await response.json();
       assert.equal(payload.assistantMessage.content, "Réponse simulée de Claude.");
-      assert.equal(payload.conversation.model, "claude-test");
+      assert.equal(payload.conversation.model, "free/model-a");
       assert.equal(payload.usage.inputTokens, 10);
       assert.equal(JSON.stringify(payload).includes("mock-provider-secret"), false);
       assert.equal(calls, 1);
@@ -102,9 +102,9 @@ test("direct conversation calls only the selected mock provider and persists bot
 test("direct conversation does not block provider execution when historical spend exceeds the former ceiling", async () => {
   const { env, database } = createDatabase({ spent: 100000000 });
   let calls = 0;
-  const unregister = registerIntegrationAdapter("anthropic", {
+  const unregister = registerIntegrationAdapter("apinex", {
     test: async () => ({ ok: true }),
-    listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { calls += 1; return { ok: true, output: { text: "should not run" } }; }
   });
   try {
@@ -112,7 +112,7 @@ test("direct conversation does not block provider execution when historical spen
       const response = await fetch(`${baseUrl}/api/direct-conversations`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "direct-chat-budget-123" },
-        body: JSON.stringify({ connectionId, model: "claude-test", message: "Encore une question" })
+        body: JSON.stringify({ connectionId, model: "free/model-a", message: "Encore une question" })
       });
       assert.equal(response.status, 201);
       assert.equal((await response.json()).assistantMessage.content, "should not run");
@@ -127,7 +127,7 @@ test("direct conversation does not block provider execution when historical spen
 test("direct conversation rejects a model absent from the live provider catalogue", async () => {
   const { env, database } = createDatabase();
   let calls = 0;
-  const unregister = registerIntegrationAdapter("anthropic", {
+  const unregister = registerIntegrationAdapter("apinex", {
     test: async () => ({ ok: true }), listModels: async () => [],
     execute: async () => { calls += 1; return { ok: true, output: { text: "no" } }; }
   });
@@ -136,7 +136,7 @@ test("direct conversation rejects a model absent from the live provider catalogu
       const response = await fetch(`${baseUrl}/api/direct-conversations`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "invalid-model-1234" },
-        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
+        body: JSON.stringify({ connectionId, model: "free/model-a", message: "Bonjour" })
       });
       assert.equal(response.status, 400);
       assert.match((await response.json()).error, /catalogue actuel/);
@@ -150,8 +150,8 @@ test("direct conversation refuses a connection whose secret is missing", async (
   const originalUnsafe = database.unsafe.bind(database);
   database.unsafe = async query => query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault") ? [] : originalUnsafe(query);
   let calls = 0;
-  const unregister = registerIntegrationAdapter("anthropic", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+  const unregister = registerIntegrationAdapter("apinex", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { calls += 1; return { ok: true, output: { text: "no" } }; }
   });
   try {
@@ -159,7 +159,7 @@ test("direct conversation refuses a connection whose secret is missing", async (
       const response = await fetch(`${baseUrl}/api/direct-conversations`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "missing-secret-1234" },
-        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
+        body: JSON.stringify({ connectionId, model: "free/model-a", message: "Bonjour" })
       });
       assert.equal(response.status, 409);
       assert.match((await response.json()).error, /connexion fournisseur active et testée/);
@@ -175,20 +175,20 @@ test("direct conversation replays a completed idempotent request without a secon
     if (query.includes("SELECT u.id,u.content,u.status,u.conversation_id,c.connection_id")) {
       return [{
         id: userMessageId, content: "Bonjour", status: "completed", conversation_id: conversationId,
-        connection_id: connectionId, provider_id: "anthropic", model: "claude-test",
+        connection_id: connectionId, provider_id: "apinex", model: "free/model-a",
         assistant_id: assistantMessageId, assistant_content: "Réponse déjà enregistrée.",
         usage: { inputTokens: 1, outputTokens: 2 }, actual_cost_micro_usd: 33
       }];
     }
     if (query.startsWith("SELECT id,title,provider_id,model,created_at,updated_at FROM direct_ai_conversations")) {
-      return [{ id: conversationId, title: "Bonjour", provider_id: "anthropic", model: "claude-test",
+      return [{ id: conversationId, title: "Bonjour", provider_id: "apinex", model: "free/model-a",
         created_at: "2026-12-24T00:00:00.000Z", updated_at: "2026-12-24T00:00:00.000Z" }];
     }
     return originalUnsafe(query, params);
   };
   let calls = 0;
-  const unregister = registerIntegrationAdapter("anthropic", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+  const unregister = registerIntegrationAdapter("apinex", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { calls += 1; return { ok: true, output: { text: "should not run" } }; }
   });
   try {
@@ -196,7 +196,7 @@ test("direct conversation replays a completed idempotent request without a secon
       const response = await fetch(`${baseUrl}/api/direct-conversations`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "replay-request-1234" },
-        body: JSON.stringify({ connectionId, model: "claude-test", message: "Bonjour" })
+        body: JSON.stringify({ connectionId, model: "free/model-a", message: "Bonjour" })
       });
       assert.equal(response.status, 200);
       const payload = await response.json();
@@ -213,13 +213,13 @@ test("direct conversation marks a thrown provider timeout uncertain and reserves
   let uncertainUpdate = false;
   database.unsafe = async (query, params) => {
     if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
-      return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
+      return [{ id: conversationId, title: "Question test", provider_id: "apinex", model: "free/model-a", connection_id: connectionId }];
     }
     if (query.startsWith("UPDATE direct_ai_messages SET status=$2,error_message=$3")) uncertainUpdate = params[1] === "uncertain";
     return originalUnsafe(query, params);
   };
-  const unregister = registerIntegrationAdapter("anthropic", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+  const unregister = registerIntegrationAdapter("apinex", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { throw new Error("timeout"); }
   });
   try {
@@ -242,16 +242,16 @@ test("direct conversation treats pre-dispatch adapter validation errors as defin
   let failedUpdate = false;
   database.unsafe = async (query, params) => {
     if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
-      return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
+      return [{ id: conversationId, title: "Question test", provider_id: "apinex", model: "free/model-a", connection_id: connectionId }];
     }
     if (query.startsWith("UPDATE direct_ai_messages SET status=$2,error_message=$3")) {
       failedUpdate = params[1] === "failed";
     }
     return originalUnsafe(query, params);
   };
-  const unregister = registerIntegrationAdapter("anthropic", {
+  const unregister = registerIntegrationAdapter("apinex", {
     test: async () => ({ ok: true }),
-    listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+    listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => { throw Object.assign(new Error("Limite locale invalide."), { statusCode: 400 }); }
   });
   try {
@@ -274,13 +274,13 @@ test("direct conversation records a definite provider rejection as failed", asyn
   let failedUpdate = false;
   database.unsafe = async (query, params) => {
     if (query.startsWith("SELECT id,title,provider_id,model,connection_id FROM direct_ai_conversations")) {
-      return [{ id: conversationId, title: "Question test", provider_id: "anthropic", model: "claude-test", connection_id: connectionId }];
+      return [{ id: conversationId, title: "Question test", provider_id: "apinex", model: "free/model-a", connection_id: connectionId }];
     }
     if (query.startsWith("UPDATE direct_ai_messages SET status=$2")) failedUpdate = params[1] === "failed";
     return originalUnsafe(query, params);
   };
-  const unregister = registerIntegrationAdapter("anthropic", {
-    test: async () => ({ ok: true }), listModels: async () => [{ id: "claude-test", name: "Claude Test" }],
+  const unregister = registerIntegrationAdapter("apinex", {
+    test: async () => ({ ok: true }), listModels: async () => [{ id: "free/model-a", name: "APInex Free Test", tier: "free", available: true }],
     execute: async () => ({ ok: false, statusCode: 400, message: "Requête refusée." })
   });
   try {

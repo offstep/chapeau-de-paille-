@@ -1,4 +1,5 @@
 import { getIntegrationAdapter } from "../integrations/adapter-registry.mjs";
+import { evaluateApinexModelAccess } from "../domain/apinex-model-policy.mjs";
 import { decryptSecret } from "../integrations/secret-vault.mjs";
 import { getDirectAiPricingConfig, estimateDirectCostMicroUsd, normalizeDirectUsage, calculateDirectActualCost } from "../integrations/direct-conversation.mjs";
 import { claimInferenceRequest, finishInferenceRequest, hashInferenceRequest, markInferenceRequest } from "./idempotency.mjs";
@@ -6,6 +7,7 @@ import { claimInferenceRequest, finishInferenceRequest, hashInferenceRequest, ma
 export async function runConnectedProviderForAgent({ agentId, missionId, connectionId, providerId, model, input, maxOutputTokens = 2048, idempotencyKey, database, env = process.env }) {
   const prompt = typeof input === "string" ? input : JSON.stringify(input);
   if (!connectionId || !providerId || !model || !prompt || prompt.length > 16000) throw Object.assign(new Error("Configuration fournisseur de mission invalide."), { statusCode: 400 });
+  if (providerId !== "apinex") throw Object.assign(new Error("Politique APInex-only : les fournisseurs IA directs sont interdits pour les missions."), { statusCode: 403 });
   const rows = await database.unsafe("SELECT c.id,c.provider_id,c.status,c.last_tested_at,c.secret_ref,v.ciphertext,v.iv,v.auth_tag FROM integration_connections c LEFT JOIN integration_secret_vault v ON v.id::text=c.secret_ref WHERE c.id=$1 LIMIT 1", [connectionId]);
   const connection = rows[0];
   if (!connection || connection.provider_id !== providerId || connection.status !== "connected" || !connection.last_tested_at || !connection.secret_ref || !connection.ciphertext) throw Object.assign(new Error("La connexion fournisseur choisie n'est plus active ou vérifiée."), { statusCode: 409 });
@@ -27,7 +29,24 @@ export async function runConnectedProviderForAgent({ agentId, missionId, connect
   } catch (error) {
     throw Object.assign(error, { providerStage: "model_catalogue" });
   }
-  if (!models.some(item => item.id === model)) throw Object.assign(new Error("Le modèle choisi n'est plus disponible. Sélectionne un modèle actif."), { statusCode: 409 });
+  const selectedModel = models.find(item => item.id === model);
+  if (!selectedModel) throw Object.assign(new Error("Le modèle choisi n'est plus disponible dans le catalogue APInex."), { statusCode: 409 });
+  const paidAuthorizationRows = await database.unsafe(
+    "SELECT paid_models_enabled FROM apinex_model_authorization WHERE singleton=true LIMIT 1"
+  );
+  const paidModelsEnabled = paidAuthorizationRows[0]?.paid_models_enabled === true;
+  const admission = evaluateApinexModelAccess({
+    providerId,
+    model: selectedModel,
+    paidModelsEnabled
+  });
+  if (!admission.allowed) {
+    throw Object.assign(new Error(admission.reason === "paid_models_disabled"
+      ? "Les modèles payants APInex sont désactivés par le Président."
+      : admission.reason === "paid_spending_controls_unavailable"
+        ? "Appel payant bloqué : les contrôles de solde, de budget et de rapprochement APInex ne sont pas encore raccordés."
+        : "Le modèle n'est pas autorisé par la politique APInex-only."), { statusCode: 403 });
+  }
   const claim = await claimInferenceRequest(database, { agentId, idempotencyKey, requestHash: hashInferenceRequest({ model: providerId + ":" + model, input: prompt, maxOutputTokens, missionId }) });
   if (claim.kind === "replay") return claim.response;
   let outcome;
