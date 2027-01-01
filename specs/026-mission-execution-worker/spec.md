@@ -46,7 +46,7 @@ The initial worker performs one text-generation step per invocation and does not
 - **FR-006**: The worker MUST record success/failure in the mission, run, work item, and audit ledger.
 - **FR-007**: The first release MUST be text-only and support the existing OpenAI runtime. Custom-provider mission execution remains disabled until its provider-specific pricing and settlement are implemented.
 - **FR-008**: The worker endpoint MUST use a dedicated secret of at least 32 characters and constant-time comparison.
-- **FR-009**: One invocation MUST process at most one work item.
+- **FR-009**: One invocation MUST process at most one work item, and the first release MUST serialize paid mission execution to one active mission at a time.
 
 ## Explicit Non-Goals
 
