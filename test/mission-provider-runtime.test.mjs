@@ -25,6 +25,7 @@ test("mission provider runtime validates the connection and executes without bud
     async unsafe(query) {
       statements.push(query);
       if (query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault")) return [connection];
+      if (query.includes("UPDATE ai_inference_idempotency")) return [{ id: "claim-1" }];
       return [];
     },
     async begin(callback) {
