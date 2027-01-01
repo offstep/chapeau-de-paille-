@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runConnectedProviderForAgent } from "../src/ai/connected-provider-runtime.mjs";
-import { registerIntegrationAdapter, unregisterIntegrationAdapter } from "../src/integrations/adapter-registry.mjs";
+import { registerIntegrationAdapter } from "../src/integrations/adapter-registry.mjs";
 import { encryptSecret } from "../src/integrations/secret-vault.mjs";
 
 const connectionId = "11111111-1111-4111-8111-111111111111";
