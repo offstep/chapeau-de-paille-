@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders, providerOptionLabel, modelOptionLabel, missionResultText } = await import("./Missions");
+const { DirectMissionsPage, MissionMarkdown, titleFromObjective, preserveConnectedProviders, providerOptionLabel, modelOptionLabel, missionResultText } = await import("./Missions");
 
 test("mission composer offers a single objective field and one launch action", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
@@ -102,4 +102,15 @@ test("mission result viewer extracts persisted provider output without starting 
 test("mission model selector shows the exact provider model identifier", () => {
   assert.equal(modelOptionLabel({ id: "deepseek-v4-pro", name: "DeepSeek V4 Pro" }), "DeepSeek V4 Pro (deepseek-v4-pro)");
   assert.equal(modelOptionLabel({ id: "gpt-6.3-astra", name: "gpt-6.3-astra" }), "gpt-6.3-astra");
+});
+
+
+test("mission result Markdown is rendered as readable headings, emphasis and lists", () => {
+  const html = renderToStaticMarkup(React.createElement(MissionMarkdown, { content: "### Résultat\\nNon applicable : mission en cours.\\n\\n### Éléments réalisés\\n1. **Analyse du contexte** : objectif compris.\\n2. **Recherche initiale** : critères identifiés.\\n\\n---\\n\\n**Idée suggérée :** SkillSwap" }));
+  assert.match(html, /<h3/);
+  assert.match(html, /<strong[^>]*>Analyse du contexte<\\/strong>/);
+  assert.match(html, /<ol/);
+  assert.match(html, /<li/);
+  assert.match(html, /<hr/);
+  assert.match(html, /Idée suggérée:/);
 });
