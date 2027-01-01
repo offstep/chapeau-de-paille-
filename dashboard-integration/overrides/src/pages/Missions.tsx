@@ -26,6 +26,10 @@ type ProviderOption = {
   modelError?: string;
 };
 
+type DirectAiCatalogApi = {
+  catalog: () => Promise<{ providers: ProviderOption[] }>;
+};
+
 type WorkspaceApi = {
   createMission: (input: Record<string, unknown>) => Promise<{ id: string; [key: string]: unknown }>;
   routeMission: (id: string) => Promise<{ routed?: boolean; staffed?: boolean; pole?: { name?: string }; agents?: Array<{ name?: string }> }>;
@@ -55,6 +59,7 @@ export function titleFromObjective(objective: string) {
 
 export function DirectMissionsPage() {
   const workspace = (api as unknown as { workspace: WorkspaceApi }).workspace;
+  const directAi = (api as unknown as { directAi: DirectAiCatalogApi }).directAi;
   const [missions, setMissions] = useState<Mission[]>([]);
   const [objective, setObjective] = useState("");
   const [loading, setLoading] = useState(true);
@@ -87,7 +92,7 @@ export function DirectMissionsPage() {
 
   useEffect(() => {
     void refresh(true);
-    void api.directAi.catalog().then(catalog => {
+    void directAi.catalog().then(catalog => {
       const rows = Array.isArray(catalog.providers) ? catalog.providers : [];
       setProviders(rows);
       const first = rows.find(provider => provider.models.some(model => model.pricingConfigured === true));
@@ -95,7 +100,7 @@ export function DirectMissionsPage() {
         setSelectedConnectionId(first.connectionId);
         setSelectedModel(first.models.find(model => model.pricingConfigured === true)?.id ?? "");
       }
-    }).catch(cause => {
+    }).catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : "Impossible de charger les fournisseurs IA.");
     }).finally(() => setCatalogLoading(false));
   }, []);
