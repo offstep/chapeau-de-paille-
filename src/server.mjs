@@ -593,7 +593,7 @@ export function createAppServer({ env = process.env, logger = console, databaseF
       if (request.method === "GET" && url.pathname === "/api/missions") {
         requirePermission(actor, ACTION.VIEW_REPORTS);
         const sql = (await import("./infrastructure/database.mjs")).getDatabase();
-        const missions = await sql.unsafe("SELECT m.id, m.title, m.objective, m.instructions, m.status, m.priority, m.unit_id, m.lead_agent_id, m.opportunity_id, m.decision_id, m.budget_limit, m.due_at, m.result, m.ai_provider_connection_id, m.ai_provider_id, m.ai_model, m.created_at, m.updated_at, u.name AS unit_name, a.name AS lead_agent_name, c.display_name AS ai_provider_name FROM missions m LEFT JOIN organizational_units u ON u.id=m.unit_id LEFT JOIN agents a ON a.id=m.lead_agent_id LEFT JOIN integration_connections c ON c.id=m.ai_provider_connection_id ORDER BY CASE m.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, m.created_at DESC");
+        const missions = await sql.unsafe("SELECT m.id, m.title, m.objective, m.instructions, m.status, m.priority, m.progress, m.unit_id, m.lead_agent_id, m.opportunity_id, m.decision_id, m.budget_limit, m.due_at, m.result, m.ai_provider_connection_id, m.ai_provider_id, m.ai_model, m.created_at, m.updated_at, u.name AS unit_name, a.name AS lead_agent_name, c.display_name AS ai_provider_name FROM missions m LEFT JOIN organizational_units u ON u.id=m.unit_id LEFT JOIN agents a ON a.id=m.lead_agent_id LEFT JOIN integration_connections c ON c.id=m.ai_provider_connection_id WHERE m.status <> 'deleted' ORDER BY CASE m.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END, m.created_at DESC");
         return sendJson(response, 200, { missions });
       }
 
