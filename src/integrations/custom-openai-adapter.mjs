@@ -72,6 +72,22 @@ function safeFailure(status) {
   return "Le fournisseur a refusé la requête.";
 }
 
+export function createPinnedLookup(address) {
+  const family = isIP(address);
+  if (!family) throw httpError("Adresse IP de destination invalide.", 502);
+  return (_hostname, options, callback) => {
+    // Node's custom lookup callback has two distinct contracts. With
+    // options.all=true it MUST return an array of { address, family };
+    // otherwise Node validates the string form and may throw
+    // ERR_INVALID_IP_ADDRESS before opening the pinned TLS socket.
+    if (options?.all === true) {
+      callback(null, [{ address, family }]);
+      return;
+    }
+    callback(null, address, family);
+  };
+}
+
 function pinnedHttpsRequest({ url, address, method, headers, body, timeoutMs, maxResponseBytes }) {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
@@ -80,7 +96,7 @@ function pinnedHttpsRequest({ url, address, method, headers, body, timeoutMs, ma
       method, headers, servername: target.hostname, rejectUnauthorized: true,
       // Pin the socket to the exact address that passed validation. TLS SNI
       // and certificate verification continue to use the original hostname.
-      lookup: (_hostname, _options, callback) => callback(null, address, family)
+      lookup: createPinnedLookup(address)
     }, response => {
       const chunks = [];
       let size = 0;
