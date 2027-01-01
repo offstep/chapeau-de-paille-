@@ -16,7 +16,7 @@ Dashboard uniquement : remplacer la vue informative actuelle par un formulaire d
 - Conserver un message distinct si la mission a été créée mais que le routage a échoué ou n'a trouvé aucun agent actif.
 
 ## Risques et limites
-Le worker existant ne permet pas encore un choix fournisseur/modèle par mission : il lit une configuration globale, prend en charge OpenAI uniquement et exige une identité runtime et un budget agent actifs. Le nouvel écran ne doit donc pas présenter un choix de modèle fictif ni promettre l'exécution IA. Le routage peut légitimement retourner une mission bloquée si aucun agent actif n'est éligible.
+Les missions peuvent sélectionner une connexion fournisseur active et testée. Le worker revalide la connexion et le modèle avant chaque appel, chiffre les secrets dans le coffre-fort, réserve le budget global/per-agent et rapproche les coûts avec la tarification serveur. Les appels ambigus restent bloqués sans rediffusion automatique. Les modèles non autorisés dans le budget de l'agent sont refusés. Les connexions personnalisées conservent leur contrôle de débit et leur validation SSRF.
 
 ## Vérification
 - Tests UI statiques et typecheck/build du dashboard via CI.
