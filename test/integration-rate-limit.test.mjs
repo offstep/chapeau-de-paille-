@@ -23,6 +23,17 @@ test("integration rate limiter rejects the ninth request in the same minute", as
   );
 });
 
-test("integration rate limiter rejects invalid contexts", async () => {
+test("integration rate limiter accepts direct mission execution in its own bucket", async () => {
+  const keys = [];
+  const sql = { unsafe: async (_query, values) => { keys.push(values[0]); return [{ request_count: 1 }]; } };
+  await enforceIntegrationRateLimit(sql, { actorId: "agent:agent-1", connectionId: "conn-1", action: "direct" });
+  await enforceIntegrationRateLimit(sql, { actorId: "agent:agent-1", connectionId: "conn-1", action: "models" });
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0], keys[1]);
+  assert.equal(keys[0].length, 64);
+});
+
+test("integration rate limiter rejects unknown actions and invalid contexts", async () => {
+  await assert.rejects(enforceIntegrationRateLimit({ unsafe() {} }, { actorId: "a", connectionId: "c", action: "unknown" }), { statusCode: 400 });
   await assert.rejects(enforceIntegrationRateLimit({ unsafe() {} }, { actorId: "", connectionId: "c", action: "test" }), { statusCode: 400 });
 });

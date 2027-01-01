@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders, providerOptionLabel } = await import("./Missions");
+const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders, providerOptionLabel, modelOptionLabel } = await import("./Missions");
 
 test("mission composer offers a single objective field and one launch action", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
@@ -88,4 +88,9 @@ test("mission provider selector clearly distinguishes custom API-compatible conn
     displayName: "Anthropic — Claude | Chapeau de Paille",
     models: []
   }), "Anthropic — Claude | Chapeau de Paille");
+});
+
+test("mission model selector shows the exact provider model identifier", () => {
+  assert.equal(modelOptionLabel({ id: "deepseek-v4-pro", name: "DeepSeek V4 Pro" }), "DeepSeek V4 Pro (deepseek-v4-pro)");
+  assert.equal(modelOptionLabel({ id: "gpt-6.3-astra", name: "gpt-6.3-astra" }), "gpt-6.3-astra");
 });

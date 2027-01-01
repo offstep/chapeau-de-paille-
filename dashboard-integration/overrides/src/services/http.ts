@@ -166,7 +166,7 @@ export function createHttpApi(baseUrl: string, timeoutMs = 15_000): ExtendedApi 
     },
     organisation: { roles: () => get("/api/organisation/roles", "roles") },
     agents: { list: () => get("/api/agents", "agents"), save: a => put("/api/agents/" + e(a.id), a) },
-    missions: { list: () => get("/api/missions", "missions"), save: m => put("/api/missions/" + e(m.id), m) },
+    missions: { list: (includeDeleted = false) => get("/api/missions" + (includeDeleted ? "?include_deleted=true" : ""), "missions"), save: m => put("/api/missions/" + e(m.id), m) },
     decisions: {
       list: async () => {
         const rows = await get<{ id: string; title: string; description: string; decision_type: string; status: "pending"; created_at: string }[]>("/api/decisions", "decisions");
