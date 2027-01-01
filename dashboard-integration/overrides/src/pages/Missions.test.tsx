@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { __API_URL__: "http://127.0.0.1:3000", matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
-const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders } = await import("./Missions");
+const { DirectMissionsPage, titleFromObjective, preserveConnectedProviders, providerOptionLabel } = await import("./Missions");
 
 test("mission composer offers a single objective field and one launch action", () => {
   const html = renderToStaticMarkup(React.createElement(DirectMissionsPage));
@@ -71,4 +71,21 @@ test("mission provider choices show every connected provider and retain pricing 
   const result = preserveConnectedProviders(providers);
   assert.deepEqual(result.map(provider => provider.providerId), ["anthropic", "openai", "google-gemini", "mistral"]);
   assert.equal(result[1].models[0].pricingConfigured, false);
+});
+
+test("mission provider selector clearly distinguishes custom API-compatible connections from native providers", () => {
+  assert.equal(providerOptionLabel({
+    connectionId: "custom-connection",
+    providerId: "custom-12345678-1234-1234-1234-123456789012",
+    providerName: "APInex",
+    displayName: "APInex",
+    models: []
+  }), "APInex — API personnalisée");
+  assert.equal(providerOptionLabel({
+    connectionId: "anthropic-connection",
+    providerId: "anthropic",
+    providerName: "Anthropic",
+    displayName: "Anthropic — Claude | Chapeau de Paille",
+    models: []
+  }), "Anthropic — Claude | Chapeau de Paille");
 });
