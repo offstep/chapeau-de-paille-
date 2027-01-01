@@ -91,8 +91,10 @@ function pinnedHttpsRequest({ url, address, method, headers, body, timeoutMs, ma
       }));
       response.on("error", reject);
     });
+    const deadline = setTimeout(() => req.destroy(httpError("Délai dépassé pendant la requête fournisseur.", 504)), timeoutMs);
     req.setTimeout(timeoutMs, () => req.destroy(httpError("Délai dépassé pendant la requête fournisseur.", 504)));
-    req.on("error", reject);
+    req.on("error", error => { clearTimeout(deadline); reject(error); });
+    req.on("close", () => clearTimeout(deadline));
     if (body !== undefined) req.write(body);
     req.end();
   });
