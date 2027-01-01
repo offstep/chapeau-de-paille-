@@ -63,6 +63,18 @@ export function preserveConnectedProviders(providers: ProviderOption[]) {
   return providers;
 }
 
+export function providerOptionLabel(provider: ProviderOption) {
+  const connectionName = provider.displayName.trim();
+  if (provider.providerId.startsWith("custom-")) {
+    return (connectionName || provider.providerName) + " — API personnalisée";
+  }
+  const providerName = provider.providerName.trim();
+  if (!providerName || connectionName.toLowerCase().startsWith(providerName.toLowerCase())) {
+    return connectionName || providerName;
+  }
+  return providerName + " · " + connectionName;
+}
+
 export function titleFromObjective(objective: string) {
   const firstLine = objective.trim().split(/[.!?\n]/, 1)[0]?.trim() ?? "";
   return (firstLine || objective.trim()).slice(0, 180);
@@ -222,7 +234,7 @@ export function DirectMissionsPage() {
                 setSelectedModel("");
               }} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 text-sm text-main outline-none focus:border-accent">
                 <option value="">{catalogLoading ? "Chargement des fournisseurs…" : availableProviders.length === 0 ? "Aucun fournisseur prêt" : "Choisir un fournisseur connecté"}</option>
-                {availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{provider.displayName}</option>)}
+                {availableProviders.map(provider => <option key={provider.connectionId} value={provider.connectionId}>{providerOptionLabel(provider)}</option>)}
               </select>
             </label>
             <label className="space-y-1.5 text-xs font-medium text-muted">
@@ -234,6 +246,7 @@ export function DirectMissionsPage() {
             </label>
           </div>
           {!catalogLoading && availableProviders.length === 0 && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">Aucun fournisseur connecté et testé n'a été renvoyé par le catalogue. Vérifie les connexions dans Intégrations.</p>}
+          {!catalogLoading && selectedProvider?.providerId.startsWith("custom-") && <p role="status" className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs leading-5 text-sky-700">Cette connexion est une API personnalisée compatible OpenAI. Elle n'utilise pas automatiquement ta connexion native Anthropic, OpenAI ou Gemini.</p>}
           {!catalogLoading && selectedProvider?.modelError && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-amber-700">{selectedProvider.modelError}</p>}
           
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
