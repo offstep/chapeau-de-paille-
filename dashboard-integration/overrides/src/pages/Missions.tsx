@@ -43,7 +43,7 @@ type WorkspaceApi = {
 const statusLabels: Record<string, string> = {
   draft: "Brouillon", proposed: "À traiter", approved: "Approuvée",
   in_progress: "En cours", blocked: "Bloquée", completed: "Terminée",
-  failed: "Échec", cancelled: "Annulée"
+  failed: "Échec", cancelled: "Annulée", archived: "Archivée"
 };
 
 const statusStyles: Record<string, string> = {
