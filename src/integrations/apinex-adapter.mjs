@@ -115,8 +115,8 @@ export function createApinexAdapter({ fetchImpl = fetch, timeoutMs = 12_000, gen
           ok: true,
           output: { text },
           usage: {
-            inputTokens: Number.isSafeInteger(payload?.usage?.prompt_tokens) ? payload.usage.prompt_tokens : null,
-            outputTokens: Number.isSafeInteger(payload?.usage?.completion_tokens) ? payload.usage.completion_tokens : null
+            prompt_tokens: Number.isSafeInteger(payload?.usage?.prompt_tokens) ? payload.usage.prompt_tokens : null,
+            completion_tokens: Number.isSafeInteger(payload?.usage?.completion_tokens) ? payload.usage.completion_tokens : null
           },
           diagnostic: { responseId: typeof payload.id === "string" ? payload.id : null }
         };
