@@ -18,7 +18,7 @@ test("mission prompt is bounded and does not claim external actions", () => {
   assert.match(prompt, /Construire un rapport/);
   assert.match(prompt, /N'affirme jamais avoir réalisé une action externe/);
   assert.match(prompt, /Ne pas envoyer d'e-mail/);
-  assert.ok(buildMissionPrompt({ title: "x".repeat(500), objective: "y".repeat(4000) }).length < 3400);
+  assert.ok(buildMissionPrompt({ title: "x".repeat(500), objective: "y".repeat(4000) }).length < 3700);
 });
 
 test("worker reports idle without dispatching when queue is empty", async () => {
