@@ -182,11 +182,11 @@ export async function processNextMissionRun({
       `, [claimed.work_item_id, JSON.stringify(output)]);
       await tx.unsafe(`
         UPDATE orchestration_runs
-        SET status='succeeded', result=$2::jsonb,
+        SET status='succeeded', result=$2::jsonb, cost_amount=$3,
           completed_at=now(), lease_owner=NULL, lease_expires_at=NULL,
           heartbeat_at=now(), updated_at=now(), error_code=NULL, error_summary=NULL
         WHERE id=$1 AND status='running'
-      `, [claimed.run_id, JSON.stringify(output)]);
+      `, [claimed.run_id, JSON.stringify(output), Math.max(0, Number(output.usage?.costMicroUsd ?? 0) / 1000000)]);
       await tx.unsafe(`
         UPDATE missions SET status='completed', progress=100, result=$2::jsonb, updated_at=now()
         WHERE id=$1 AND status='in_progress'
