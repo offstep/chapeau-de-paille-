@@ -113,3 +113,98 @@ test("mission provider runtime requires model pricing only when API pricing is e
     error => error.statusCode === 503 && error.message.includes("Tarification")
   );
 });
+
+
+test("custom-provider mission runtime consumes the direct rate-limit bucket before dispatch", async () => {
+  const providerId = "custom-apinex-test";
+  const env = { INTEGRATION_VAULT_KEY: vaultKey };
+  const encrypted = encryptSecret({ apiKey: "mock-apinex-secret" }, env);
+  const statements = [];
+  const connection = {
+    id: connectionId, provider_id: providerId, status: "connected",
+    last_tested_at: "2027-01-01T00:00:00.000Z",
+    secret_ref: "44444444-4444-4444-8444-444444444444",
+    ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag
+  };
+  const database = {
+    async unsafe(query, values) {
+      statements.push({ query, values });
+      if (query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault")) return [connection];
+      if (query.includes("INSERT INTO integration_rate_limits")) return [{ request_count: 1 }];
+      if (query.includes("UPDATE ai_inference_idempotency")) return [{ id: "claim-custom-1" }];
+      return [];
+    },
+    async begin(callback) {
+      return callback({
+        async unsafe(query, values) {
+          statements.push({ query, values });
+          if (query.includes("INSERT INTO ai_inference_idempotency")) return [{ id: "claim-custom-1" }];
+          return [];
+        }
+      });
+    }
+  };
+  let dispatched = 0;
+  const unregister = registerIntegrationAdapter(providerId, {
+    test: async () => ({ ok: true }),
+    listModels: async ({ secret }) => {
+      assert.equal(secret.apiKey, "mock-apinex-secret");
+      return [{ id: "apn-model-v1", name: "APInex model v1" }];
+    },
+    execute: async ({ input }) => {
+      dispatched += 1;
+      assert.equal(input.model, "apn-model-v1");
+      return { ok: true, output: { text: "Mission exécutée." }, usage: null };
+    }
+  });
+  try {
+    const result = await runConnectedProviderForAgent({
+      agentId, missionId, connectionId, providerId,
+      model: "apn-model-v1", input: "Exécute la mission.",
+      idempotencyKey: "mission-apinex-direct-001", database, env
+    });
+    const rateLimitCall = statements.find(item => item.query.includes("INSERT INTO integration_rate_limits"));
+    assert.ok(rateLimitCall, "the direct rate limiter must be called");
+    assert.equal(dispatched, 1);
+    assert.equal(result.text, "Mission exécutée.");
+  } finally {
+    unregister();
+  }
+});
+
+test("custom-provider mission runtime rejects a model ID absent from the live provider catalog", async () => {
+  const providerId = "custom-apinex-model-check";
+  const env = { INTEGRATION_VAULT_KEY: vaultKey };
+  const encrypted = encryptSecret({ apiKey: "mock-apinex-secret" }, env);
+  const connection = {
+    id: connectionId, provider_id: providerId, status: "connected",
+    last_tested_at: "2027-01-01T00:00:00.000Z",
+    secret_ref: "44444444-4444-4444-8444-444444444444",
+    ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag
+  };
+  const database = {
+    async unsafe(query) {
+      if (query.includes("FROM integration_connections c LEFT JOIN integration_secret_vault")) return [connection];
+      if (query.includes("INSERT INTO integration_rate_limits")) return [{ request_count: 1 }];
+      return [];
+    },
+    async begin(callback) { return callback({ unsafe: async () => [] }); }
+  };
+  const unregister = registerIntegrationAdapter(providerId, {
+    test: async () => ({ ok: true }),
+    listModels: async () => [{ id: "apn-model-v1", name: "APInex model v1" }],
+    execute: async () => { throw new Error("must not dispatch an unknown model"); }
+  });
+  try {
+    await assert.rejects(
+      runConnectedProviderForAgent({
+        agentId, missionId, connectionId, providerId,
+        model: "not-in-catalog", input: "Exécute.",
+        idempotencyKey: "mission-apinex-model-002", database, env
+      }),
+      error => error.statusCode === 409 && error.message.includes("modèle choisi")
+    );
+  } finally {
+    unregister();
+  }
+});
