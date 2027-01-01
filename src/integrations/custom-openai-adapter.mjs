@@ -9,7 +9,8 @@ function httpError(message, statusCode = 400) {
 // Only globally routable unicast destinations are allowed. This deliberately
 // blocks documentation, benchmarking, transition, multicast and special-use
 // ranges as well as RFC1918, loopback and link-local networks.
-const blockedAddresses = new BlockList();
+const blockedIpv4Addresses = new BlockList();
+const blockedIpv6Addresses = new BlockList();
 const globalIpv6Unicast = new BlockList();
 globalIpv6Unicast.addSubnet("2000::", 3, "ipv6");
 for (const [subnet, prefix, type] of [
@@ -22,7 +23,7 @@ for (const [subnet, prefix, type] of [
   ["64:ff9b:1::",48,"ipv6"],["100::",64,"ipv6"],["2001::",23,"ipv6"],
   ["2001:db8::",32,"ipv6"],["2002::",16,"ipv6"],["3fff::",20,"ipv6"],
   ["fc00::",7,"ipv6"],["fe80::",10,"ipv6"],["ff00::",8,"ipv6"]
-]) blockedAddresses.addSubnet(subnet, prefix, type);
+]) (type === "ipv4" ? blockedIpv4Addresses : blockedIpv6Addresses).addSubnet(subnet, prefix, type);
 
 function isPublicAddress(address) {
   const family = isIP(address);
@@ -34,7 +35,7 @@ function isPublicAddress(address) {
     // allocation is rejected before applying the special-use deny list.
     if (!globalIpv6Unicast.check(address, "ipv6")) return false;
   }
-  return !blockedAddresses.check(address, family === 4 ? "ipv4" : "ipv6");
+  return !(family === 4 ? blockedIpv4Addresses : blockedIpv6Addresses).check(address, family === 4 ? "ipv4" : "ipv6");
 }
 
 async function resolvePublicAddresses(hostname, lookupImpl) {
