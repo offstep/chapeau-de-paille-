@@ -9,6 +9,6 @@
 - [x] Add deterministic tests for IPv4/IPv6 blocks, DNS answer changes, pinning and response limits.
 - [ ] Run full test suite and syntax checks locally/CI on the updated PR head.
 - [ ] Independent review of special-use IP range policy and HTTPS lookup pinning.
-- [ ] Add backend rate limiting for provider connectivity/model discovery endpoints.
+- [x] Add persistent database-backed rate limiting for provider connectivity/model discovery endpoints (8 requests per actor/connection/action per minute; hashed bucket identifiers).
 - [ ] Complete custom-provider mission runtime authorization and budget-gate integration.
 - [ ] Reassess production egress enablement only after all security and runtime acceptance criteria pass.
