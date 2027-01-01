@@ -6,7 +6,6 @@ import { processNextMissionRun, isValidMissionWorkerToken } from "./application/
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { ACTION, ROLE, authorize } from "./domain/policy.mjs";
 import { authenticateBearer } from "./http/auth.mjs";
-import { runOpenAiForAgent } from "./ai/openai-runtime.mjs";
 import { validateGlobalAiBudget, validateAgentAiBudget, validateAiIdentity } from "./ai/budget-admin.mjs";
 import { validateReconciliationId, validateReconciliationList, validateReconciliationRelease, validateReconciliationSettlement } from "./ai/reconciliation.mjs";
 import { recoverStaleInferenceRequests, validateIdempotencyRecoveryList } from "./ai/idempotency-recovery.mjs";
@@ -75,23 +74,19 @@ function requirePermission(actor, action) {
 
 function getPricedAgentModels(env) {
   const models = new Set();
-  if (typeof env.OPENAI_MODEL_PRICING_JSON === "string" && env.OPENAI_MODEL_PRICING_JSON) {
-    for (const model of Object.keys(parseOpenAiPricing(env))) {
-      models.add(model);
-      models.add("openai:" + model);
-    }
-  }
   if (typeof env.DIRECT_AI_MODEL_PRICING_JSON === "string" && env.DIRECT_AI_MODEL_PRICING_JSON) {
     try {
       const pricing = JSON.parse(env.DIRECT_AI_MODEL_PRICING_JSON);
       if (pricing && typeof pricing === "object" && !Array.isArray(pricing)) {
         for (const [key, rates] of Object.entries(pricing)) {
-          const separator = key.indexOf(":");
-          if (separator < 1 || separator === key.length - 1 || key.length > 260) continue;
-          if (!rates || typeof rates !== "object" || Array.isArray(rates)) continue;
+          if (!key.startsWith("apinex:") || key.length > 260) continue;
+          const model = key.slice("apinex:".length);
+          if (!model || !rates || typeof rates !== "object" || Array.isArray(rates)) continue;
           const input = rates.inputRateMicroUsdPerMillion;
           const output = rates.outputRateMicroUsdPerMillion;
-          if (Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0 && (input > 0 || output > 0)) models.add(key);
+          if (Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0 && (input > 0 || output > 0)) {
+            models.add(key);
+          }
         }
       }
     } catch { /* malformed optional provider pricing is excluded from the model allow-list */ }
