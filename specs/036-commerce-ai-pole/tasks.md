@@ -1,18 +1,18 @@
 # Tâches — Pôle Commerce AI
 
 ## Audit et conception
-- [ ] T001 Auditer modèle organisationnel, types d'unités et affichage.
+- [x] T001 Auditer modèle organisationnel, types d'unités et affichage : pole existe déjà via migration 010 et Command Center.
 - [ ] T002 Auditer missions, décisions, permissions, budget, portefeuille et audit.
 - [ ] T003 Réconcilier PR ouvertes et séquence de migrations avant d'attribuer un numéro.
 - [ ] T004 Inventorier canaux, API officielles, capacités et restrictions régionales.
 - [ ] T005 Définir contrats de données catalogue, produits sourcés, commandes et événements.
 
 ## Fondations du pôle
-- [ ] T006 Ajouter le type d'unité pole de manière additive et rétrocompatible.
-- [ ] T007 Créer Commerce AI sous Économie & Commerce et afficher sa page.
-- [ ] T008 Définir permissions du directeur et des agents spécialistes.
-- [ ] T009 Définir mandats financiers distincts : achats, publicité, remboursements, fonds de roulement et coût IA.
-- [ ] T010 Ajouter tests de droits, hiérarchie et coupe-circuit.
+- [x] T006 Réutiliser le type d'unité pole existant ; aucune migration de type supplémentaire requise.
+- [ ] T007 Créer Commerce AI sous Économie & Commerce et afficher sa page en réutilisant /api/poles.
+- [ ] T008 Vérifier puis compléter permissions du directeur et des agents spécialistes.
+- [ ] T009 Étendre les mandats existants sans remplacer pole_mandates ; distinguer achats, publicité, remboursements, fonds de roulement et coût IA.
+- [ ] T010 Corriger la préservation des champs omis dans PUT /api/poles/:id ; ajouter tests de droits, hiérarchie et coupe-circuit.
 
 ## Commerce propriétaire et sourcing
 - [ ] T011 Créer le catalogue unifié et la provenance des champs.
