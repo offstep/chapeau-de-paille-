@@ -27,18 +27,22 @@ export function buildMissionPrompt(mission) {
 }
 
 async function lockActiveExecution(tx, claimed, workerId) {
-  const rows = await tx.unsafe(`
-    SELECT r.id AS run_id
-    FROM missions m
-    JOIN orchestration_runs r ON r.mission_id=m.id
-    JOIN orchestration_work_items wi ON wi.run_id=r.id AND wi.mission_id=m.id
-    WHERE m.id=$1 AND r.id=$2 AND wi.id=$3
-      AND m.status='in_progress'
-      AND r.status='running' AND r.lease_owner=$4
-      AND wi.status='running'
-    FOR UPDATE OF m,r,wi
-  `, [claimed.mission_id, claimed.run_id, claimed.work_item_id, workerId]);
-  return !!rows[0];
+  // Match lifecycle endpoints' lock order: mission, run, then work item.
+  const missionRows = await tx.unsafe(
+    "SELECT id FROM missions WHERE id=$1 AND status='in_progress' FOR UPDATE",
+    [claimed.mission_id]
+  );
+  if (!missionRows[0]) return false;
+  const runRows = await tx.unsafe(
+    "SELECT id FROM orchestration_runs WHERE id=$1 AND mission_id=$2 AND status='running' AND lease_owner=$3 FOR UPDATE",
+    [claimed.run_id, claimed.mission_id, workerId]
+  );
+  if (!runRows[0]) return false;
+  const itemRows = await tx.unsafe(
+    "SELECT id FROM orchestration_work_items WHERE id=$1 AND run_id=$2 AND mission_id=$3 AND status='running' FOR UPDATE",
+    [claimed.work_item_id, claimed.run_id, claimed.mission_id]
+  );
+  return !!itemRows[0];
 }
 
 export function safeFailure(error) {
