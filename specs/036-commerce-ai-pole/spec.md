@@ -39,7 +39,7 @@ Le pôle est une unité organisationnelle rattachée au ministère Économie & C
 7. Réévaluer les marges et suspendre les annonces si coût, stock ou délai sort des seuils.
 
 ## Exigences fonctionnelles
-- FR-001 : le pôle apparaît comme unité de type « pole », enfant du ministère Économie & Commerce ; adapter enums, validations API, types, UI et migrations existants sans créer une seconde hiérarchie.
+- FR-001 : créer Commerce AI en réutilisant le type « pole », les routes /api/poles et la table pole_mandates déjà présents ; le rattacher explicitement au ministère Économie & Commerce. Ne pas recréer le modèle organisationnel ni ajouter une nouvelle couche de pôles.
 - FR-002 : la page affiche état, directeur, missions, agents mobilisés, canaux, catalogue, commandes, dépenses, revenus, marge et alertes.
 - FR-003 : distinguer catalogue propriétaire et produits sourcés/revendus.
 - FR-004 : chaque canal possède un adaptateur déclarant ses capacités : catalogue, annonces, stock/prix, commandes, messages, remboursements et annulations.
@@ -77,8 +77,15 @@ Le pôle est une unité organisationnelle rattachée au ministère Économie & C
 - Déploiement d'un agent par marketplace sans besoin démontré.
 - Achat, publicité ou engagement réel avant configuration et validation des mandats financiers et intégrations.
 
+## État initial confirmé par l'audit du code
+- Le schéma existant autorise déjà organizational_units.unit_type='pole' (migration 010).
+- Le service command-center expose GET/POST /api/poles, GET/PUT /api/poles/:id et inclut les pôles dans l'overview.
+- pole_mandates stocke directeur, mandat, objectifs, autonomie, cadence et plafonds par cycle/mois (migrations 011/024).
+- Le formulaire actuel de création de pôle n'expose pas le rattachement parent, les budgets, la cadence ni l'autonomie. L'API de création accepte parent_id, autonomy_enabled, cadence_minutes, cycle_budget_limit et monthly_budget_limit ; l'API de modification accepte les budgets et l'autonomie, mais pas parent_id.
+- Le formulaire de modification n'expose que le directeur parmi ces paramètres. L'API de modification remet autonomy_enabled à false si le champ est omis ; ce comportement doit être corrigé pour éviter une désactivation involontaire.
+
 ## Dépendances à résoudre
-- Auditer routes, types d'unités, dashboard, décisions, portefeuille central et journaux existants.
+- Auditer routes, types d'unités, dashboard, décisions, portefeuille central et journaux existants. Le modèle pole, les routes /api/poles et pole_mandates existent déjà ; vérifier leurs lacunes avant toute migration.
 - Réconcilier la branche APInex/ECC avant de fixer le numéro définitif de migration.
 - Inventorier API officielles et conditions d'accès par pays/canal ; ne pas coder une capacité supposée.
 - Définir mandats : devises, capital initial, plafond par achat, plafond cumulé, plafond publicitaire, perte maximale, prix planchers et fournisseurs autorisés.
