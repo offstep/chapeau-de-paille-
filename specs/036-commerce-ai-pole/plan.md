@@ -3,6 +3,11 @@
 ## Principe
 Réutiliser le noyau organisationnel, moteur de missions, portefeuille central, registre de décisions, permissions, skills et journaux existants. Ne pas ajouter un second orchestrateur, portefeuille ou couche d'agents parallèle.
 
+## État confirmé
+Le modèle pole existe déjà : migration 010 autorise le type pole ; migration 011 crée pole_mandates ; migration 024 répare cette table ; command-center-service expose les routes de base. Le travail doit étendre les capacités manquantes, pas créer un second système.
+
+Le formulaire actuel de la page Command Center n'expose pas parent_id, autonomie, cadence ni plafonds de cycle/mois. Le backend accepte certains de ces champs, mais PUT peut remettre autonomy_enabled à false lorsque le client omet le champ. Corriger le contrat avant d'activer le pôle.
+
 ## Audit préalable obligatoire
 1. Cartographier le modèle organizational_units, les types, routes de création/affectation, navigation et politiques d'accès.
 2. Cartographier tables et services pour missions, décisions, budget, revenus, dépenses, fournisseurs, connexions et audit.
@@ -12,8 +17,8 @@ Réutiliser le noyau organisationnel, moteur de missions, portefeuille central, 
 
 ## Tranches
 ### T1 — Modèle organisationnel et gouvernance
-- Ajouter le type d'unité pole de façon additive et rétrocompatible.
-- Rattacher Commerce AI au ministère Économie & Commerce.
+- Réutiliser le type pole et les routes existantes.
+- Rattacher Commerce AI au ministère Économie & Commerce via parent_id.
 - Réutiliser décisions, permissions et journal d'audit.
 - Définir mandats commerciaux et enveloppes séparées.
 
