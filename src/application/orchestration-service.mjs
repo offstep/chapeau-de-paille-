@@ -3,9 +3,9 @@ import { getDatabase } from "../infrastructure/database.mjs";
 
 const fail = (message, statusCode=400) => { throw Object.assign(new Error(message), {statusCode}); };
 
-export async function routeApprovedMission({ missionId, actor }) {
+export async function routeApprovedMission({ missionId, actor, database = getDatabase() }) {
   if (!/^[0-9a-f-]{36}$/i.test(String(missionId))) fail("Identifiant de mission invalide.");
-  const sql = getDatabase();
+  const sql = database;
   return sql.begin(async tx => {
     const missionRows = await tx.unsafe(
       "SELECT id,title,objective,instructions,status,priority,unit_id,lead_agent_id,project_id,budget_limit,required_capabilities FROM missions WHERE id=$1 FOR UPDATE",
@@ -31,7 +31,10 @@ export async function routeApprovedMission({ missionId, actor }) {
       [pole.id]
     );
     const required = Array.isArray(mission.required_capabilities) ? mission.required_capabilities : [];
-    const selectedAgents = chooseAgents({requiredCapabilities:required,agents:agentRows},3);
+
+    // Until an approved decomposition exists, route one actionable work item to one lead.
+    // Additional agents must not be advertised as contributors without distinct persisted work.
+    const selectedAgents = chooseAgents({requiredCapabilities:required,agents:agentRows},1);
     const assignedIds = selectedAgents.map(a=>a.id);
     const hasTeam = assignedIds.length>0;
     const idempotencyKey = createRunIdempotencyKey({missionId,poleId:pole.id});
@@ -41,7 +44,7 @@ export async function routeApprovedMission({ missionId, actor }) {
       poleFit: pole.rationale ?? null,
       requiredCapabilities: required,
       selectedAgents: selectedAgents.map(a=>({id:a.id,name:a.name,score:a.score,rationale:a.rationale})),
-      staffingStatus: hasTeam ? "staffed" : "awaiting_capable_agents"
+      staffingStatus: hasTeam ? "staffed_single_lead_no_decomposition" : "awaiting_capable_agents"
     };
     const runRows = await tx.unsafe(
       "INSERT INTO orchestration_runs(run_type,mission_id,pole_id,status,idempotency_key,requested_by,routing_rationale,assigned_agent_ids,budget_limit,error_code,error_summary) VALUES('commanded_mission',$1,$2,$3,$4,$5,$6::jsonb,$7::uuid[],$8,$9,$10) ON CONFLICT(idempotency_key) DO NOTHING RETURNING *",
@@ -50,9 +53,10 @@ export async function routeApprovedMission({ missionId, actor }) {
     const run = runRows[0] ?? (await tx.unsafe("SELECT * FROM orchestration_runs WHERE idempotency_key=$1",[idempotencyKey]))[0];
     if (hasTeam) {
       await tx.unsafe("UPDATE missions SET unit_id=$2,lead_agent_id=$3,status='in_progress',updated_at=now() WHERE id=$1",[missionId,pole.id,assignedIds[0]]);
-      for (let i=0;i<assignedIds.length;i++) {
-        await tx.unsafe("INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,$3) ON CONFLICT(mission_id,agent_id) DO UPDATE SET assignment_role=EXCLUDED.assignment_role",[missionId,assignedIds[i],i===0?"lead":"contributor"]);
-      }
+      await tx.unsafe(
+        "INSERT INTO mission_agents(mission_id,agent_id,assignment_role) VALUES($1,$2,'lead') ON CONFLICT(mission_id,agent_id) DO UPDATE SET assignment_role=EXCLUDED.assignment_role",
+        [missionId,assignedIds[0]]
+      );
       await tx.unsafe(
         "INSERT INTO orchestration_work_items(run_id,mission_id,pole_id,assigned_agent_id,title,objective,priority,required_capabilities,assignment_rationale) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb)",
         [run.id,missionId,pole.id,assignedIds[0],mission.title,mission.objective,mission.priority,JSON.stringify(required),JSON.stringify(rationale.selectedAgents[0]?.rationale??{})]
