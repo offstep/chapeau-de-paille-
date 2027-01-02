@@ -6,7 +6,7 @@ Réutiliser le noyau organisationnel, moteur de missions, portefeuille central, 
 ## État confirmé
 Le modèle pole existe déjà : migration 010 autorise le type pole ; migration 011 crée pole_mandates ; migration 024 répare cette table ; command-center-service expose les routes de base. Le travail doit étendre les capacités manquantes, pas créer un second système.
 
-Le formulaire actuel de la page Command Center n'expose pas parent_id, autonomie, cadence ni plafonds de cycle/mois. Le backend accepte certains de ces champs, mais PUT peut remettre autonomy_enabled à false lorsque le client omet le champ. Corriger le contrat avant d'activer le pôle.
+Le formulaire actuel n'exposait pas parent_id, autonomie, cadence ni plafonds de cycle/mois. Cette PR ajoute ces contrôles, un sélecteur de ministères actifs (avec Économie & Commerce présélectionné), et corrige le PUT pour préserver les champs omis. La base principale contient déjà le ministère Économie & Commerce et le pôle Intelligence & Stratégie avec ATLAS actif : réutiliser ce dernier pour la veille et la recherche, sans dupliquer sa mission.
 
 ## Audit préalable obligatoire
 1. Cartographier le modèle organizational_units, les types, routes de création/affectation, navigation et politiques d'accès.
