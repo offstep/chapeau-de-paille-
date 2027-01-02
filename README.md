@@ -15,6 +15,7 @@ Chapeau de Paille est l'architecture de gouvernance et d'exécution assistée pa
 
 ## Documents de référence
 
+- [Architecture maîtresse et registre d'évolution](docs/MASTER-ARCHITECTURE-AND-EVOLUTION.md) — vision, architecture cible, modules, états d'installation, feuille de route et journal des avancées.
 - [Constitution opérationnelle](docs/constitution.md)
 - [Architecture institutionnelle](docs/architecture.md)
 - [Gouvernance et délégations](docs/gouvernance.md)
