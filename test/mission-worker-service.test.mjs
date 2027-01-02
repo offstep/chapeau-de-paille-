@@ -125,7 +125,9 @@ test("worker completes one eligible mission and persists its actual cost", async
               has_agent_budget: true, global_enabled: true
             }];
           }
-          if (query.includes("FOR UPDATE OF m,r,wi")) return [{ run_id: "run-1" }];
+          if (query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "mission-1" }];
+          if (query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "run-1" }];
+          if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
           if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
           if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
           return [];
@@ -203,7 +205,9 @@ test("worker does not report success or write a success audit after its mission 
               ai_provider_connection_id: null, ai_provider_id: null, ai_model: null
             }];
           }
-          if (query.includes("FOR UPDATE OF m,r,wi")) return [];
+          if (query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "mission-1" }];
+          if (query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE")) return [];
+          if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
           if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
           if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
           return [];
