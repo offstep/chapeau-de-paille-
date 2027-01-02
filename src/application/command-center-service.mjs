@@ -37,11 +37,11 @@ async function audit(tx, actor, action, entityType, entityId, state) {
 }
 async function bodyFor(readBody) { return await readBody(); }
 
-export async function handleCommandCenterRequest({ method, pathname, actor, readBody, database = getDatabase(), env = process.env }) {
+export async function handleCommandCenterRequest({ method, pathname, actor, readBody, database, env = process.env }) {
   const handled = pathname === "/api/command-center/overview" || pathname === "/api/projects" || pathname === "/api/poles" || pathname === "/api/pole-parents" || new RegExp("^/api/(projects|poles|missions|agents)/[0-9a-f-]{36}$", "i").test(pathname) || new RegExp("^/api/missions/[0-9a-f-]{36}/(route|archive|restore)$", "i").test(pathname) || (method === "DELETE" && new RegExp("^/api/missions/[0-9a-f-]{36}$", "i").test(pathname)) || (method === "POST" && new RegExp("^/api/(projects|poles|missions|agents)$").test(pathname));
   if (!handled) return null;
   if (method === "GET") { const readAccess = authorize({ role: actor.role, action: ACTION.VIEW_REPORTS }); if (!readAccess.allowed) fail(readAccess.reason, 403); }
-  const sql = database;
+  const sql = database ?? getDatabase();
   if (method === "GET" && pathname === "/api/command-center/overview") {
     const [agents, missions, projects, poles, events] = await Promise.all([
       sql.unsafe("SELECT a.id,a.name,a.status,a.role,a.unit_id,a.project_id,a.updated_at,work.title AS current_mission_title,work.status AS current_mission_status,work.progress AS current_mission_progress FROM agents a LEFT JOIN LATERAL (SELECT m.title,m.status,m.progress FROM mission_agents ma JOIN missions m ON m.id=ma.mission_id WHERE ma.agent_id=a.id AND m.status NOT IN ('completed','cancelled') ORDER BY CASE WHEN ma.assignment_role='lead' THEN 0 ELSE 1 END,m.updated_at DESC LIMIT 1) work ON true ORDER BY a.updated_at DESC LIMIT 100"),
