@@ -145,11 +145,6 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
         const eligibleDirector = await tx.unsafe("SELECT id FROM agents WHERE id=$1 AND unit_id=$2 AND status='active' LIMIT 1",[directorAgentId,poleMatch[1]]);
         if (!eligibleDirector[0]) fail("Le directeur doit être un agent actif de ce pôle.",409);
       }
-      if (directorAgentId && !UUID.test(directorAgentId)) fail("Directeur de pôle invalide.");
-      if (directorAgentId) {
-        const eligibleDirector = await tx.unsafe("SELECT id FROM agents WHERE id=$1 AND unit_id=$2 AND status='active' LIMIT 1",[directorAgentId,poleMatch[1]]);
-        if (!eligibleDirector[0]) fail("Le directeur doit être un agent actif de ce pôle.",409);
-      }
       const autonomyEnabled = typeof b.autonomy_enabled === "boolean" ? b.autonomy_enabled : current.autonomy_enabled === true;
       const rawCadence = b.cadence_minutes === undefined ? Number(current.cadence_minutes ?? 360) : Number(b.cadence_minutes);
       if (!Number.isFinite(rawCadence)) fail("Cadence du pôle invalide.");
