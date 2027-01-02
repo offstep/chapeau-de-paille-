@@ -72,7 +72,7 @@ test("worker blocks an ineligible queued mission without paid inference", async 
       return callback({
         async unsafe(query) {
           statements.push(query);
-          if (query.includes("SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id")) {
+          if (query.includes("SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id") && !query.includes("a.name AS agent_name")) {
             selectCount += 1;
             return [{
               run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
