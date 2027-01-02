@@ -26,6 +26,25 @@ export function buildMissionPrompt(mission) {
   return sections.filter(Boolean).join("\n\n");
 }
 
+async function lockActiveExecution(tx, claimed, workerId) {
+  // Match lifecycle endpoints' lock order: mission, run, then work item.
+  const missionRows = await tx.unsafe(
+    "SELECT id FROM missions WHERE id=$1 AND status='in_progress' FOR UPDATE",
+    [claimed.mission_id]
+  );
+  if (!missionRows[0]) return false;
+  const runRows = await tx.unsafe(
+    "SELECT id FROM orchestration_runs WHERE id=$1 AND mission_id=$2 AND status='running' AND lease_owner=$3 FOR UPDATE",
+    [claimed.run_id, claimed.mission_id, workerId]
+  );
+  if (!runRows[0]) return false;
+  const itemRows = await tx.unsafe(
+    "SELECT id FROM orchestration_work_items WHERE id=$1 AND run_id=$2 AND mission_id=$3 AND status='running' FOR UPDATE",
+    [claimed.work_item_id, claimed.run_id, claimed.mission_id]
+  );
+  return !!itemRows[0];
+}
+
 export function safeFailure(error) {
   if (error?.reservationId || error?.idempotencyRequestId) {
     const networkCode = typeof error?.diagnosticCode === "string" ? error.diagnosticCode : "";
@@ -84,22 +103,76 @@ export async function processNextMissionRun({
   const claimed = await database.begin(async tx => {
     // Serialize worker claims and keep the first release to one paid mission at a time.
     await tx.unsafe("SELECT pg_advisory_xact_lock($1::bigint)", [7820210101]);
-    const expired = await tx.unsafe(`
-      UPDATE orchestration_runs
-      SET status='blocked', error_code='worker_lease_expired',
-        error_summary='Le worker a interrompu son traitement ; vérification opérateur requise.',
-        completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
-      WHERE status='running' AND run_type='commanded_mission' AND mission_id IS NOT NULL AND lease_expires_at < now()
-      RETURNING id, mission_id
+    // Discover expired leases without locking runs first. All lifecycle paths lock mission -> run -> work item.
+    const expiredCandidates = await tx.unsafe(`
+      SELECT id, mission_id
+      FROM orchestration_runs
+      WHERE status='running' AND run_type='commanded_mission'
+        AND mission_id IS NOT NULL AND lease_expires_at < now()
+      ORDER BY lease_expires_at ASC, id ASC
     `);
-    for (const run of expired) {
-      await tx.unsafe("UPDATE orchestration_work_items SET status='blocked',updated_at=now() WHERE run_id=$1 AND status='running'", [run.id]);
-      if (run.mission_id) await tx.unsafe("UPDATE missions SET status='blocked',updated_at=now() WHERE id=$1 AND status='in_progress'", [run.mission_id]);
+    for (const candidate of expiredCandidates) {
+      const missionLocks = await tx.unsafe(
+        "SELECT id FROM missions WHERE id=$1 FOR UPDATE SKIP LOCKED",
+        [candidate.mission_id]
+      );
+      if (!missionLocks[0]) continue;
+      const expired = await tx.unsafe(`
+        UPDATE orchestration_runs
+        SET status='blocked', error_code='worker_lease_expired',
+          error_summary='Le worker a interrompu son traitement ; vérification opérateur requise.',
+          completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
+        WHERE id=$1 AND status='running' AND lease_expires_at < now()
+        RETURNING id, mission_id
+      `, [candidate.id]);
+      if (!expired[0]) continue;
+      await tx.unsafe(
+        "UPDATE orchestration_work_items SET status='blocked',updated_at=now() WHERE run_id=$1 AND status='running'",
+        [candidate.id]
+      );
+      await tx.unsafe(
+        "UPDATE missions SET status='blocked',updated_at=now() WHERE id=$1 AND status='in_progress'",
+        [candidate.mission_id]
+      );
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.lease_expired','mission',$2,$3::jsonb)
-      `, [workerId, run.mission_id, JSON.stringify({ runId: run.id, retryDispatched: false })]);
+      `, [workerId, candidate.mission_id, JSON.stringify({ runId: candidate.id, retryDispatched: false })]);
     }
+    const candidates = await tx.unsafe(`
+      SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id
+      FROM orchestration_runs r
+      JOIN orchestration_work_items wi ON wi.run_id=r.id
+      JOIN missions m ON m.id=wi.mission_id
+      WHERE ($1::uuid IS NULL OR r.mission_id=$1)
+        AND r.status='queued'
+        AND wi.status IN ('queued','assigned')
+        AND m.status='in_progress'
+        AND NOT EXISTS (SELECT 1 FROM orchestration_runs active_run WHERE active_run.run_type='commanded_mission' AND active_run.status='running')
+      ORDER BY CASE wi.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
+        r.created_at ASC, wi.created_at ASC
+      LIMIT 1
+    `, [missionId]);
+    const candidate = candidates[0];
+    if (!candidate) return null;
+
+    // Match cancellation, expiry and finalization lock order to avoid deadlocks.
+    const missionLocks = await tx.unsafe(
+      "SELECT id FROM missions WHERE id=$1 AND status='in_progress' FOR UPDATE SKIP LOCKED",
+      [candidate.mission_id]
+    );
+    if (!missionLocks[0]) return null;
+    const runLocks = await tx.unsafe(
+      "SELECT id FROM orchestration_runs WHERE id=$1 AND status='queued' FOR UPDATE SKIP LOCKED",
+      [candidate.run_id]
+    );
+    if (!runLocks[0]) return null;
+    const workItemLocks = await tx.unsafe(
+      "SELECT id FROM orchestration_work_items WHERE id=$1 AND run_id=$2 AND mission_id=$3 AND status IN ('queued','assigned') FOR UPDATE SKIP LOCKED",
+      [candidate.work_item_id, candidate.run_id, candidate.mission_id]
+    );
+    if (!workItemLocks[0]) return null;
+
     const rows = await tx.unsafe(`
       SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id,
         wi.assigned_agent_id, wi.title, wi.objective, m.instructions,
@@ -109,16 +182,8 @@ export async function processNextMissionRun({
       JOIN orchestration_work_items wi ON wi.run_id=r.id
       JOIN missions m ON m.id=wi.mission_id
       LEFT JOIN agents a ON a.id=wi.assigned_agent_id
-      WHERE ($1::uuid IS NULL OR r.mission_id=$1)
-        AND r.status='queued'
-        AND wi.status IN ('queued','assigned')
-        AND m.status='in_progress'
-        AND NOT EXISTS (SELECT 1 FROM orchestration_runs active_run WHERE active_run.run_type='commanded_mission' AND active_run.status='running')
-      ORDER BY CASE wi.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
-        r.created_at ASC, wi.created_at ASC
-      LIMIT 1
-      FOR UPDATE OF r, wi SKIP LOCKED
-    `, [missionId]);
+      WHERE r.id=$1 AND wi.id=$2 AND m.id=$3
+    `, [candidate.run_id, candidate.work_item_id, candidate.mission_id]);
     const item = rows[0];
     if (!item) return null;
     const hasMissionProvider = !!(item.ai_provider_connection_id && item.ai_provider_id && item.ai_model);
@@ -173,28 +238,35 @@ export async function processNextMissionRun({
       usage: result.usage ?? null,
       agentName: claimed.agent_name
     };
-    await database.begin(async tx => {
-      await tx.unsafe(`
+    const finalized = await database.begin(async tx => {
+      if (!await lockActiveExecution(tx, claimed, workerId)) return false;
+      const itemRows = await tx.unsafe(`
         UPDATE orchestration_work_items
         SET status='succeeded', result=$2::jsonb, completed_at=now(), updated_at=now()
         WHERE id=$1 AND status='running'
+        RETURNING id
       `, [claimed.work_item_id, JSON.stringify(output)]);
-      await tx.unsafe(`
+      const runRows = await tx.unsafe(`
         UPDATE orchestration_runs
         SET status='succeeded', result=$2::jsonb, cost_amount=$3,
           completed_at=now(), lease_owner=NULL, lease_expires_at=NULL,
           heartbeat_at=now(), updated_at=now(), error_code=NULL, error_summary=NULL
-        WHERE id=$1 AND status='running'
-      `, [claimed.run_id, JSON.stringify(output), Math.max(0, Number(output.usage?.costMicroUsd ?? 0) / 1000000)]);
-      await tx.unsafe(`
+        WHERE id=$1 AND status='running' AND lease_owner=$4
+        RETURNING id
+      `, [claimed.run_id, JSON.stringify(output), Math.max(0, Number(output.usage?.costMicroUsd ?? 0) / 1000000), workerId]);
+      const missionRows = await tx.unsafe(`
         UPDATE missions SET status='completed', progress=100, result=$2::jsonb, updated_at=now()
         WHERE id=$1 AND status='in_progress'
+        RETURNING id
       `, [claimed.mission_id, JSON.stringify(output)]);
+      if (!itemRows[0] || !runRows[0] || !missionRows[0]) throw new Error("Mission success transition lost its locked execution state.");
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.succeeded','mission',$2,$3::jsonb)
       `, [workerId, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, provider: selectedProvider, model: selectedModel, usage: output.usage })]);
+      return true;
     });
+    if (!finalized) return { claimed: true, status: "stale", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id };
     return { claimed: true, status: "succeeded", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, result: output };
   } catch (error) {
     const failure = safeFailure(error);
@@ -215,27 +287,34 @@ export async function processNextMissionRun({
       statusCode: Number.isInteger(Number(error?.statusCode)) ? Number(error.statusCode) : null,
       providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null
     });
-    await database.begin(async tx => {
-      await tx.unsafe(`
+    const finalized = await database.begin(async tx => {
+      if (!await lockActiveExecution(tx, claimed, workerId)) return false;
+      const itemRows = await tx.unsafe(`
         UPDATE orchestration_work_items
         SET status=$2, result=$3::jsonb, updated_at=now()
         WHERE id=$1 AND status='running'
+        RETURNING id
       `, [claimed.work_item_id, failure.status, JSON.stringify({ error: failure.summary })]);
-      await tx.unsafe(`
+      const runRows = await tx.unsafe(`
         UPDATE orchestration_runs
         SET status=$2, error_code=$3, error_summary=$4,
           completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
-        WHERE id=$1 AND status='running'
-      `, [claimed.run_id, failure.status, failure.code, failure.summary]);
-      await tx.unsafe(`
+        WHERE id=$1 AND status='running' AND lease_owner=$5
+        RETURNING id
+      `, [claimed.run_id, failure.status, failure.code, failure.summary, workerId]);
+      const missionRows = await tx.unsafe(`
         UPDATE missions SET status=$2, updated_at=now()
         WHERE id=$1 AND status='in_progress'
+        RETURNING id
       `, [claimed.mission_id, failure.status === "blocked" ? "blocked" : "failed"]);
+      if (!itemRows[0] || !runRows[0] || !missionRows[0]) throw new Error("Mission failure transition lost its locked execution state.");
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.' || $2,'mission',$3,$4::jsonb)
       `, [workerId, failure.status, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, errorCode: failure.code, providerId: selectedProvider, model: selectedModel, diagnosticCode, providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null })]);
+      return true;
     });
+    if (!finalized) return { claimed: true, status: "stale", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id };
     return { claimed: true, status: failure.status, missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, error: failure.summary, code: failure.code };
   }
 }
