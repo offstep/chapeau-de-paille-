@@ -81,6 +81,14 @@ test("worker blocks an ineligible queued mission without paid inference", async 
               has_runtime_identity: false, has_agent_budget: false, global_enabled: true
             }];
           }
+          if (query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "mission-1" }];
+          if (query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "run-1" }];
+          if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
+          if (query.includes("WHERE r.id=$1 AND wi.id=$2 AND m.id=$3")) return [{
+            run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
+            assigned_agent_id: "agent-1", title: "Mission", objective: "Objectif",
+            instructions: "", agent_name: "Agent", agent_active: false
+          }];
           return [];
         }
       });
@@ -170,6 +178,38 @@ test("worker completes one eligible mission and persists its actual cost", async
   assert.equal(result.status, "succeeded");
   assert.equal(result.result.text, "Rapport terminé");
   assert.ok(statements.some(query => query.includes("cost_amount=$3")));
+  const missionLock = statements.findIndex(query => query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE"));
+  const runLock = statements.findIndex(query => query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE"));
+  const itemLock = statements.findIndex(query => query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE"));
+  assert.ok(missionLock >= 0 && missionLock < runLock && runLock < itemLock, "claim locks mission, run, then work item");
+});
+
+test("expired leases are finalized with mission-before-run-before-work-item lock order", async () => {
+  const statements = [];
+  const database = {
+    async begin(callback) {
+      return callback({
+        async unsafe(query) {
+          statements.push(query);
+          if (query.includes("SELECT id, mission_id") && query.includes("lease_expires_at < now()")) {
+            return [{ id: "run-expired", mission_id: "mission-expired" }];
+          }
+          if (query.includes("SELECT id FROM missions WHERE id=$1 FOR UPDATE SKIP LOCKED")) return [{ id: "mission-expired" }];
+          if (query.includes("UPDATE orchestration_runs") && query.includes("worker_lease_expired")) return [{ id: "run-expired", mission_id: "mission-expired" }];
+          if (query.includes("SELECT r.id AS run_id, r.mission_id, wi.id AS work_item_id")) return [];
+          return [];
+        }
+      });
+    },
+    async unsafe() { return []; }
+  };
+  const result = await processNextMissionRun({ database, workerId: "worker-test", env: {} });
+  assert.deepEqual(result, { claimed: false, status: "idle" });
+  const missionLock = statements.findIndex(query => query.includes("SELECT id FROM missions WHERE id=$1 FOR UPDATE SKIP LOCKED"));
+  const expireRun = statements.findIndex(query => query.includes("UPDATE orchestration_runs") && query.includes("worker_lease_expired"));
+  const updateItems = statements.findIndex(query => query.includes("UPDATE orchestration_work_items") && query.includes("status='running'"));
+  const updateMission = statements.findIndex(query => query.includes("UPDATE missions SET status='blocked'"));
+  assert.ok(missionLock >= 0 && missionLock < expireRun && expireRun < updateItems && updateItems < updateMission);
 });
 
 test("worker stays idle without a configured legacy provider when no mission is queued", async () => {
@@ -218,6 +258,11 @@ test("worker does not report success or write a success audit after its mission 
           if (query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "mission-1" }];
           if (query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE")) { runLockCalls += 1; return runLockCalls === 1 ? [{ id: "run-1" }] : []; }
           if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
+          if (query.includes("WHERE r.id=$1 AND wi.id=$2 AND m.id=$3")) return [{
+            run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
+            assigned_agent_id: "agent-1", title: "Mission", objective: "Construire un rapport",
+            instructions: "", agent_name: "Agent", agent_active: true
+          }];
           if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
           if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
           return [];
