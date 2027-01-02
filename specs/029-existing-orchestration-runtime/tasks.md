@@ -27,7 +27,7 @@
 - [ ] T012 [US1] Align persisted work items with actual agent assignment — `src/application/orchestration-service.mjs` — verification: no contributor is represented as executing without an actionable item.
 - [ ] T013 [US2] Remove unnecessary global worker serialization only after lock/lease/idempotency tests pass — `src/application/mission-worker-service.mjs` — verification: parallel independent claims without duplicate paid dispatch.
 - [ ] T014 [US3] Aggregate work-item results before run/mission finalization — `src/application/mission-worker-service.mjs` and existing domain helpers — verification: one successful child cannot finalize an incomplete run.
-- [ ] T015 Preserve audit, failure, cancellation and reconciliation behavior — existing affected files — verification: all transition and failure tests pass.
+- [x] T015 Preserve audit, failure, cancellation and reconciliation behavior — stale worker finalization now checks locked mission/run/work-item state and lease owner; CI regression covers late provider response after cancellation.\n- [ ] T021 Standardize worker claim and expired-lease lock order to mission → run → work item — `src/application/mission-worker-service.mjs` — verification: no run/work-item lock is acquired before the mission lock; add claim and expiry lock-order regressions.
 
 ## Phase 5 — Final verification
 
