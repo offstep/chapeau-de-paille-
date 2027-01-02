@@ -26,6 +26,25 @@ export function buildMissionPrompt(mission) {
   return sections.filter(Boolean).join("\n\n");
 }
 
+async function lockActiveExecution(tx, claimed, workerId) {
+  // Match lifecycle endpoints' lock order: mission, run, then work item.
+  const missionRows = await tx.unsafe(
+    "SELECT id FROM missions WHERE id=$1 AND status='in_progress' FOR UPDATE",
+    [claimed.mission_id]
+  );
+  if (!missionRows[0]) return false;
+  const runRows = await tx.unsafe(
+    "SELECT id FROM orchestration_runs WHERE id=$1 AND mission_id=$2 AND status='running' AND lease_owner=$3 FOR UPDATE",
+    [claimed.run_id, claimed.mission_id, workerId]
+  );
+  if (!runRows[0]) return false;
+  const itemRows = await tx.unsafe(
+    "SELECT id FROM orchestration_work_items WHERE id=$1 AND run_id=$2 AND mission_id=$3 AND status='running' FOR UPDATE",
+    [claimed.work_item_id, claimed.run_id, claimed.mission_id]
+  );
+  return !!itemRows[0];
+}
+
 export function safeFailure(error) {
   if (error?.reservationId || error?.idempotencyRequestId) {
     const networkCode = typeof error?.diagnosticCode === "string" ? error.diagnosticCode : "";
@@ -173,28 +192,35 @@ export async function processNextMissionRun({
       usage: result.usage ?? null,
       agentName: claimed.agent_name
     };
-    await database.begin(async tx => {
-      await tx.unsafe(`
+    const finalized = await database.begin(async tx => {
+      if (!await lockActiveExecution(tx, claimed, workerId)) return false;
+      const itemRows = await tx.unsafe(`
         UPDATE orchestration_work_items
         SET status='succeeded', result=$2::jsonb, completed_at=now(), updated_at=now()
         WHERE id=$1 AND status='running'
+        RETURNING id
       `, [claimed.work_item_id, JSON.stringify(output)]);
-      await tx.unsafe(`
+      const runRows = await tx.unsafe(`
         UPDATE orchestration_runs
         SET status='succeeded', result=$2::jsonb, cost_amount=$3,
           completed_at=now(), lease_owner=NULL, lease_expires_at=NULL,
           heartbeat_at=now(), updated_at=now(), error_code=NULL, error_summary=NULL
-        WHERE id=$1 AND status='running'
-      `, [claimed.run_id, JSON.stringify(output), Math.max(0, Number(output.usage?.costMicroUsd ?? 0) / 1000000)]);
-      await tx.unsafe(`
+        WHERE id=$1 AND status='running' AND lease_owner=$4
+        RETURNING id
+      `, [claimed.run_id, JSON.stringify(output), Math.max(0, Number(output.usage?.costMicroUsd ?? 0) / 1000000), workerId]);
+      const missionRows = await tx.unsafe(`
         UPDATE missions SET status='completed', progress=100, result=$2::jsonb, updated_at=now()
         WHERE id=$1 AND status='in_progress'
+        RETURNING id
       `, [claimed.mission_id, JSON.stringify(output)]);
+      if (!itemRows[0] || !runRows[0] || !missionRows[0]) throw new Error("Mission success transition lost its locked execution state.");
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.succeeded','mission',$2,$3::jsonb)
       `, [workerId, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, provider: selectedProvider, model: selectedModel, usage: output.usage })]);
+      return true;
     });
+    if (!finalized) return { claimed: true, status: "stale", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id };
     return { claimed: true, status: "succeeded", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, result: output };
   } catch (error) {
     const failure = safeFailure(error);
@@ -215,27 +241,34 @@ export async function processNextMissionRun({
       statusCode: Number.isInteger(Number(error?.statusCode)) ? Number(error.statusCode) : null,
       providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null
     });
-    await database.begin(async tx => {
-      await tx.unsafe(`
+    const finalized = await database.begin(async tx => {
+      if (!await lockActiveExecution(tx, claimed, workerId)) return false;
+      const itemRows = await tx.unsafe(`
         UPDATE orchestration_work_items
         SET status=$2, result=$3::jsonb, updated_at=now()
         WHERE id=$1 AND status='running'
+        RETURNING id
       `, [claimed.work_item_id, failure.status, JSON.stringify({ error: failure.summary })]);
-      await tx.unsafe(`
+      const runRows = await tx.unsafe(`
         UPDATE orchestration_runs
         SET status=$2, error_code=$3, error_summary=$4,
           completed_at=now(), lease_owner=NULL, lease_expires_at=NULL, updated_at=now()
-        WHERE id=$1 AND status='running'
-      `, [claimed.run_id, failure.status, failure.code, failure.summary]);
-      await tx.unsafe(`
+        WHERE id=$1 AND status='running' AND lease_owner=$5
+        RETURNING id
+      `, [claimed.run_id, failure.status, failure.code, failure.summary, workerId]);
+      const missionRows = await tx.unsafe(`
         UPDATE missions SET status=$2, updated_at=now()
         WHERE id=$1 AND status='in_progress'
+        RETURNING id
       `, [claimed.mission_id, failure.status === "blocked" ? "blocked" : "failed"]);
+      if (!itemRows[0] || !runRows[0] || !missionRows[0]) throw new Error("Mission failure transition lost its locked execution state.");
       await tx.unsafe(`
         INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state)
         VALUES('system',$1,'mission.execution.' || $2,'mission',$3,$4::jsonb)
       `, [workerId, failure.status, claimed.mission_id, JSON.stringify({ runId: claimed.run_id, workItemId: claimed.work_item_id, errorCode: failure.code, providerId: selectedProvider, model: selectedModel, diagnosticCode, providerStatusCode: Number.isInteger(Number(error?.providerStatusCode)) ? Number(error.providerStatusCode) : null })]);
+      return true;
     });
+    if (!finalized) return { claimed: true, status: "stale", missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id };
     return { claimed: true, status: failure.status, missionId: claimed.mission_id, runId: claimed.run_id, workItemId: claimed.work_item_id, error: failure.summary, code: failure.code };
   }
 }
