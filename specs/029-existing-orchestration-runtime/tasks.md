@@ -32,9 +32,9 @@
 ## Phase 5 — Verification
 
 - [ ] T016 Run `node --test test/orchestration.test.mjs test/orchestration-service.test.mjs test/mission-worker-service.test.mjs`.
-- [ ] T017 Run `npm run check`.
-- [ ] T018 Run `npm test`.
-- [ ] T019 Record exact CI head and outcomes.
+- [x] T017 Run `npm run check` — GitHub Actions run 1809 passed on head `2eb9571fbfaeb36e2e367c95204deae52e333975`.
+- [x] T018 Run `npm test` — full suite passed in GitHub Actions run 1809 on head `2eb9571fbfaeb36e2e367c95204deae52e333975`.
+- [x] T019 Record exact CI head and outcomes — run 1809: build, syntax check, and full test suite all successful.
 - [ ] T020 Open a reviewable PR; do not merge or deploy without explicit approval.
 
 ## Guardrails
