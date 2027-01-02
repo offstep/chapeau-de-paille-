@@ -130,6 +130,7 @@ test("worker completes one eligible mission and persists its actual cost", async
           if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
           if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
           if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
+          if (query.includes("UPDATE missions") && query.includes("status='in_progress'")) return [{ id: "mission-1" }];
           return [];
         }
       });
