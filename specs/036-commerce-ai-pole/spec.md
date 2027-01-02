@@ -17,7 +17,7 @@ Le pôle est une unité organisationnelle rattachée au ministère Économie & C
 ## Responsabilités
 - Président : définit mandat, limites de dépenses, marchés autorisés et droit d'arrêt.
 - Directeur Commerce AI : propose le plan commercial, répartit les travaux et rend compte.
-- Agents spécialistes à la demande : recherche de marché, sourcing, économie unitaire, catalogue, publication, service client, commandes/logistique et contrôle financier.
+- Agents spécialistes à la demande : sourcing, économie unitaire, catalogue, publication, service client, commandes/logistique et contrôle financier. La recherche et l'intelligence de marché sont mutualisées avec le pôle Intelligence & Stratégie existant, qui conserve son mandat propre.
 - Système : applique autorisations, limites, idempotence, traçabilité et arrêts automatiques.
 
 ## Parcours A — Vente des produits propres
@@ -78,7 +78,8 @@ Le pôle est une unité organisationnelle rattachée au ministère Économie & C
 - Achat, publicité ou engagement réel avant configuration et validation des mandats financiers et intégrations.
 
 ## État initial confirmé par l'audit du code
-- Le schéma existant autorise déjà organizational_units.unit_type='pole' (migration 010).
+- Le schéma existant autorise déjà organizational_units.unit_type='pole' (migration 010), et le ministère actif « Économie & Commerce » existe déjà dans la base principale.
+- Le pôle « Intelligence & Stratégie » existe déjà, avec l'agent ATLAS actif et un mandat de recherche/analyse de marché. Commerce AI doit consommer cette capacité plutôt que créer un second pôle de recherche.
 - Le service command-center expose GET/POST /api/poles, GET/PUT /api/poles/:id et inclut les pôles dans l'overview.
 - pole_mandates stocke directeur, mandat, objectifs, autonomie, cadence et plafonds par cycle/mois (migrations 011/024).
 - Le formulaire actuel de création de pôle n'expose pas le rattachement parent, les budgets, la cadence ni l'autonomie. L'API de création accepte parent_id, autonomy_enabled, cadence_minutes, cycle_budget_limit et monthly_budget_limit ; l'API de modification accepte les budgets et l'autonomie, mais pas parent_id.
