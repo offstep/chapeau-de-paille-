@@ -6,10 +6,10 @@ Task format: `- [ ] T001 [P?] [US?] Description — exact file path — verifica
 
 ## Phase 1 — Architecture audit
 
-- [ ] T001 [P1] Inventory Tarifs navigation, routes, API consumers and page dependencies — dashboard overrides — route and reference inventory.
-- [ ] T002 [P1] Trace every global/agent/mission cap validator and runtime rejection path — `src/ai/*`, `src/server.mjs`, migrations — exhaustive search and tests.
-- [ ] T003 [P1] Trace usage ledger, pricing catalog, reservation/idempotency and reconciliation dependencies — `src/ai/*`, `migrations/012*`, `migrations/014*`, `migrations/015*` — dependency map.
-- [ ] T004 [P1] Trace run/work-item/mission state transitions, worker leases and notification delivery — `src/application/mission-worker-service.mjs`, repositories and dashboard — lifecycle map.
+- [x] T001 [P1] Inventory Tarifs navigation, routes, API consumers and page dependencies — dashboard overrides — route and reference inventory (App.tsx, Layout.tsx, ApiPricing.tsx).
+- [x] T002 [P1] Trace every global/agent/mission cap validator and runtime rejection path — `src/ai/*`, `src/server.mjs`, migrations — initial code-path evidence recorded in audit.md; exhaustive repository references still pending.
+- [x] T003 [P1] Trace usage ledger, pricing catalog, reservation/idempotency and reconciliation dependencies — `src/ai/*`, `migrations/012*`, `migrations/014*`, `migrations/015*` — dependency map recorded in audit.md.
+- [x] T004 [P1] Trace run/work-item/mission state transitions, worker leases and notification delivery — `src/application/mission-worker-service.mjs`, repositories and dashboard — initial lifecycle map recorded in audit.md; repository-wide notification inventory still pending.
 - [ ] T005 [P1] Run baseline backend tests, syntax checks and dashboard build — repository scripts — record baseline.
 
 ## Phase 2 — Remove ceilings, preserve accounting (US1)
@@ -44,3 +44,12 @@ Task format: `- [ ] T001 [P?] [US?] Description — exact file path — verifica
 ## Dependencies and completion
 
 T001–T005 precede implementation. T006–T010 establish uncapped but fully accounted usage. T011–T013 establish observable anomaly findings. T014–T018 depend on the audited state machine and notification path. T019–T022 are final gates. The unresolved paid-model permission toggle remains separate and must not be silently deleted or moved as part of cap removal.
+
+
+## Initial audit progress — 2027-01-02
+
+- Added `audit.md` with confirmed cap enforcement paths, accounting dependencies, pricing-toggle behavior, mission worker ownership and dashboard notification limitations.
+- Confirmed migration 021 still enforces per-agent and per-mission ceilings even though the global monetary ceiling was removed.
+- Confirmed connected-provider `api_pricing_settings.enabled` controls cost measurement/recording, so deleting the Tarification API page without replacing this behavior would silently disable consumption accounting.
+- Confirmed mission worker has no assistant-owned pause state yet; generic `blocked` is already used for provider ambiguity and expired leases and must not be overloaded.
+- Runtime/test baseline and full repository reference inventory remain pending.
