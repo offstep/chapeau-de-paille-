@@ -5,7 +5,7 @@
 
 ## Summary
 
-Replace the Tarifs/spend-cap experience with an AI consumption management assistant. First remove monetary ceilings from runtime decision-making while preserving accounting, then implement evidence-based anomaly detection and targeted pause/resume through the existing mission execution architecture. This plan is deliberately audit-first: no parallel governance service or new worker is assumed.
+Architecture-first delivery. Before changing runtime behavior, define and validate the complete target architecture, contracts, dependencies and module lifecycle in `docs/MASTER-ARCHITECTURE-AND-EVOLUTION.md`. All future capabilities remain draft until their design and implementation step is authorized. After the blueprint is complete, remove monetary ceilings while preserving accounting, then build evidence-based anomaly detection and targeted pause/resume through the existing mission execution architecture. Reuse existing services; do not create a parallel governance service or worker without evidence.
 
 ## Technical context
 
@@ -16,6 +16,14 @@ Replace the Tarifs/spend-cap experience with an AI consumption management assist
 - Dashboard: `dashboard-integration/overrides/src/pages/ApiPricing.tsx` plus navigation/routes.
 - Persistence: Neon PostgreSQL.
 - Tests: Node.js built-in test runner and current CI workflows.
+
+## Delivery sequence — architecture before installation
+
+1. Complete the architecture blueprint and inventory the actual repository state.
+2. Reconcile existing documents and define module contracts/dependencies.
+3. Validate the target design and unresolved decisions with the President.
+4. Implement one approved component at a time, with tests and explicit status tracking.
+5. Keep planned modules inactive until separately approved for activation.
 
 ## Constitution and governance gate
 
