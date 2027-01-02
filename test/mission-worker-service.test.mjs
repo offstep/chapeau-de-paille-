@@ -72,7 +72,7 @@ test("worker blocks an ineligible queued mission without paid inference", async 
       return callback({
         async unsafe(query) {
           statements.push(query);
-          if (query.includes("SELECT r.id AS run_id")) {
+          if (query.includes("SELECT r.id AS run_id, r.mission_id")) {
             selectCount += 1;
             return [{
               run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
@@ -116,7 +116,7 @@ test("worker completes one eligible mission and persists its actual cost", async
       return callback({
         async unsafe(query) {
           statements.push(query);
-          if (query.includes("SELECT r.id AS run_id")) {
+          if (query.includes("SELECT r.id AS run_id, r.mission_id")) {
             return [{
               run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
               assigned_agent_id: "agent-1", title: "Mission", objective: "Construire un rapport",
@@ -125,8 +125,12 @@ test("worker completes one eligible mission and persists its actual cost", async
               has_agent_budget: true, global_enabled: true
             }];
           }
+          if (query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "mission-1" }];
+          if (query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "run-1" }];
+          if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
           if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
           if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
+          if (query.includes("UPDATE missions") && query.includes("status='in_progress'")) return [{ id: "mission-1" }];
           return [];
         }
       });
@@ -183,4 +187,54 @@ test("worker does not use an unsupported global provider as a fallback", async (
     runInference: async () => { throw new Error("must not dispatch"); }
   });
   assert.deepEqual(result, { claimed: false, status: "idle" });
+});
+
+
+test("worker does not report success or write a success audit after its mission was cancelled", async () => {
+  let inferenceCalls = 0;
+  const statements = [];
+  const database = {
+    async begin(callback) {
+      return callback({
+        async unsafe(query) {
+          statements.push(query);
+          if (query.includes("SELECT r.id AS run_id, r.mission_id")) {
+            return [{
+              run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
+              assigned_agent_id: "agent-1", title: "Mission", objective: "Construire un rapport",
+              instructions: "", agent_name: "Agent", agent_active: true,
+              ai_provider_connection_id: null, ai_provider_id: null, ai_model: null
+            }];
+          }
+          if (query.includes("FROM missions WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "mission-1" }];
+          if (query.includes("FROM orchestration_runs WHERE id=") && query.includes("FOR UPDATE")) return [];
+          if (query.includes("FROM orchestration_work_items WHERE id=") && query.includes("FOR UPDATE")) return [{ id: "work-1" }];
+          if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
+          if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
+          return [];
+        }
+      });
+    },
+    async unsafe() { return []; }
+  };
+  const result = await processNextMissionRun({
+    database,
+    workerId: "worker-test",
+    env: {
+      ORCHESTRATION_PROVIDER: "openai",
+      ORCHESTRATION_DEFAULT_MODEL: "gpt-4.1-mini",
+      OPENAI_API_KEY: "test-key",
+      OPENAI_MODEL_PRICING_JSON: JSON.stringify({
+        "gpt-4.1-mini": { inputRateMicroUsdPerMillion: 1, outputRateMicroUsdPerMillion: 1 }
+      })
+    },
+    runInference: async () => {
+      inferenceCalls += 1;
+      return { text: "Réponse arrivée après annulation", model: "gpt-4.1-mini", usage: { costMicroUsd: 100 } };
+    }
+  });
+  assert.equal(inferenceCalls, 1);
+  assert.equal(result.status, "stale");
+  assert.equal(statements.some(query => query.includes("mission.execution.succeeded")), false);
+  assert.equal(statements.some(query => query.includes("UPDATE missions SET status='completed'")), false);
 });
