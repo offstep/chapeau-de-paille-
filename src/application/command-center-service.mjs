@@ -61,14 +61,14 @@ export async function handleCommandCenterRequest({ method, pathname, actor, read
     return { status: 200, payload: { projects } };
   }
   if (method === "GET" && pathname === "/api/poles") {
-    const poles = await sql.unsafe("SELECT u.id,u.name,u.unit_type,u.parent_id,u.status,u.metadata,u.created_at,u.updated_at,pm.mandate,pm.objectives,pm.autonomy_enabled,pm.cadence_minutes,pm.director_agent_id FROM organizational_units u LEFT JOIN pole_mandates pm ON pm.unit_id=u.id WHERE u.unit_type='pole' ORDER BY u.name LIMIT 100");
+    const poles = await sql.unsafe("SELECT u.id,u.name,u.unit_type,u.parent_id,u.status,u.metadata,u.created_at,u.updated_at,pm.mandate,pm.objectives,pm.autonomy_enabled,pm.cadence_minutes,pm.cycle_budget_limit,pm.monthly_budget_limit,pm.director_agent_id FROM organizational_units u LEFT JOIN pole_mandates pm ON pm.unit_id=u.id WHERE u.unit_type='pole' ORDER BY u.name LIMIT 100");
     return { status: 200, payload: { poles } };
   }
   const poleDetailMatch = pathname.match(/^\/api\/poles\/([0-9a-f-]{36})$/i);
   if (method === "GET" && poleDetailMatch) {
     const id = poleDetailMatch[1];
     const [poleRows, agents, missions, projects] = await Promise.all([
-      sql.unsafe("SELECT u.id,u.name,u.unit_type,u.parent_id,u.status,u.metadata,u.created_at,u.updated_at,pm.mandate,pm.objectives,pm.autonomy_enabled,pm.cadence_minutes,pm.director_agent_id FROM organizational_units u LEFT JOIN pole_mandates pm ON pm.unit_id=u.id WHERE u.id=$1 AND u.unit_type='pole' LIMIT 1", [id]),
+      sql.unsafe("SELECT u.id,u.name,u.unit_type,u.parent_id,u.status,u.metadata,u.created_at,u.updated_at,pm.mandate,pm.objectives,pm.autonomy_enabled,pm.cadence_minutes,pm.cycle_budget_limit,pm.monthly_budget_limit,pm.director_agent_id FROM organizational_units u LEFT JOIN pole_mandates pm ON pm.unit_id=u.id WHERE u.id=$1 AND u.unit_type='pole' LIMIT 1", [id]),
       sql.unsafe("SELECT a.id,a.name,a.role,a.status,a.capabilities,a.project_id,a.created_at,a.updated_at FROM agents a WHERE a.unit_id=$1 ORDER BY a.created_at DESC", [id]),
       sql.unsafe("SELECT m.id,m.title,m.objective,m.status,m.priority,m.progress,m.project_id,m.updated_at FROM missions m WHERE m.unit_id=$1 ORDER BY m.updated_at DESC LIMIT 100", [id]),
       sql.unsafe("SELECT p.id,p.name,p.description,p.status,p.owner_agent_id,p.updated_at FROM projects p WHERE p.pole_id=$1 ORDER BY p.updated_at DESC LIMIT 100", [id])
