@@ -50,6 +50,7 @@ test("routes one real lead until the mission has a distinct approved decompositi
   const runInsert = statements.find(x=>x.query.includes("INSERT INTO orchestration_runs"));
   assert.deepEqual(runInsert.params[6],["agent-1"]);
 
+  assert.ok(statements.some(x=>x.query.includes("DELETE FROM mission_agents WHERE mission_id=$1")));
   const missionAssignments = statements.filter(x=>x.query.includes("INSERT INTO mission_agents"));
   assert.equal(missionAssignments.length,1);
   assert.equal(missionAssignments[0].params[1],"agent-1");
