@@ -51,6 +51,8 @@ export async function routeApprovedMission({ missionId, actor, database = getDat
       [missionId,pole.id,hasTeam?"queued":"blocked",idempotencyKey,actor?.role ?? "president",JSON.stringify(rationale),assignedIds,mission.budget_limit??0,hasTeam?null:"staffing_required",hasTeam?null:"Aucun agent actif ne possède les compétences requises dans ce pôle."]
     );
     const run = runRows[0] ?? (await tx.unsafe("SELECT * FROM orchestration_runs WHERE idempotency_key=$1",[idempotencyKey]))[0];
+    // mission_agents is the current assignment view; discard stale contributors before recording the new lead.
+    await tx.unsafe("DELETE FROM mission_agents WHERE mission_id=$1",[missionId]);
     if (hasTeam) {
       await tx.unsafe("UPDATE missions SET unit_id=$2,lead_agent_id=$3,status='in_progress',updated_at=now() WHERE id=$1",[missionId,pole.id,assignedIds[0]]);
       await tx.unsafe(
