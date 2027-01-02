@@ -4,6 +4,12 @@
 
 Task format: `- [ ] T001 [P?] [US?] Description — exact file path — verification`
 
+## Phase 0 — Architecture maîtresse (draft first)
+
+- [x] T000 [P1] Créer le document maître décrivant la vision, la carte des domaines, les contrats attendus, les états d'installation, la feuille de route et le protocole d'amélioration récursive — `docs/MASTER-ARCHITECTURE-AND-EVOLUTION.md` — lien ajouté au README.
+- [ ] T000a [P1] Réconcilier les documents d'architecture/roadmap historiques avec le document maître après inventaire des contradictions — `docs/*.md` — revue documentaire, aucune modification silencieuse de l'objectif.
+- [ ] T000b [P1] Compléter la carte des modules avec dépendances, API/événements, états, permissions, erreurs et tests — document maître / fiches de conception — revue d'architecture avant implémentation.
+
 ## Phase 1 — Architecture audit
 
 - [x] T001 [P1] Inventory Tarifs navigation, routes, API consumers and page dependencies — dashboard overrides — route and reference inventory (App.tsx, Layout.tsx, ApiPricing.tsx).
@@ -53,3 +59,8 @@ T001–T005 precede implementation. T006–T010 establish uncapped but fully acc
 - Confirmed connected-provider `api_pricing_settings.enabled` controls cost measurement/recording, so deleting the Tarification API page without replacing this behavior would silently disable consumption accounting.
 - Confirmed mission worker has no assistant-owned pause state yet; generic `blocked` is already used for provider ambiguity and expired leases and must not be overloaded.
 - Runtime/test baseline and full repository reference inventory remain pending.
+
+
+## Architecture-first decision
+
+La PR reste en brouillon. La priorité immédiate est de compléter et vérifier la forme globale, les contrats et les dépendances. Les tâches d'implémentation des plafonds, de l'assistant et des pauses ne sont pas une autorisation de les installer immédiatement : elles restent planifiées jusqu'à validation de l'architecture et des étapes correspondantes.
