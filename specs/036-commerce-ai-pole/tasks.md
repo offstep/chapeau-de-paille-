@@ -12,7 +12,7 @@
 - [ ] T007 Créer Commerce AI sous Économie & Commerce et afficher sa page en réutilisant /api/poles.
 - [ ] T008 Vérifier puis compléter permissions du directeur et des agents spécialistes.
 - [ ] T009 Étendre les mandats existants sans remplacer pole_mandates ; distinguer achats, publicité, remboursements, fonds de roulement et coût IA.
-- [ ] T010 Corriger la préservation des champs omis dans PUT /api/poles/:id ; ajouter tests de droits, hiérarchie et coupe-circuit.
+- [ ] T010 Valider en CI la préservation des champs omis dans PUT /api/poles/:id, le rattachement parent et les tests de droits, hiérarchie et coupe-circuit (correctif et premiers tests ajoutés dans cette PR ; validation CI en attente).
 
 ## Commerce propriétaire et sourcing
 - [ ] T011 Créer le catalogue unifié et la provenance des champs.
