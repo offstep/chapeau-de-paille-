@@ -116,7 +116,7 @@ test("worker completes one eligible mission and persists its actual cost", async
       return callback({
         async unsafe(query) {
           statements.push(query);
-          if (query.includes("SELECT r.id AS run_id")) {
+          if (query.includes("SELECT r.id AS run_id, r.mission_id")) {
             return [{
               run_id: "run-1", mission_id: "mission-1", work_item_id: "work-1",
               assigned_agent_id: "agent-1", title: "Mission", objective: "Construire un rapport",
@@ -204,6 +204,8 @@ test("worker does not report success or write a success audit after its mission 
             }];
           }
           if (query.includes("FOR UPDATE OF m,r,wi")) return [];
+          if (query.includes("UPDATE orchestration_runs") && query.includes("status='running'")) return [{ id: "run-1" }];
+          if (query.includes("UPDATE orchestration_work_items") && query.includes("status='running'")) return [{ id: "work-1" }];
           return [];
         }
       });
