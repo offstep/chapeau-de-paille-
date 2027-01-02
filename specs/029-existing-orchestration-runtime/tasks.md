@@ -27,7 +27,7 @@
 - [ ] T012 [US1] Align persisted work items with actual agent assignment — `src/application/orchestration-service.mjs` — verification: no contributor is represented as executing without an actionable item.
 - [ ] T013 [US2] Remove unnecessary global worker serialization only after lock/lease/idempotency tests pass — `src/application/mission-worker-service.mjs` — verification: parallel independent claims without duplicate paid dispatch.
 - [ ] T014 [US3] Aggregate work-item results before run/mission finalization — `src/application/mission-worker-service.mjs` and existing domain helpers — verification: one successful child cannot finalize an incomplete run.
-- [x] T015 Preserve audit, failure, cancellation and reconciliation behavior — stale worker finalization now checks locked mission/run/work-item state and lease owner; CI regression covers late provider response after cancellation.\n- [ ] T021 Standardize worker claim and expired-lease lock order to mission → run → work item — `src/application/mission-worker-service.mjs` — verification: no run/work-item lock is acquired before the mission lock; add claim and expiry lock-order regressions.
+- [x] T015 Preserve audit, failure, cancellation and reconciliation behavior — stale worker finalization now checks locked mission/run/work-item state and lease owner; CI regression covers late provider response after cancellation.\n- [x] T021 Standardize worker claim and expired-lease lock order to mission → run → work item — `src/application/mission-worker-service.mjs` — verification: regression tests assert mission → run → work-item locks for claim and mission → expired run → work items for expiry. CI passed at `3ec7e80e3542f32970b1ccc24abac4730d6931c4` (build, syntax check, and full `npm test`).
 
 ## Phase 5 — Final verification
 
@@ -37,7 +37,7 @@
 - [ ] T019 Update existing documentation and record exact CI head/results.
 - [ ] T020 Submit a reviewable PR; do not merge or deploy without explicit approval.
 
-## Dependencies and completion
+## Evidence limitations\n\n- The repository has no PostgreSQL concurrency/integration test harness in the current test scripts. The new tests verify SQL lock acquisition order with the existing injectable database boundary; they do not prove live PostgreSQL deadlock behavior. Keep global worker serialization in place until a real database-level contention test is available.\n- Provider execution timeouts are bounded at 120 seconds for standard adapters and OpenAI, 12 seconds for the custom adapter; the mission lease is 180 seconds.\n\n## Dependencies and completion
 
 - T004–T005 establish complete evidence and baseline.
 - T006–T008 are decision gates; T009–T011 depend on them.
