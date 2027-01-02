@@ -64,7 +64,7 @@ export async function routeApprovedMission({ missionId, actor, database = getDat
         [run.id,missionId,pole.id,assignedIds[0],mission.title,mission.objective,mission.priority,JSON.stringify(required),JSON.stringify(rationale.selectedAgents[0]?.rationale??{})]
       );
     } else {
-      await tx.unsafe("UPDATE missions SET unit_id=$2,status='blocked',updated_at=now() WHERE id=$1",[missionId,pole.id]);
+      await tx.unsafe("UPDATE missions SET unit_id=$2,lead_agent_id=NULL,status='blocked',updated_at=now() WHERE id=$1",[missionId,pole.id]);
     }
     await tx.unsafe(
       "INSERT INTO audit_events(actor_type,actor_id,action,entity_type,entity_id,after_state) VALUES($1,$2,'mission.routed','mission',$3,$4::jsonb)",
