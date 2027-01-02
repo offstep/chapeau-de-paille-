@@ -27,11 +27,11 @@
 - [x] T012 Align selected agents, `mission_agents`, run `assigned_agent_ids`, and persisted work items to one real lead.
 - [ ] T013 Keep global serialization unchanged until concurrency, lease, idempotency and financial-safety tests prove safe removal.
 - [ ] T014 Keep existing single-work-item finalization unchanged; aggregation requires T008's multi-work-item contract.
-- [ ] T015 Re-run existing cancellation, failure, and reconciliation tests before considering any lifecycle changes.
+- [x] T015 Guard success and failure finalization with locked mission/run/work-item state and the current lease owner; stale worker responses no longer mutate state or emit success/failure audit events. Add regression coverage for cancellation during inference. The claim/lease concurrency model itself remains unchanged.
 
 ## Phase 5 — Verification
 
-- [ ] T016 Run `node --test test/orchestration.test.mjs test/orchestration-service.test.mjs test/mission-worker-service.test.mjs`.
+- [ ] T016 Run `node --test test/orchestration.test.mjs test/orchestration-service.test.mjs test/mission-worker-service.test.mjs` on this branch.
 - [x] T017 Run `npm run check` — GitHub Actions run 1809 passed on head `2eb9571fbfaeb36e2e367c95204deae52e333975`.
 - [x] T018 Run `npm test` — full suite passed in GitHub Actions run 1809 on head `2eb9571fbfaeb36e2e367c95204deae52e333975`.
 - [x] T019 Record exact CI head and outcomes — run 1809: build, syntax check, and full test suite all successful.
